@@ -1460,6 +1460,13 @@
   ],
   "changelogEntries": [
     {
+      "id": "CHANGELOG_20261114",
+      "sourcePath": "docs/changelog.html",
+      "deploymentTarget": "PAGES",
+      "allowEmpty": false,
+      "sourceValueSha256": "e0311691633fc0cc05b125524390b78f385da4f00e52dd2973b31247519a42af"
+    },
+    {
       "id": "CHANGELOG_20261022",
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",

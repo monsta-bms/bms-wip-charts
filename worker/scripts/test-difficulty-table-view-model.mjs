@@ -358,6 +358,22 @@ async function testPureDisplayFunctions() {
     assert.equal(difficultyTables.classifyDifficulty("  "), null);
   });
 
+  await check("a trailing question mark affects neither the RC table nor the mapped level", () => {
+    const cases = [
+      ["st9?", "rc-double-star", "5", "st9?"],
+      [" ＳＴ９ ？ ", "rc-double-star", "5", "ST9 ?"],
+      ["sl7?", "rc-star", "12", "sl7?"],
+      ["★21?", "rc-double-star", "1", "★21?"],
+      ["★★7?", "rc-double-star", "7", "★★7?"],
+      ["st?9", "rc-star", "他", "st?9"],
+      ["?", "rc-star", "他", "?"],
+      ["st9.5?", "rc-star", "他", "st9.5?"]
+    ];
+    for (const [input, tableId, level, originalDifficulty] of cases) {
+      assert.deepEqual(difficultyTables.classifyDifficulty(input), { tableId, level, originalDifficulty });
+    }
+  });
+
   const titleCases = [
     [{ title: "Song", chartName: "[ANOTHER]" }, "Song [ANOTHER]"],
     [{ title: "Song [ANOTHER]", chartName: "[ANOTHER]" }, "Song [ANOTHER]"],
@@ -642,7 +658,7 @@ async function seedIntegrationFixtures() {
   const rejectedDouble = await insertVersion({
     rejected: true,
     completedAt: null,
-    difficulty: "★★3",
+    difficulty: "st9?",
     title: "Published Rejected Double Star",
     md5: "82000000000000000000000000000008",
     createdAt: "2026-07-24 13:05:00"
@@ -790,6 +806,10 @@ async function testRouteIntegration(fixtures) {
     assert.ok(rejectedDouble);
     assert.equal(rejectedStar.bms_wip_completed_at, null);
     assert.equal(rejectedDouble.bms_wip_completed_at, null);
+    assert.equal(rejectedDouble.level, "5");
+    assert.equal(rejectedDouble.bms_wip_original_difficulty, "st9?");
+    assert.match(rejectedDouble.comment, /^元難易度：st9\?/u);
+    assert.ok(!starData.some((item) => item.md5 === fixtures.rejectedDouble.md5));
   });
 
   await check("withdrawal, hidden, collapsed, download-blocked, incomplete, deleted, and invalid MD5 rows remain excluded", () => {

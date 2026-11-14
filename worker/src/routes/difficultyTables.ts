@@ -225,7 +225,9 @@ export function classifyDifficulty(value: string | null): DifficultyClassificati
     return null;
   }
 
-  const doubleStar = originalDifficulty.match(/^★★(\d+)$/u);
+  const difficultyForClassification = originalDifficulty.replace(/\?$/u, "").trimEnd();
+
+  const doubleStar = difficultyForClassification.match(/^★★(\d+)$/u);
   if (doubleStar) {
     const level = Number(doubleStar[1]);
     if (Number.isSafeInteger(level) && level >= 1 && level <= 7) {
@@ -234,7 +236,7 @@ export function classifyDifficulty(value: string | null): DifficultyClassificati
     return { tableId: "rc-star", level: "他", originalDifficulty };
   }
 
-  const star = originalDifficulty.match(/^★(\d+)$/u);
+  const star = difficultyForClassification.match(/^★(\d+)$/u);
   if (star) {
     const level = Number(star[1]);
     if (Number.isSafeInteger(level) && level >= 0 && level <= 20) {
@@ -246,7 +248,7 @@ export function classifyDifficulty(value: string | null): DifficultyClassificati
     return { tableId: "rc-star", level: "他", originalDifficulty };
   }
 
-  const satellite = originalDifficulty.match(/^sl(\d+)$/i);
+  const satellite = difficultyForClassification.match(/^sl(\d+)$/i);
   if (satellite) {
     const level = Number(satellite[1]);
     const mappedLevel = SL_TO_RC_STAR_LEVEL.get(level);
@@ -257,7 +259,7 @@ export function classifyDifficulty(value: string | null): DifficultyClassificati
     };
   }
 
-  const stella = originalDifficulty.match(/^st(\d+)$/i);
+  const stella = difficultyForClassification.match(/^st(\d+)$/i);
   if (stella) {
     const level = Number(stella[1]);
     if (level === 0) {

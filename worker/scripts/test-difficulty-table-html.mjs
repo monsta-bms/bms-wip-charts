@@ -329,7 +329,7 @@ async function seedFixtures() {
   });
   const rejected = await insertVersion({
     id: "html_rejected",
-    difficulty: "★★2",
+    difficulty: "st9?",
     title: "Published Rejected Chart",
     md5: "50000000000000000000000000000005",
     completedAt: null,
@@ -803,8 +803,13 @@ async function runTests(fixtures) {
       console.error = originalConsoleError;
     }
   });
-  await check("public rejected chart without completed_at is rendered in RC double-star HTML", () => {
-    assert.match(doubleBody, /Published Rejected Chart/u);
+  await check("public rejected chart with st9? is rendered as RC double-star 5 with its original difficulty", () => {
+    const rows = doubleBody.match(/<tr class="chart-row" role="row">[\s\S]*?<\/tr>/gu) ?? [];
+    const row = rows.find((candidate) => candidate.includes("Published Rejected Chart"));
+    assert.ok(row);
+    assert.match(row, /RC★★5/u);
+    assert.match(row, /元: st9\?/u);
+    assert.doesNotMatch(starBody, /Published Rejected Chart/u);
   });
 
   const generationMetrics = [];
