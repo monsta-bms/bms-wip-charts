@@ -48,7 +48,10 @@
 
   const navigationList = document.createElement("div");
   navigationList.className = "site-navigation-list";
-  links.slice(1).forEach((item) => {
+  // Keep the original labels in the COMMON_NAVIGATION copy block independently editable.
+  const menuLinks = links.slice(1);
+  menuLinks.push({ key: "links", label: "\u4ed6\u30b5\u30a4\u30c8", href: pageUrl("links.html") });
+  menuLinks.forEach((item) => {
     const link = document.createElement("a");
     link.href = item.href;
     link.dataset.siteLink = item.key;

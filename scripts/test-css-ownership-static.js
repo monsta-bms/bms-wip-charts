@@ -225,11 +225,17 @@ check("changed public UI, comment, and progress assets use their release cache k
   assert.match(sources.index, /\.\/branch-append-ui\.js\?v=progress-layer-sequence-01/);
   assert.equal((sources.listHtml.match(/version-comment-progress-01/g) || []).length, 0);
   assert.equal((sources.listHtml.match(/completed-parent-access-01/g) || []).length, 0);
-  assert.ok((sources.index.match(/public-ui-refinement-patch-02/g) || []).length >= 5);
+  for (const html of [sources.index, sources.listHtml]) {
+    assert.match(html, /\.\/site-header\.css\?v=related-sites-01/);
+    assert.match(html, /\.\/site-header\.js\?v=related-sites-01/);
+    assert.match(html, /\.\/version-management-ui\.js\?v=public-ui-refinement-patch-02/);
+  }
+  for (const script of ["turnstile-controller", "post-form-ui", "post-form-review-ui"]) {
+    assert.ok(sources.index.includes("./" + script + ".js?v=public-ui-refinement-patch-02"));
+  }
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 3);
   assert.equal((sources.index.match(/append-completion-radio-01/g) || []).length, 1);
   assert.equal((sources.index.match(/progress-layer-sequence-01/g) || []).length, 6);
-  assert.ok((sources.listHtml.match(/public-ui-refinement-patch-02/g) || []).length >= 2);
   assert.equal((sources.index.match(/version-row-layout-patch-02/g) || []).length, 0);
   assert.equal((sources.listHtml.match(/version-row-layout-patch-02/g) || []).length, 0);
   assert.equal((sources.index.match(/comment-action-balance-01/g) || []).length, 1);
@@ -600,7 +606,7 @@ check("R4B2b does not use clipping or visual workarounds", () => {
 check("reviewed production JavaScript set includes public review, comment, and progress helpers", () => {
   assert.equal(productionJsFiles.length, 35);
   assert.equal(sha256(sources.progressThumbnail), "70adae4375ee4058f94b8de4a7b4b543904c6abd1cdf9a0d3bd836117c8f0309");
-  assert.equal(sha256(productionJsAggregate), "393161ff38ed3dcad4d816e3f5744291c980ef20af444b7fa574244f33855dcc");
+  assert.equal(sha256(productionJsAggregate), "a4730ab60c3bcec85229ce8110e49fc11d35cb8af50793c7000cbce4a7d4af41");
 });
 
 check("all known CSS issues are documented as resolved", () => {

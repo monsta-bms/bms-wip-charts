@@ -697,6 +697,10 @@
     position: absolute;
     right: 0;
     top: calc(100% + 4px);
+    max-height: calc(100vh - var(--site-header-offset) - 24px);
+    max-height: calc(100dvh - var(--site-header-offset) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .site-header.is-menu-open .site-navigation { display: block; }
@@ -708,4 +712,41 @@
 @media (max-width: 760px) {
   .guide-safety-list { grid-template-columns: 1fr; }
   .recycle-overview { border-left-width: 1px; }
+}
+
+.related-sites {
+  margin-top: 16px;
+}
+
+.related-sites a {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px 20px;
+  grid-template-columns: 8em minmax(0, 1fr) auto;
+  min-height: 44px;
+  padding: 18px 6px;
+}
+
+.related-sites a:hover,
+.related-sites a:focus-visible {
+  background: var(--primary-soft);
+  text-decoration: none;
+}
+
+.related-sites strong {
+  font-size: 1.1rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.related-sites .site-description {
+  color: var(--text);
+  font-weight: 400;
+  line-height: 1.75;
+}
+
+@media (max-width: 760px) {
+  .related-sites a { grid-template-columns: 1fr auto; }
+  .related-sites .site-description { grid-column: 1 / -1; grid-row: 2; }
 }

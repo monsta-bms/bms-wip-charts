@@ -46,6 +46,29 @@ check("header uses the accepted guide and post labels", () => {
   assert.match(sources.header, /label: "\\u4f7f\\u3044\\u65b9"/u);
   assert.match(sources.header, /label: "\\u6295\\u7a3f\\u3059\\u308b"/u);
 });
+check("public pages share the related-sites link and navigation assets", () => {
+  const directory = read("docs/links.html");
+  assert.match(sources.header, /key: "links", label: "\\u4ed6\\u30b5\\u30a4\\u30c8", href: pageUrl\("links\.html"\)/u);
+  assert.match(directory, /data-site-header data-current-page="links"/u);
+  for (const html of [sources.index, sources.listHtml, sources.guide, sources.changelog, directory]) {
+    assert.ok(html.includes("./site-header.js?v=related-sites-01"));
+    assert.ok(html.includes("./site-header.css?v=related-sites-01"));
+    assert.ok(html.includes("./theme-controller.js"));
+  }
+});
+check("related sites have named and described direct links", () => {
+  const directory = read("docs/links.html");
+  const external = [...directory.matchAll(/<a href="(https:\/\/[^"]+)" aria-labelledby="([^"]+)" aria-describedby="([^"]+)">/gu)];
+  assert.deepEqual(external.map(([, href]) => href), [
+    "https://monsta-bms.github.io/appamada/",
+    "https://ai-bms-charts.monsta3228gsl.workers.dev/"
+  ]);
+  for (const [i, [, , nameId, descriptionId]] of external.entries()) {
+    const title = ["不放逸", "AI差分庫"][i];
+    assert.ok(directory.includes(`id="${nameId}">${title}</strong>`));
+    assert.match(directory, new RegExp(`id="${descriptionId}">[^<]+</span>`, "u"));
+  }
+});
 check("theme control is labeled テーマ", () => assert.match(sources.theme, /labelText\.textContent = "テーマ"/u));
 check("responsive menu closes above 1024px", () => assert.match(sources.header, /window\.innerWidth > 1024/u));
 check("current navigation has color and underline", () => {
