@@ -1531,8 +1531,13 @@ function recentHistoryFixtures() {
   const next = update("next", "change", "root/a/a", "[さらに追記]", 4);
   const ancestor = update("ancestor", "unavailable", "root/a", "[更新]", 5);
   const derived = update("derived", "ancestor", "root/a/a", "[新しい版]", 6);
+  base.playNotes = 3183;
+  base.commentCount = 1;
+  base.latestComment = { body: "公開コメント".repeat(30), createdAt: child.createdAt };
   next.progress = 100;
+  next.comment = "";
   ancestor.isRejected = true;
+  derived.downloadAvailable = false;
   return [
     group("versions", [next, sibling, base, child]),
     group("no-base", [ancestor, derived]),
@@ -1542,22 +1547,28 @@ function recentHistoryFixtures() {
 
 async function checkHomeUpdates(cdp, sessionId) {
   const read = expression => evaluate(cdp, sessionId, expression);
+  await read('document.querySelector(".rc-entry .rc-title").click()');
+  await read('document.querySelector(".rc-supplement .version-comment-latest-preview").click()');
+  await waitFor(cdp, sessionId, `document.querySelector("#versionCommentDialog")?.open &&
+    document.querySelectorAll("#versionCommentDialog .version-comment-item").length >= 2`, "open comments from recent reply");
+  await read('document.querySelector("#versionCommentDialog [data-version-comment-close]").click()');
   const initial = await read(`(() => {
     const first = document.querySelector(".rc-entry");
-    first.querySelector(".rc-title").click();
     const shown = selector => [...first.querySelectorAll(selector)].filter(el => el.getClientRects().length).length;
     const text = first.querySelector(".rc-words");
     const more = first.querySelector(".rc-read-more");
     const clipped = !more.hidden && text.scrollHeight > text.clientHeight;
     more.click();
     const full = text.scrollHeight === text.clientHeight;
+    more.click();
+    const collapsed = text.scrollHeight > text.clientHeight && more.getAttribute("aria-expanded") === "false";
     const summary = [shown(".chart-title-row, .version-list, .rc-finished, .rc-updates, .rc-joint"), shown(".rc-title"), shown(".rc-download"),
       shown(".rc-graph"), shown(".version-management-button"), shown(".rc-extra .version-comment-button")];
     first.querySelector(".rc-title").click();
     document.querySelector("#recentUpdatedOnly").click();
-    return [clipped, full, summary];
+    return [clipped, full, collapsed, summary];
   })()`);
-  assert.deepEqual(initial, [true, true, [0, 1, 1, 1, 0, 1]], "single chart supplementary content must not repeat the summary");
+  assert.deepEqual(initial, [true, true, true, [0, 1, 1, 1, 0, 1]], "single chart supplementary content must not repeat the summary");
   await waitFor(cdp, sessionId, 'document.querySelectorAll("#chartList > .rc-has-updates").length === 2', "filtered second page");
   const result = await read(`(() => {
     const current = () => [...document.querySelectorAll("#chartList > .chart-group")].filter(el => el.offsetHeight > 0);
@@ -1614,6 +1625,31 @@ async function checkHomeUpdates(cdp, sessionId) {
     ["完成品あり", "完成品あり"], [true, true, true, true, true], [true, true, true, true, true, "true", true]],
     "root, update relationships, visible counts and per-version actions");
 
+  const downloads = await read(`(() => {
+    const orphan = document.querySelector('.rc-entry[data-chart-id="no-base"]');
+    orphan.querySelector(".rc-title").click();
+    const state = scope => {
+      const link = scope.querySelector(".rc-download");
+      if (!link) return scope.querySelector(".rc-disabled")?.textContent;
+      const style = getComputedStyle(link);
+      const filled = style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.color === "rgb(255, 255, 255)";
+      return [link.classList.contains("rc-download-finished"), filled];
+    };
+    const results = ["original", "next", "ancestor", "derived"].map(id => {
+      const row = document.querySelector('[data-recent-version="' + id + '"]');
+      row.querySelector(".rc-more").click();
+      const dialog = document.querySelector("#recentDetails[open]");
+      const pair = [state(row), state(dialog)];
+      dialog.querySelector(".rc-close").click();
+      return pair;
+    });
+    orphan.querySelector(".rc-title").click();
+    return results;
+  })()`);
+  const plain = [false, false], filled = [true, true];
+  assert.deepEqual(downloads, [[plain, plain], [filled, filled], [filled, filled], ["DL不可", "DL不可"]],
+    "highlight only downloadable finished versions in summaries and dialogs");
+
   for (const width of [320, 376, 390, 769, 770, 980, 1221, 1550]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width, height: 900, deviceScaleFactor: 1, mobile: false
@@ -1627,7 +1663,18 @@ async function checkHomeUpdates(cdp, sessionId) {
       const child = box(group, ".rc-branch .rc-grade");
       const rows = [...group.querySelectorAll(".recent-summary")];
       const chart = box(group, ".rc-graph");
+      const info = group.querySelector(".rc-supplement");
+      const [note, reply] = info.querySelectorAll(".rc-comment-line:not([hidden])");
+      const stats = info.querySelector(".rc-stats");
+      const noComment = document.getElementById(group.querySelector('[data-recent-version="next"] .rc-title').getAttribute("aria-controls"));
       return [
+        note.getBoundingClientRect().bottom < reply.getBoundingClientRect().top &&
+          reply.getBoundingClientRect().bottom < stats.getBoundingClientRect().top,
+        [note, reply].every(row => getComputedStyle(row).backgroundColor !== getComputedStyle(info).backgroundColor &&
+          parseFloat(getComputedStyle(row).borderLeftWidth) > 0 && row.scrollWidth <= row.clientWidth + 1),
+        stats.querySelector(".rc-caption").textContent === "譜面情報" &&
+          stats.querySelectorAll("strong").length === 2 && stats.scrollWidth <= stats.clientWidth + 1,
+        !noComment.querySelector(".rc-comment-line:not([hidden])") && !!noComment.querySelector(".rc-stats"),
         first.right <= badge.left && first.bottom > badge.top && first.top < badge.bottom,
         child.left > root.left + 8,
         rows.every(row => row.scrollWidth <= row.clientWidth + 1),
@@ -1636,10 +1683,10 @@ async function checkHomeUpdates(cdp, sessionId) {
         innerWidth < 980 || rows.every(row => Math.abs(box(row, ".rc-graph").left - chart.left) < 1)
       ];
     })()`);
-    assert.deepEqual(checks, [true, true, true, true, true, true], "tree and update label layout at " + width);
+    assert.deepEqual(checks, Array(10).fill(true), "comments, metadata, tree and update label layout at " + width);
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
-  console.log("css browser phase: recent tree, completion flags, count disclosure and 8 responsive widths passed");
+  console.log("css browser phase: recent tree, completion flags, DL, comments, metadata and 8 responsive widths passed");
 }
 
 async function checkRecentHome(cdp, sessionId, staticPort) {

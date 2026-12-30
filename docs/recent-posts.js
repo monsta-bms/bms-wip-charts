@@ -218,6 +218,7 @@
   function download(item) {
     if (!item.model.download.available) return node("span", "rc-disabled", "DL不可");
     const a = link("rc-download", item.model.download.url);
+    if (isFinished(item)) a.classList.add("rc-download-finished");
     a.append(icon("download"), "DL");
     a.title = window.BmsRecentIr?.isZip(item.version.file) ? "差分ZIPをダウンロード" : "差分をダウンロード";
     a.setAttribute("aria-label", item.label + " の" + a.title);
@@ -463,12 +464,22 @@
       }
     }
     const footer = node("div", "rc-extra");
-    const stats = node("div", "rc-stats");
+    const values = node("div", "rc-values");
     if (Number.isSafeInteger(item.version.playNotes) && item.version.playNotes >= 0) {
-      stats.append(node("span", "", item.version.playNotes.toLocaleString("ja-JP") + " ノーツ"));
+      const notes = node("span");
+      notes.append(node("strong", "", item.version.playNotes.toLocaleString("ja-JP")), " ノーツ");
+      values.append(notes);
     }
-    if (item.graph) stats.append(node("span", "", "作成済み " + item.graph.used + " / " + item.graph.notes.length + " 区間"));
-    if (stats.childElementCount) footer.append(stats);
+    if (item.graph) {
+      const sections = node("span");
+      sections.append("作成済み ", node("strong", "", item.graph.used + " / " + item.graph.notes.length), " 区間");
+      values.append(sections);
+    }
+    if (values.childElementCount) {
+      const stats = node("div", "rc-stats");
+      stats.append(node("span", "rc-caption", "譜面情報"), values);
+      footer.append(stats);
+    }
     const tools = node("div", "rc-extra-actions");
     function addLink(href, text) {
       const target = link("", href, text);

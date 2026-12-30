@@ -1,5 +1,14 @@
 # テスト手順
 
+## 2026-12-30　完成品のDLとコメント・譜面情報の区切り
+
+変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`。
+
+1. `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-css-browser-regression.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` を実行する。ブラウザー試験はポート8788を使う。
+2. ホームで初版が制作途中で更新版が100%の曲を開く。初版は枠線、完成版と没譜面は緑地に白文字のDLになり、「…」でも同じになることを確認する。DL不可の表示と各版のリンク先も確認する。
+3. コメントなし、投稿者だけ、返信あり、長文の各版を確認する。投稿者と最新コメントの区切り、全文の開閉、最新コメントからの一覧表示、譜面情報のノーツ数と区間数、数値のない欄が省かれることを確認する。公開環境では閲覧だけを行う。
+4. デフォルト・ホワイト・ダークで文字とボタンの色を確認する。320～1550pxの各幅で、コメント、譜面情報、操作、枝線の重なりと横のはみ出しがないことを確認する。
+
 ## 2026-12-30　最近の投稿の枝線・件数ボタン・完成品の目印
 
 変更対象は `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書と次の手順1の試験3ファイル。
