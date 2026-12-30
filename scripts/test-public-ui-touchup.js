@@ -55,7 +55,7 @@ check("compact list consumes the shared completion tone", () => assert.match(sou
 check("unfinished progress uses the subdued shared tone", () => assert.match(sources.sharedCss, /\.progress-pill\s*\{[\s\S]*color-mix\(in srgb, var\(--primary\) 7%, var\(--surface\)\)[\s\S]*color:\s*var\(--muted\);/u));
 check("completed badge uses the shared warning tone", () => assert.match(sources.sharedCss, /\.progress-pill\.is-completed\s*\{[\s\S]*background:\s*var\(--warning-bg\);[\s\S]*color:\s*var\(--warning\);/u));
 check("progress heading centers over its pill", () => assert.match(sources.branchCss, /\.version-list-heading-progress\s*\{\s*text-align:\s*center;/u));
-check("actions heading is visually centered over the two-row group", () => assert.match(sources.branchCss, /\.version-list-heading-actions\s*\{[\s\S]*padding-inline-end:\s*32px;[\s\S]*text-align:\s*center;/u));
+check("actions heading is centered on its track", () => assert.match(sources.branchCss, /\.version-list-heading-actions\s*\{\s*text-align:\s*center;/u));
 check("semantic heading classes remain explicit", () => assert.doesNotMatch(sources.branchCss, /\.version-list-header\s*>\s*:nth-child/u));
 check("compact headings expose six semantic columns", () => {
   for (const suffix of ["date", "chart", "meta", "progress", "comment", "actions"]) {
@@ -66,20 +66,20 @@ check("compact progress and comment are sibling columns", () => {
   assert.doesNotMatch(sources.listJs, /compact-activity-cell/u);
   assert.match(sources.listJs, /<div class="compact-progress"[^\n]*>[\s\S]*<div class="compact-comment"><\/div>/u);
 });
-check("compact comments receive the expanded flexible track", () => assert.match(sources.listCss, /70px minmax\(360px, 2\.1fr\) minmax\(154px, max-content\)/u));
-check("compact actions fill only the narrow shared desktop track", () => assert.match(sources.listCss, /minmax\(154px, max-content\)[\s\S]*\.compact-actions-cell\s*\{[\s\S]*width:\s*100%;/u));
+check("compact comments receive the expanded flexible track", () => assert.match(sources.listCss, /62px minmax\(360px, 1\.95fr\) 204px/u));
+check("compact actions fill only the narrow shared desktop track", () => assert.match(sources.listCss, /204px[\s\S]*\.compact-actions-cell\s*\{[\s\S]*width:\s*100%;/u));
 check("compact actions retain exactly two desktop rows", () => assert.match(sources.listCss, /"origin download append"\s*\n\s*"comment comment delete"[\s\S]*grid-template-rows:\s*repeat\(2, 32px\)/u));
 check("mobile actions remain two columns and 44 pixels tall", () => assert.match(sources.listCss, /@media \(max-width: 820px\)[\s\S]*repeat\(2, minmax\(0, 1fr\)\)[\s\S]*min-height:\s*44px;[\s\S]*width:\s*100%;/u));
-check("all changed top assets use the touchup cache key", () => {
+check("top assets use the corresponding release cache key", () => {
   for (const asset of ["style.css", "branch-tree-list.css", "version-management-ui.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js", "branch-tree-list.js"]) {
-    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=public-ui-touchup-03-patch1`, "u"));
+    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
   }
 });
-check("all unchanged list assets use the touchup cache key", () => {
+check("list assets use the corresponding release cache key", () => {
   for (const asset of ["style.css", "list.css", "version-management-ui.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=public-ui-touchup-03-patch1`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
   }
-  assert.match(sources.listHtml, /\.\/list\.js\?v=rc-author-list-01/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=recycle-ui-20261230/u);
 });
 check("changelog records the public touchup without operational details", () => {
   assert.match(sources.changelog, /CHANGELOG_20260807[\s\S]*投稿者コメント[\s\S]*進捗率の色[\s\S]*コメントを広く、操作をコンパクト/u);

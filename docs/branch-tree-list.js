@@ -778,6 +778,8 @@
     });
     const desiredManagement = actionUi.createManagementControl(uiModel, {
       chartId,
+      songTitle: getSongTitle(entry),
+      chartName: getVersionChartName(version, entry),
       versionLabel: displayVersionLabel,
       author: String(version?.author || "未入力"),
       withdrawn: isWithdrawn(version),
@@ -1106,15 +1108,16 @@
     return null;
   }
 
-  function updateAppendContextLabels(button) {
-    const context = findAppendContext(button.dataset.chartId || "", button.dataset.parentVersionId || "");
+  function updateAppendContextLabels({ chartId, parentVersionId }) {
+    const context = findAppendContext(chartId, parentVersionId);
     if (!context) {
       return;
     }
 
     const lookup = buildLookup(context.versions);
     const parent = getParentVersion(context.version, lookup);
-    const currentLabel = buildVersionPathLabel(getBranchPath(context.version));
+    const pathLabel = buildVersionPathLabel(getBranchPath(context.version));
+    const currentLabel = pathLabel === "BASE" ? pathLabel : "版" + pathLabel;
     const fromLabel = buildFromLabel(parent);
     const rawTitle = `displayVersion: ${getDisplayVersion(context.version)} / branchPath: ${getBranchPath(context.version)}`;
     const appendContextTitle = document.querySelector("#appendContextTitle");
@@ -1122,7 +1125,7 @@
     const appendParentChartName = document.querySelector("#appendParentChartName");
 
     if (appendContextTitle) {
-      appendContextTitle.textContent = `追記投稿: ${currentLabel} から`;
+      appendContextTitle.textContent = `${currentLabel} から追記`;
       appendContextTitle.title = rawTitle;
     }
 
@@ -1139,13 +1142,11 @@
     }
   }
 
-  interactionRoot.addEventListener("click", (event) => {
-    const appendButton = event.target.closest(".append-version-button");
-    if (appendButton) {
-      window.setTimeout(() => updateAppendContextLabels(appendButton), 0);
-      return;
-    }
+  document.addEventListener("bms:append-start", (event) => {
+    updateAppendContextLabels(event.detail);
+  });
 
+  interactionRoot.addEventListener("click", (event) => {
     const button = event.target.closest(".intermediate-toggle-button");
     if (!button) {
       return;

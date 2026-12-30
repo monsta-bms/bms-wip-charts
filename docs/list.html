@@ -7,10 +7,10 @@
     <title>投稿一覧 | リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-touchup-03-patch1">
     <link rel="stylesheet" href="./site-header.css?v=related-sites-01">
-  <link rel="stylesheet" href="./list.css?v=public-ui-touchup-03-patch1">
-  <link rel="stylesheet" href="./version-management-ui.css?v=public-ui-touchup-03-patch1">
-    <link rel="stylesheet" href="./theme.css?v=public-ui-refinement-01">
-  <link rel="stylesheet" href="./version-comment-ui.css?v=public-ui-touchup-03-patch1">
+  <link rel="stylesheet" href="./list.css?v=recycle-ui-20261230">
+  <link rel="stylesheet" href="./version-management-ui.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./theme.css?v=recycle-ui-20261230">
+  <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
   </head>
   <body id="top">
     <div class="page-shell">
@@ -25,7 +25,7 @@
         </header>
 
         <section class="compact-search" aria-labelledby="compactSearchHeading">
-          <h2 id="compactSearchHeading">検索</h2>
+          <h2 id="compactSearchHeading" class="visually-hidden">検索</h2>
           <div class="compact-filter-panel">
             <form id="compactSearchForm" class="compact-search-form" role="search">
               <label for="compactSearchInput" data-copy-key="list-search-label">曲名・アーティスト・差分名・差分作者</label>
@@ -43,7 +43,12 @@
               </div>
             </form>
 
-            <div class="compact-filter-groups">
+            <div class="compact-filter-tools">
+              <button type="button" class="secondary" id="compactToggleFilters" aria-expanded="true" aria-controls="compactFilterGroups">絞り込み・並び順</button>
+              <p id="compactListSummary" class="compact-list-summary" aria-live="polite" aria-atomic="true">一覧を読み込んでいます。</p>
+              <button type="button" class="secondary" id="compactJumpResults">結果へ</button>
+            </div>
+            <div class="compact-filter-groups" id="compactFilterGroups">
               <div class="compact-filter-row">
                 <span class="compact-filter-label" aria-hidden="true">状態</span>
                 <fieldset class="compact-filter-fieldset">
@@ -110,14 +115,17 @@
                   </label>
                 </fieldset>
               </div>
+              <button type="button" id="compactShowResults" class="compact-show-results">結果を見る</button>
             </div>
           </div>
           <div id="compactActiveFilters" class="compact-active-filters" aria-label="適用中の条件" hidden></div>
-          <p id="compactListSummary" class="compact-list-summary" aria-live="polite">一覧を読み込んでいます。</p>
         </section>
 
         <section class="compact-results" aria-labelledby="compactResultsHeading">
-          <h2 id="compactResultsHeading" class="visually-hidden">検索結果</h2>
+          <h2 id="compactResultsHeading" class="visually-hidden" tabindex="-1">検索結果</h2>
+          <div class="compact-retry-row">
+            <button id="compactListRetry" class="secondary" type="button" hidden>再試行</button>
+          </div>
           <div class="compact-list-head" aria-hidden="true">
             <span id="compactDateHeading" class="list-heading-date">投稿日</span>
             <span class="list-heading-chart">譜面</span>
@@ -130,9 +138,6 @@
             <p class="compact-list-state" data-copy-key="list-loading">読み込み中...</p>
           </div>
           <p id="compactListFeedback" class="compact-list-feedback" role="status" aria-live="polite" hidden></p>
-          <div class="compact-retry-row">
-            <button id="compactListRetry" class="secondary" type="button" hidden>再試行</button>
-          </div>
           <nav id="compactPagination" class="compact-pagination" aria-label="投稿一覧のページ" hidden></nav>
         </section>
       </main>
@@ -146,6 +151,8 @@
         </div>
 
         <dl class="version-management-summary">
+          <div><dt>曲名</dt><dd id="versionManagementSongTitle">-</dd></div>
+          <div><dt>差分名</dt><dd id="versionManagementChartName">-</dd></div>
           <div><dt>版</dt><dd id="versionManagementVersion">-</dd></div>
           <div><dt>作者</dt><dd id="versionManagementAuthor">-</dd></div>
           <div><dt>状態</dt><dd id="versionManagementState">-</dd></div>
@@ -185,9 +192,9 @@
     <script src="./site-header.js?v=related-sites-01"></script>
     <script src="./version-ui-model.js?v=public-ui-touchup-03-patch1"></script>
     <script src="./version-link-ui.js?v=public-ui-refinement-01"></script>
-  <script src="./version-action-ui.js?v=comment-action-balance-01"></script>
-    <script src="./version-comment-ui.js?v=public-ui-touchup-03-patch1"></script>
-    <script src="./list.js?v=rc-author-list-01"></script>
-    <script src="./version-management-ui.js?v=public-ui-refinement-patch-02"></script>
+  <script src="./version-action-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./version-comment-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./list.js?v=recycle-ui-20261230"></script>
+    <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
   </body>
 </html>

@@ -356,6 +356,8 @@ button.secondary:focus-visible,
 }
 
 button:disabled,
+.compact-list-page button.secondary:disabled,
+.compact-list-page button.secondary:disabled:is(:hover, :focus-visible),
 button:disabled:hover,
 button:disabled:focus-visible {
   background: var(--disabled-bg);
@@ -365,8 +367,16 @@ button:disabled:focus-visible {
 
 a,
 .site-brand,
+.site-brand[aria-current],
+.append-context-title,
+.progress-map-drag-hint,
 .site-brand-fallback {
   color: var(--primary-hover);
+}
+
+.progress-map-drag-hint {
+  background: var(--surface);
+  font-size: 0.875rem;
 }
 
 .site-header[data-site-header] {
@@ -659,6 +669,7 @@ button.progress-map-block.is-barline {
 }
 
 .field-help,
+#chartListFeedback.is-count,
 .required-note,
 .progress-map-summary,
 .list-status,

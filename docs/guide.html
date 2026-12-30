@@ -7,7 +7,7 @@
     <title>使い方 | リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-refinement-01">
     <link rel="stylesheet" href="./site-header.css?v=related-sites-01">
-    <link rel="stylesheet" href="./theme.css?v=public-ui-refinement-01">
+    <link rel="stylesheet" href="./theme.css?v=recycle-ui-20261230">
   </head>
   <body id="top">
     <div class="page-shell">
@@ -32,7 +32,7 @@
           <ol><li>bms・bme・bml、またはzipを選択</li><li>曲情報、差分名、作者、難易度を確認し、必要なら修正</li><li>進捗範囲と管理パスワードを設定して投稿</li></ol>
           <a href="./index.html#post">投稿フォームを開く</a></article>
           <article class="quick-use-item"><h3>続きを作る</h3>
-          <ol><li>投稿一覧で追記元の譜面を探す</li><li>「追記投稿」を選択</li><li>新しい譜面と今回作業した範囲を送る</li></ol>
+          <ol><li>投稿一覧で追記元の譜面を探す</li><li>元にする版の「追記」を選ぶ</li><li>曲名・差分名・版を確認し、譜面と今回作業した範囲を送る</li></ol>
           <a href="./list.html">投稿一覧を見る</a></article>
           <article class="quick-use-item"><h3>探す・ダウンロードする</h3>
           <ol><li>曲名、作者、差分名などで検索する</li><li>難易度、進捗、版ツリーを確認する</li><li>対象の版をダウンロード、または追記する</li></ol>
@@ -54,14 +54,15 @@
         <section class="content-section guide-anchor" id="posting" aria-labelledby="postingTitle" data-copy-section="GUIDE_POSTING">
           <p class="work-ticket-label">投稿・追記</p>
           <h3 id="postingTitle">新規投稿</h3>
-          <p>bms・bme・bml、または対応zipを選び、読み取られた曲情報を確認します。 難易度、差分名、作者、進捗範囲、管理パスワードを入力すれば投稿できます。アカウント登録は不要です。</p>
+          <p>bms・bme・bmlは2MBまで、zipは5MBまでです。zip内の譜面は1件・2MBまでにしてください。曲情報を確認し、難易度、差分名、作者、進捗範囲、管理パスワードを入力します。</p>
           <p>初回投稿では「制作途中」または「完成済み没譜面」を選びます。通常の完成版は追記投稿から作成できます。</p>
           <ul>
             <li>制作途中は、ほかの人が続きを作れるよう追記受付が必須です。</li>
             <li>完成済み没譜面は、追記受付をON／OFFから選べます。</li>
           </ul>
           <h3>追記投稿</h3>
-          <p>投稿一覧から対象の版を選び、新しく作った譜面ファイルと今回作業した範囲を追加します。 同じ版から複数の人が続きを作った場合は、分岐版として登録されることがあります。</p>
+          <p>元にする版の「追記」を押し、追記元を確認します。新しいファイルを選んで、今回の作業範囲だけを塗ります。同じ版から複数の人が続きを作ると、分岐版として登録されることがあります。</p>
+          <p>別の版を探すときは「追記をやめる」で戻れます。後で開きたい版は、投稿一覧で曲名を開き、版の横の☆を押すとこのブラウザのお気に入りに保存できます。</p>
           <nav class="guide-inline-links" aria-label="投稿・追記の関連リンク"><a href="./index.html#post">新規投稿を始める</a><a href="./list.html">追記元を探す</a></nav>
         </section>
 
@@ -72,6 +73,7 @@
             進捗マップは、譜面を小さな範囲に分け、どこまで作られているか、誰がどの範囲を追加したかを色で示します。
             密度グラフではノーツ量を、進捗レールでは作業済みの範囲を確認できます。
           </p>
+          <p>ドラッグのほか、「範囲を指定して塗る」で開始区間と終了区間を指定できます。キーボードでは左右の矢印キーで移動し、スペースキーで塗りと解除を切り替えます。</p>
           <p>
             対応する7key SP譜面では、進捗ブロックにポインターを合わせるかフォーカスすると、その範囲の譜面ミニビューを確認できます。
             ミニビューが使えない譜面でも投稿はできます。

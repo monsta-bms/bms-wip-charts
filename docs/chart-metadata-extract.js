@@ -430,7 +430,7 @@
     const candidateText = globalScope.document.createElement("output");
     candidateText.className = "metadata-candidate-text";
     candidateText.setAttribute("aria-live", "polite");
-    const transferButton = createButton("転記して除去", "metadata-candidate-button metadata-candidate-transfer");
+    const transferButton = createButton("差分名へ移す", "metadata-candidate-button metadata-candidate-transfer");
     const removeButton = createButton("除去のみ", "metadata-candidate-button metadata-candidate-remove");
     const undoButton = createButton("元に戻す", "metadata-candidate-button metadata-candidate-undo");
     const closeButton = createButton("×", "metadata-candidate-button metadata-candidate-close", "候補操作を閉じる");
@@ -633,6 +633,7 @@
       fieldState.previousButton.disabled = index <= 0;
       fieldState.nextButton.disabled = index < 0 || index >= fieldState.candidates.length - 1;
       fieldState.transferButton.disabled = candidate.kind === "separator";
+      fieldState.transferButton.textContent = candidate.kind === "author" ? "差分作者へ移す" : "差分名へ移す";
       if (globalScope.document.activeElement === fieldState.input && typeof fieldState.input.setSelectionRange === "function") {
         try {
           fieldState.input.setSelectionRange(candidate.start, candidate.end);

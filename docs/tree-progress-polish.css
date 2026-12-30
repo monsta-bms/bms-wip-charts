@@ -99,12 +99,9 @@
 }
 
 .version-list {
-  --group-gutter-width: 44px;
-  --tree-zone-width: 94px;
   --tree-line-color: #718796;
   --tree-line-muted: #9cadb8;
   --tree-line-strong: #607887;
-  --version-grid-columns: var(--group-gutter-width) minmax(216px, 1.08fr) 64px minmax(100px, 0.72fr) 70px minmax(270px, 1.32fr) minmax(178px, 1fr) 124px;
   position: relative;
 }
 
@@ -159,7 +156,7 @@
 .version-tree-tag {
   gap: 6px;
   min-width: 0;
-  padding-left: var(--tree-zone-width) !important;
+  padding-left: var(--tree-label-offset);
 }
 
 .tree-connector,
@@ -311,13 +308,6 @@
   opacity: 0.96;
 }
 
-@media (max-width: 960px) {
-  .version-list {
-    --tree-zone-width: 82px;
-    --version-grid-columns: var(--group-gutter-width) minmax(194px, 1.05fr) 58px minmax(82px, 0.72fr) 62px minmax(190px, 1fr) minmax(136px, 0.9fr) 112px;
-  }
-}
-
 @media (max-width: 760px) {
   .submit-panel {
     padding: 13px;
@@ -326,10 +316,6 @@
   .submit-panel .difficulty-choice-area {
     height: auto;
     min-height: 82px;
-  }
-
-  .version-list {
-    --tree-zone-width: 68px;
   }
 
   .tree-omission-button {

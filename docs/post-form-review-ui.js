@@ -4,8 +4,6 @@
   const form = document.getElementById("chartForm");
   const summary = document.getElementById("postReviewSummary");
   const optionalFields = document.getElementById("optionalSongFields");
-  const rejectedDescription = document.getElementById("rejectedStateDescription");
-  let optionalWatchSequence = 0;
   if (!form || !summary) return;
 
   const fields = Object.freeze([
@@ -36,7 +34,20 @@
     return "制作途中";
   }
 
-  function makeRow(field) {
+  function fixedLabel(field) {
+    const control = document.getElementById(field.target);
+    if (field.target === "title" && control?.disabled) return "引き継ぎ";
+    if (field.target === "allowAppend" && control?.disabled) return "自動";
+    if (field.target === "progress" && control?.readOnly && !editableBlock()) return "固定";
+    return "";
+  }
+
+  function editableBlock() {
+    return form.querySelector('#progressMapBlocks .progress-map-block[tabindex="0"]:not(:disabled)')
+      || form.querySelector("#progressMapBlocks .progress-map-block:not(:disabled)");
+  }
+
+  function makeRow(field, fixed) {
     const wrapper = document.createElement("div");
     wrapper.className = "post-review-row";
     const term = document.createElement("dt");
@@ -44,48 +55,49 @@
     const description = document.createElement("dd");
     const value = document.createElement("span");
     value.className = "post-review-value";
-    value.textContent = field.value();
-    const change = document.createElement("button");
-    change.className = "post-review-change";
-    change.type = "button";
-    change.dataset.reviewTarget = field.target;
-    if (field.focus) change.dataset.reviewFocus = field.focus;
-    change.textContent = "変更";
-    change.setAttribute("aria-label", `${field.label}を変更`);
+    const change = document.createElement(fixed ? "span" : "button");
+    if (fixed) {
+      change.className = "post-review-fixed";
+      change.textContent = fixed;
+    } else {
+      change.className = "post-review-change";
+      change.type = "button";
+      change.dataset.reviewTarget = field.target;
+      if (field.focus) change.dataset.reviewFocus = field.focus;
+      change.textContent = "変更";
+      change.setAttribute("aria-label", `${field.label}を変更`);
+    }
     description.append(value, change);
     wrapper.append(term, description);
-    return wrapper;
+    return { wrapper, value, fixed };
   }
 
+  const rows = new Map();
   function render() {
-    summary.replaceChildren(...fields.map(makeRow));
-    if (rejectedDescription) {
-      rejectedDescription.textContent = submissionStateLabel() === "完成済み没譜面"
-        ? "進捗を100%として投稿します。"
-        : "完成済みの没譜面として投稿します。";
+    for (const field of fields) {
+      const fixed = fixedLabel(field);
+      let row = rows.get(field);
+      if (!row || row.fixed !== fixed) {
+        const replacement = makeRow(field, fixed);
+        if (row) row.wrapper.replaceWith(replacement.wrapper);
+        else summary.append(replacement.wrapper);
+        rows.set(field, replacement);
+        row = replacement;
+      }
+      const value = field.value();
+      if (row.value.textContent !== value) row.value.textContent = value;
     }
   }
 
   function revealOptionalFields() {
-    if (!optionalFields) return;
-    optionalFields.open = ["subtitle", "subartist", "originUrl"].some((id) => Boolean(valueOf(id)));
-  }
-
-  function watchParsedOptionalFields() {
-    const sequence = ++optionalWatchSequence;
-    let attempts = 0;
-    const check = () => {
-      if (sequence !== optionalWatchSequence) return;
-      revealOptionalFields();
-      render();
-      attempts += 1;
-      if (attempts < 24 && !optionalFields?.open) window.setTimeout(check, 250);
-    };
-    window.setTimeout(check, 0);
+    if (optionalFields && ["subtitle", "subartist", "originUrl"].some((id) => Boolean(valueOf(id)))) {
+      optionalFields.open = true;
+    }
+    render();
   }
 
   function focusField(targetId, focusId) {
-    const target = document.getElementById(targetId);
+    let target = document.getElementById(targetId);
     if (!target) {
       console.warn("[post-form-review] target not found", {
         code: "POST_REVIEW_TARGET_NOT_FOUND",
@@ -95,9 +107,17 @@
     }
     if (optionalFields?.contains(target)) optionalFields.open = true;
     if (targetId === "difficultyPicker") window.BmsDifficultyUi?.expand?.();
-    const focusTarget = targetId === "difficultyPicker"
+    let focusTarget = targetId === "difficultyPicker"
       ? target.querySelector('[aria-pressed="true"]') || target.querySelector("button")
       : document.getElementById(focusId) || target;
+    if (targetId === "progress" && target.readOnly) {
+      focusTarget = editableBlock();
+      if (!focusTarget) return;
+      target = document.getElementById("progressMap") || focusTarget;
+    }
+    if (targetId === "postStatePanelTitle") {
+      focusTarget = form.querySelector('input[name="submissionState"]:checked:not(:disabled)') || focusTarget;
+    }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     target.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     window.requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
@@ -109,17 +129,12 @@
     focusField(button.dataset.reviewTarget, button.dataset.reviewFocus);
   });
 
-  form.addEventListener("input", () => {
-    revealOptionalFields();
-    render();
-  });
-  form.addEventListener("change", () => {
-    revealOptionalFields();
-    render();
-  });
-  document.getElementById("chartFile")?.addEventListener("change", watchParsedOptionalFields);
+  form.addEventListener("input", render);
+  form.addEventListener("change", render);
+  document.addEventListener("bms:post-state", render);
+  document.addEventListener("bms:post-file-ready", revealOptionalFields);
   form.addEventListener("reset", () => window.requestAnimationFrame(() => {
-    revealOptionalFields();
+    if (optionalFields) optionalFields.open = false;
     render();
   }));
 
@@ -135,10 +150,6 @@
     attributeFilter: ["data-state", "data-selected", "hidden", "aria-disabled"]
   }));
 
-  window.addEventListener("pageshow", () => {
-    revealOptionalFields();
-    render();
-  });
+  window.addEventListener("pageshow", revealOptionalFields);
   revealOptionalFields();
-  render();
 })();

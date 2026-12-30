@@ -132,6 +132,8 @@
     button.setAttribute("aria-label", `${versionLabel} の削除確認を開く`);
     button.dataset.versionId = versionId;
     button.dataset.chartId = typeof options.chartId === "string" ? options.chartId : "";
+    button.dataset.songTitle = typeof options.songTitle === "string" ? options.songTitle : "";
+    button.dataset.chartName = typeof options.chartName === "string" ? options.chartName : "";
     button.dataset.versionLabel = versionLabel;
     button.dataset.author = typeof options.author === "string" && options.author ? options.author : "未入力";
     setBooleanDataset(button, "withdrawn", options.withdrawn);

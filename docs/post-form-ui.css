@@ -2,6 +2,25 @@
   display: none !important;
 }
 
+/* The site header is already offset by html's scroll-padding. */
+#post.submit-panel {
+  scroll-margin-top: 4px;
+}
+
+/* The overview opens a new post. Keep a separate launcher only for a draft. */
+.submit-panel:has(.post-form-body[hidden]):not(.has-post-draft):not(.is-file-dragover) {
+  display: none;
+}
+
+.recycle-overview.is-file-dragover {
+  outline: 3px dashed var(--primary);
+  outline-offset: -4px;
+}
+
+.recycle-overview.is-file-dragover .recycle-cta-primary {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--primary);
+}
+
 .submit-panel.is-form-open {
   --post-panel-bg: #eef2f1;
   --post-section-bg: #e4ebe9;
@@ -125,21 +144,32 @@
 }
 
 .submit-panel.is-form-open .post-form-toggle {
-  background: #ffffff;
-  border-color: #a9b9b3;
-  color: #175846;
+  background: var(--secondary-bg);
+  border-color: var(--line-strong);
+  color: var(--secondary-text);
+  min-height: 44px;
 }
 
 .submit-panel.is-form-open .post-form-toggle:hover,
 .submit-panel.is-form-open .post-form-toggle:focus-visible {
-  background: #edf5f2;
-  border-color: #6f9d90;
+  background: var(--secondary-hover);
+  border-color: var(--primary);
 }
 
 .submit-panel.is-form-open .post-form-toggle:disabled {
-  background: #f2f5f4;
-  border-color: #d5dfdc;
-  color: #83918c;
+  background: var(--disabled-bg);
+  border-color: var(--line);
+  color: var(--disabled-text);
+}
+
+.append-context-grid dt,
+.append-context-note {
+  font-size: 0.875rem;
+}
+
+.append-context-grid dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .submit-panel.is-form-open .diff-fields {
@@ -199,8 +229,8 @@
 }
 
 .submit-panel.is-form-open .required-note {
-  color: #65716f;
-  font-size: 0.8rem;
+  color: var(--muted);
+  font-size: 0.875rem;
   font-weight: 500;
   margin-bottom: 12px;
 }
@@ -795,6 +825,73 @@ button.difficulty-change-button {
   margin: 0;
 }
 
+.progress-range {
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: .9rem;
+  min-width: 0;
+}
+
+.progress-range summary {
+  cursor: pointer;
+  font-weight: 650;
+  line-height: 1.55;
+  padding: 9px 0 4px;
+}
+
+.progress-range-fields {
+  align-items: end;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 8rem)) repeat(2, minmax(5rem, auto));
+  justify-content: start;
+  margin-top: 4px;
+}
+
+.progress-range-fields label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.progress-range-fields input,
+.progress-range-fields button {
+  font-size: 1rem;
+  min-height: 42px;
+  min-width: 0;
+  width: 100%;
+}
+
+.progress-range p {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.6;
+  margin: 5px 0 0;
+}
+
+.progress-range p:empty {
+  display: none;
+}
+
+.progress-range:has(input[aria-invalid="true"]) #progressRangeStatus {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+#progressMapBlocks button.progress-map-block:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+#progressMapBlocks:focus-within + .progress-map-drag-hint {
+  visibility: hidden;
+}
+
+@media (max-width: 600px) {
+  .progress-range-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .progress-operation-row {
   align-items: center;
   background: var(--post-operation-bg);
@@ -1187,6 +1284,36 @@ button.difficulty-change-button {
     flex-direction: column;
   }
 
+  .submit-panel.is-append-mode #formModeBadge {
+    display: none;
+  }
+
+  .append-context {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .append-context-grid {
+    gap: 4px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .append-context-grid > div {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .append-context-grid dd {
+    margin: 0;
+  }
+
+  .append-context-grid .append-version-label {
+    display: inline;
+    margin-right: 6px;
+  }
+
   .submit-panel:not(.is-form-open) .post-form-launcher {
     align-items: center;
     flex-direction: row;
@@ -1544,6 +1671,7 @@ button.difficulty-change-button {
 .post-review-row dt { color: var(--muted); font-size: .875rem; font-weight: 650; }
 .post-review-row dd { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin: 0; min-width: 0; }
 .post-review-value { overflow-wrap: anywhere; }
+.post-review-fixed { color: var(--muted); flex: 0 0 auto; font-size: .875rem; padding: 2px 6px; }
 .post-review-change { background: transparent; color: var(--primary); flex: 0 0 auto; min-height: 32px; padding: 2px 6px; text-decoration: underline; }
 .post-review-change:hover,
 .post-review-change:focus-visible { background: var(--primary-soft); }
@@ -1557,13 +1685,29 @@ button.difficulty-change-button {
 
 .post-error-summary-title { margin: 0; }
 .post-error-summary-list { margin: 8px 0 0; padding-left: 1.25rem; }
-.post-error-summary-list button {
+.post-error-summary-list button,
+.post-error-summary-list button:hover,
+.post-error-summary-list button:focus-visible,
+.post-error-summary-list button:active {
   background: transparent;
+  border-color: transparent;
   color: var(--danger);
+  font-size: .9rem;
   min-height: 32px;
+  overflow-wrap: anywhere;
   padding: 2px 4px;
   text-align: left;
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.post-error-summary-list button:hover,
+.post-error-summary-list button:focus-visible {
+  text-decoration-thickness: 2px;
+}
+
+.post-error-summary-list button:focus-visible {
+  outline: 2px solid currentColor;
 }
 
 button.progress-map-block.is-current-painted::after,

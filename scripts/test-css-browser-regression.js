@@ -1520,7 +1520,7 @@ async function capturePostFormPointerUi(cdp, sessionId) {
     mobile: false
   }, sessionId);
   await evaluate(cdp, sessionId, `(() => {
-    document.querySelector("#postFormToggle")?.click();
+    document.querySelector('[data-copy-key="home-action-post"]')?.click();
     const input = document.querySelector("#chartFile");
     const transfer = new DataTransfer();
     transfer.items.add(new File([${JSON.stringify(progressFormFixture)}], "progress-tooltip-regression.bms", { type: "text/plain" }));
@@ -1667,21 +1667,31 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
   });
   assert.equal(result.horizontalOverflow, false);
 
-  await evaluate(cdp, sessionId, `document.querySelector("#progressMapBlocks")?.scrollIntoView({ block: "center" })`);
-  await new Promise((resolve) => setTimeout(resolve, 80));
-  const manualPaintPoints = await evaluate(cdp, sessionId, `(() => {
-    const blocks = [...document.querySelectorAll("#progressMapBlocks .progress-map-block")];
-    return [0, 2].map((index) => {
-      const rect = blocks[index].getBoundingClientRect();
-      return { x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2) };
-    });
-  })()`);
-  for (const point of manualPaintPoints) {
+  // A user reaches the editor after the file-dependent sections have appeared.
+  // Check the actual hit target after layout, including after the first edit.
+  await waitFor(cdp, sessionId, `!document.querySelector(".submit-panel").getAnimations({ subtree: true })
+    .some((animation) => animation.playState === "running" && animation.effect.getTiming().iterations !== Infinity)`, "append form settled");
+  for (const index of [0, 2]) {
+    const point = await evaluate(cdp, sessionId, `(() => {
+      const block = document.querySelectorAll("#progressMapBlocks .progress-map-block")[${index}];
+      block.scrollIntoView({ block: "center", behavior: "instant" });
+      const rect = block.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const target = document.elementFromPoint(x, y);
+      return { x, y, hit: target === block, target: target?.className, disabled: block.disabled };
+    })()`);
+    assert.ok(point.hit && !point.disabled, `append block ${index + 1} available: ${JSON.stringify(point)}`);
     await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: point.x, y: point.y, button: "left", clickCount: 1 }, sessionId);
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y, button: "left", clickCount: 1 }, sessionId);
+    assert.equal(await evaluate(cdp, sessionId, `document.querySelectorAll("#progressMapBlocks .progress-map-block")[${index}].classList.contains("is-current-painted")`), true, `append block ${index + 1} was painted`);
   }
   await waitFor(cdp, sessionId, `document.querySelector("#progress")?.value === "75"`, "append manual layer paint");
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const checkReviewProgress = (value) => waitFor(cdp, sessionId, `[...document.querySelectorAll("#postReviewSummary .post-review-row")].some(row =>
+    row.querySelector("dt")?.textContent === "進捗"
+    && row.querySelector(".post-review-value")?.textContent === "${value}%")`, `append review reflects ${value}%`);
+  await checkReviewProgress(75);
+  await waitFor(cdp, sessionId, `getComputedStyle(document.querySelector("#progressMapBlocks .is-current-painted"), "::after").backgroundColor === "rgb(227, 157, 60)"`, "append manual layer transition");
   const manual = await evaluate(cdp, sessionId, `(() => {
     const blocks = [...document.querySelectorAll("#progressMapBlocks .progress-map-block")];
     return {
@@ -1705,7 +1715,8 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
   await evaluate(cdp, sessionId, `document.querySelector("#submissionStateCompleted")?.click()`);
   await waitFor(cdp, sessionId, `document.querySelector("#progress")?.value === "100"
     && window.BmsAppendPolicy?.snapshot?.().isCompleted === true`, "append completion radio auto fill");
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  await checkReviewProgress(100);
+  await waitFor(cdp, sessionId, `getComputedStyle(document.querySelector("#progressMapBlocks .is-completion-painted"), "::after").backgroundColor === "rgb(227, 157, 60)"`, "append completion layer transition");
   const completed = await evaluate(cdp, sessionId, `(() => {
     const blocks = [...document.querySelectorAll("#progressMapBlocks .progress-map-block")];
     return {
@@ -1775,6 +1786,7 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
     completion: []
   });
 
+  await checkReviewProgress(75);
   const finalBlockPoint = await evaluate(cdp, sessionId, `(() => {
     const block = [...document.querySelectorAll("#progressMapBlocks .progress-map-block")][3];
     const rect = block.getBoundingClientRect();
@@ -1785,9 +1797,48 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
   await waitFor(cdp, sessionId, `document.querySelector("#progress")?.value === "100"
     && document.querySelector("#submissionStateCompleted")?.checked === true
     && window.BmsAppendPolicy?.snapshot?.().isCompleted === true`, "manual 100 percent auto completion");
-  await evaluate(cdp, sessionId, `document.querySelector("#cancelAppendButton")?.click()`);
+  await checkReviewProgress(100);
+  const rejectedDrop = await evaluate(cdp, sessionId, `(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["invalid"], "unsupported.txt", { type: "text/plain" }));
+    const originalWarn = console.warn;
+    const warnings = [];
+    try {
+      console.warn = (message, detail) => warnings.push([message, detail?.code]);
+      document.querySelector("#chartFileDropZone").dispatchEvent(new DragEvent("drop", {
+        bubbles: true, cancelable: true, dataTransfer: transfer
+      }));
+    } finally {
+      console.warn = originalWarn;
+    }
+    return { warnings, rejected: window.BmsPostFileUi.hasRejectedDrop(), name: document.querySelector("#chartFile").files[0]?.name };
+  })()`);
+  assert.deepEqual(rejectedDrop, {
+    warnings: [["[post-file-drop] rejected", "INVALID_FILE_TYPE"]],
+    rejected: true,
+    name: "append-drop-regression.bms"
+  });
+  const cancel = await evaluate(cdp, sessionId, `(() => {
+    const confirm = window.confirm;
+    const requests = [];
+    try {
+      window.confirm = (prompt) => { requests.push(prompt); return requests.length > 1; };
+      document.querySelector("#postFormToggle").click();
+      const retained = document.querySelector("#chartFile").files.length === 1
+        && document.querySelector("#progress").value === "100"
+        && document.querySelector(".submit-panel").classList.contains("is-append-mode");
+      document.querySelector("#cancelAppendButton").click();
+      return { requests, retained, returned: document.activeElement.matches(".append-version-button") };
+    } finally {
+      window.confirm = confirm;
+    }
+  })()`);
+  assert.equal(cancel.requests.length, 2);
+  assert.ok(cancel.requests.every((message) => message.includes("破棄")));
+  assert.ok(cancel.retained && cancel.returned, "append cancel must preserve changes on decline and return to the source on accept");
   await waitFor(cdp, sessionId, `!document.querySelector(".submit-panel")?.classList.contains("is-append-mode")
     && !document.querySelector("#chartFile")?.files?.length`, "append drop fixture cleanup");
+  assert.equal(await evaluate(cdp, sessionId, `window.BmsPostFileUi.hasRejectedDrop()`), false);
   return { ...result, manual, completed, restored };
 }
 
@@ -2222,11 +2273,20 @@ function captureExpression(pageKind) {
         const progressPill = row.querySelector(".progress-pill");
         const progressStyle = progressPill ? getComputedStyle(progressPill) : null;
         const commentText = String(comment?.textContent || "").trim();
+        const names = [...row.querySelectorAll(".version-chart-name, .compact-song-title, .compact-version-detail-value, .compact-author > span:last-child")];
+        const nameCells = [...row.querySelectorAll(".version-tree-cell, .compact-sheet-cell, .compact-meta-cell")];
+        const labels = [...row.querySelectorAll(":is(.difficulty-cell, .author-cell, .progress-cell) .meta-label")];
         return {
           index,
           versionId: row.dataset.versionId || "",
           exceptionalState: row.matches(".is-withdrawal-pending, .is-withdrawal-processing, .is-withdrawal-tombstone, .is-intermediate-history"),
           height: round(rowRect.height),
+          inlineLabels: labels.filter((label) => label.getClientRects().length > 0).length,
+          nameCellHeight: Math.max(0, ...nameCells.map((cell) => cell.getBoundingClientRect().height)),
+          clippedName: names.some((name) => name.getClientRects().length && (
+            name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1
+            || name.getBoundingClientRect().right > rowRect.right + 1
+          )),
           hasComment: Boolean(comment && !comment.hidden && getComputedStyle(comment).display !== "none" && commentText),
           commentHidden: !comment || comment.hidden || getComputedStyle(comment).display === "none",
           commentHeight: round(comment?.getBoundingClientRect?.().height || 0),
@@ -2256,6 +2316,10 @@ function captureExpression(pageKind) {
           fullLinkPosition: fullLink ? getComputedStyle(fullLink).position : "",
           fullLinkFontSize: fullLink ? Number.parseFloat(getComputedStyle(fullLink).fontSize) : 0,
           actionControlCount: actionControls.length,
+        actionsVisible: Boolean(actions?.getClientRects().length),
+        overlappingActions: actionRects.some((a, i) => actionRects.slice(i + 1).some((b) =>
+          Math.min(a.right, b.right) > Math.max(a.left, b.left) + 0.25
+          && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 0.25)),
           actionControls: actionControls.map((control, controlIndex) => ({
             text: String(control.textContent || "").trim(),
             ariaLabel: control.getAttribute("aria-label") || "",
@@ -2629,7 +2693,7 @@ const favoriteControlColors = {
     filterIdle: ["rgb(255, 255, 255)", "rgb(90, 104, 100)", "rgb(207, 216, 213)"],
     filterHover: ["rgb(255, 248, 230)", "rgb(138, 90, 0)", "rgba(217, 154, 0, 0.4)"],
     filterActive: ["rgb(255, 244, 214)", "rgb(122, 75, 0)", "rgba(245, 184, 46, 0.58)"],
-    starIdle: ["rgba(0, 0, 0, 0)", "rgb(119, 131, 142)", "rgba(0, 0, 0, 0)"],
+    starIdle: ["rgba(0, 0, 0, 0)", "rgb(90, 104, 100)", "rgba(0, 0, 0, 0)"],
     starHover: ["rgb(255, 247, 223)", "rgb(138, 90, 0)", "rgba(217, 154, 0, 0.34)"],
     starFavorite: ["rgb(255, 244, 214)", "rgb(122, 75, 0)", "rgba(245, 184, 46, 0.36)"]
   },
@@ -2637,7 +2701,7 @@ const favoriteControlColors = {
     filterIdle: ["rgb(255, 255, 255)", "rgb(82, 99, 94)", "rgb(170, 185, 180)"],
     filterHover: ["rgb(255, 248, 230)", "rgb(138, 90, 0)", "rgba(217, 154, 0, 0.4)"],
     filterActive: ["rgb(255, 244, 214)", "rgb(122, 75, 0)", "rgba(245, 184, 46, 0.58)"],
-    starIdle: ["rgba(0, 0, 0, 0)", "rgb(119, 131, 142)", "rgba(0, 0, 0, 0)"],
+    starIdle: ["rgba(0, 0, 0, 0)", "rgb(82, 99, 94)", "rgba(0, 0, 0, 0)"],
     starHover: ["rgb(255, 247, 223)", "rgb(138, 90, 0)", "rgba(217, 154, 0, 0.34)"],
     starFavorite: ["rgb(255, 244, 214)", "rgb(122, 75, 0)", "rgba(245, 184, 46, 0.36)"]
   },
@@ -2645,7 +2709,7 @@ const favoriteControlColors = {
     filterIdle: ["rgb(32, 43, 39)", "rgb(179, 192, 187)", "rgb(70, 92, 84)"],
     filterHover: ["rgb(61, 50, 27)", "rgb(242, 198, 109)", "rgb(159, 122, 50)"],
     filterActive: ["rgb(74, 59, 29)", "rgb(255, 224, 160)", "rgb(194, 153, 67)"],
-    starIdle: ["rgba(0, 0, 0, 0)", "rgb(147, 162, 157)", "rgba(0, 0, 0, 0)"],
+    starIdle: ["rgba(0, 0, 0, 0)", "rgb(179, 192, 187)", "rgba(0, 0, 0, 0)"],
     starHover: ["rgb(61, 50, 27)", "rgb(242, 198, 109)", "rgb(159, 122, 50)"],
     starFavorite: ["rgb(74, 59, 29)", "rgb(255, 224, 160)", "rgb(194, 153, 67)"]
   }
@@ -2749,7 +2813,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     }
     if (row.fullLinkPosition) {
       assert.equal(row.fullLinkPosition, "static", `full comment link overlays text at ${location}`);
-      assert.ok(row.fullLinkFontSize <= 12, `full comment link is too large at ${location}`);
+      assert.ok(row.fullLinkFontSize >= 13 && row.fullLinkFontSize <= 14, `full comment link must be 13-14px at ${location}`);
     }
     if (entry.requestedWidth >= 1024 && (entry.pageKind !== "compact" || row.hasComment)) {
       const minimumCommentWidth = entry.pageKind === "compact" ? 360 : 230;
@@ -2758,7 +2822,11 @@ function assertPageInvariants(snapshot, consoleMessages) {
     if (entry.requestedWidth >= 1366 && (entry.pageKind !== "compact" || row.hasComment)) {
       assert.ok(row.commentColumnWidth > row.actionsWidth, `comment column is not wider than actions at ${location}`);
     }
-    if (entry.requestedWidth <= 760) {
+    assert.equal(row.overlappingActions, false, `adjacent actions overlap at ${location}`);
+    if (!row.actionsVisible) {
+      assert.equal(row.actionControlCount, 0, `hidden action grid contains a visible button at ${location}`);
+      assert.equal(row.actionsWidth, 0, `empty actions reserve space at ${location}`);
+    } else if (entry.requestedWidth <= 760) {
       assert.equal(row.actionGridColumns.trim().split(/\s+/u).length, 2, `mobile actions create implicit grid columns at ${location}`);
       assert.doesNotMatch(row.actionGridAreas, /label/u, `mobile action label remains a grid item at ${location}`);
     }
@@ -2799,7 +2867,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     assert.ok(Number.parseFloat(entry.focusVisible?.outlineWidth || "0") >= 1, `focus-visible outline is too thin at ${entry.requestedTheme} ${entry.requestedWidth}px`);
     assert.deepEqual(entry.counts, detailCounts, `detail control counts changed at ${entry.requestedTheme} ${entry.requestedWidth}px`);
     assert.deepEqual(Object.keys(entry.controls), Object.keys(detailControlSelectors));
-    if (entry.requestedWidth > 760) {
+    if (entry.requestedWidth >= 1280) {
       for (const [name, alignment] of Object.entries(entry.columnAlignment || {})) {
         assert.ok(alignment, `${name} alignment is missing at ${entry.requestedTheme} ${entry.requestedWidth}px`);
         assert.ok(alignment.xDifference <= (name === "version" ? 12 : 8), `${name} heading x differs by ${alignment.xDifference}px at ${entry.requestedTheme} ${entry.requestedWidth}px`);
@@ -2808,9 +2876,13 @@ function assertPageInvariants(snapshot, consoleMessages) {
           assert.ok(alignment.visualDifference <= 8, `${name} heading visual alignment differs by ${alignment.visualDifference}px at ${entry.requestedTheme} ${entry.requestedWidth}px`);
         }
       }
+    } else if (entry.requestedWidth > 760) {
+      assert.ok(Object.values(entry.columnAlignment).every((item) => item.headingWidth === 0));
+      assert.equal(entry.densityRows[0].inlineLabels, 3, "tablet metadata needs inline labels");
     }
     for (const row of entry.densityRows) {
       assertCommentAndActionBalance(entry, row);
+      assert.equal(row.clippedName, false, `detail name clipped at ${entry.requestedWidth}px ${row.versionId}`);
       assert.equal(row.actionsContained, true, `detail actions escape row at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
       assert.equal(row.managementContained, true, `detail delete button escapes row at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
       assert.ok(row.authorPreviewLines <= 2.1, `detail author comment exceeds two lines at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
@@ -2821,7 +2893,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
         assert.ok(row.actionLineCount <= 3, `detail mobile actions exceed three lines at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
       }
       if (entry.requestedWidth >= 1366 && row.commentTextLength > 0 && !row.exceptionalState) {
-        const maximumHeight = row.commentTextLength > 100 ? 140 : 132;
+        const maximumHeight = Math.max(row.commentTextLength > 100 ? 140 : 132, row.nameCellHeight + 23);
         assert.ok(row.height <= maximumHeight, `detail row height ${row.height}px exceeds ${maximumHeight}px at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
       }
     }
@@ -2952,6 +3024,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     assert.deepEqual(controlColorTuple(favorite.filterActiveHover), expectedFavorite.filterActive);
     assert.deepEqual(controlColorTuple(favorite.filterActiveFocus), expectedFavorite.filterActive);
     assert.deepEqual(controlColorTuple(favorite.starIdle), expectedFavorite.starIdle);
+    assert.ok(favorite.starIdle.contrastRatio >= 4.5, `detail star contrast ${favorite.starIdle.contrastRatio} is below 4.5`);
     assert.deepEqual(controlColorTuple(favorite.starHover), expectedFavorite.starHover);
     assert.deepEqual(controlColorTuple(favorite.starFocus), expectedFavorite.starHover);
     assert.deepEqual(controlColorTuple(favorite.starFavorite), expectedFavorite.starFavorite);
@@ -3175,9 +3248,9 @@ function assertPageInvariants(snapshot, consoleMessages) {
         assert.equal(group.flexBasis, "100%", `${badge.dataVersionId} mobile badge group must use a new flex line`);
         assert.equal(group.minWidth, "0px", `${badge.dataVersionId} mobile badge group min-width changed`);
       } else {
-        assert.equal(title.flexWrap, "nowrap", `${badge.dataVersionId} desktop/tablet title line changed`);
-        assert.equal(group.flexWrap, "nowrap", `${badge.dataVersionId} desktop/tablet badge group changed`);
-        assert.equal(group.flex, "0 0 auto", `${badge.dataVersionId} desktop/tablet badge placement changed`);
+        assert.equal(title.flexWrap, "wrap", `${badge.dataVersionId} title line must allow long chart names`);
+        assert.equal(group.flexWrap, "wrap", `${badge.dataVersionId} badges must fit their column`);
+        assert.equal(group.flex, "0 1 auto", `${badge.dataVersionId} badge group must shrink before overflow`);
       }
     }
     const manual = entry.lifecycleGeometry.find((badge) => badge.dataVersionId === "version-manual");
@@ -3254,8 +3327,9 @@ function assertPageInvariants(snapshot, consoleMessages) {
       } else {
         assert.ok(row.actionLineCount <= 3, `compact mobile actions exceed three lines at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
       }
+      assert.equal(row.clippedName, false, `list name clipped at ${entry.requestedWidth}px ${row.versionId}`);
       if (entry.requestedWidth >= 1366) {
-        const maximumHeight = row.commentTextLength > 100 ? 140 : (row.hasComment ? 132 : 108);
+        const maximumHeight = Math.max(row.commentTextLength > 100 ? 140 : (row.hasComment ? 132 : 108), row.nameCellHeight + 23);
         assert.ok(row.height <= maximumHeight, `compact row height ${row.height}px exceeds ${maximumHeight}px at ${entry.requestedTheme} ${entry.requestedWidth}px ${row.versionId}`);
       }
     }

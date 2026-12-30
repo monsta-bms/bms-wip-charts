@@ -1,5 +1,43 @@
 # テスト手順
 
+## 2026-12-30　リサイクルセンターの公開画面
+
+### 確認手順
+
+1. リポジトリ直下で `git diff --check`、`node scripts/test-repository-hygiene.mjs`、`node scripts/test-canonical-d1-schema.mjs` を実行する。公開画面のテストは下記のPowerShellで実行する。ブラウザ試験は専用プロファイルとローカルの模擬APIを使用し、ポート8788を空ける。
+2. `worker` で `npm run typecheck` と下記のWorker試験を実行する。HTMLはコピー許可・拒否、固定スクリプトとCSP、テーマ、既存JSONの不変性を確認する。
+3. 白・標準・暗色でトップ、一覧、詳細を確認する。幅320、390、760、761、820、821、1024、1179、1180、1279、1280、1920pxを含め、6版ある曲で差分名の欠け、ボタンの重なり・枠外表示、枝線との干渉を調べる。キーワード入力中に並び替え、検索確定、詳細表示、一覧復帰を順に操作し、入力中の語・確定した条件・版の位置を確認する。お気に入り0件と取得失敗時の案内も確認する。
+4. 一覧、最近の投稿、詳細から追記を開く。同じ版・別の版の選択と取り消しで、確認の前後のファイル、親版、表示、フォーカスを確認する。ローカルで単体譜面とZIPの0件・1件・複数・容量超過を確認する。有効なファイルに続けて不正なファイルを落とし、古いファイルを送信できないことも確認する。
+5. 進捗を個別・範囲指定・キーボードで編集し、塗る・消す・完成切替・ファイル変更後に確認欄と一致することを確認する。コメントは版ごとに書きかけで閉じた場合と、模擬応答を遅らせて別の版を開いた場合を確認する。削除確認は対象と処理時期を読み、実行せず閉じる。
+6. 公開後、Pagesの変更ファイルと配信内容を比較する。両表のHTMLで登録URL、bmstableからheader.json・data.jsonへの参照、原曲・DL表示を確認し、公開前後で投稿・版・DL先と両表のJSONを比較する。実データへのテスト投稿・削除は行わない。
+
+```powershell
+# リポジトリ直下
+Get-ChildItem -LiteralPath scripts -File | Where-Object {
+  $_.Name -match '^test-(chart-|css-ownership|final-public|public-|site-copy-editor|song-|version-|submission-).*\.m?js$'
+} | ForEach-Object {
+  node $_.FullName
+  if ($LASTEXITCODE -ne 0) { throw $_.Name }
+}
+node scripts/test-css-browser-regression.js
+```
+
+```powershell
+# worker ディレクトリ内
+foreach ($name in 'difficulty-table-html','difficulty-table-view-model','version-comments','version-list-links','version-withdrawal-active','zip-dependency-compat','multipart-upload') {
+  node "scripts/test-$name.mjs"
+  if ($LASTEXITCODE -ne 0) { throw $name }
+}
+```
+
+### 変更ファイル
+
+- `docs/`　`admin.html`、`app.js`、`branch-append-ui.js`、`branch-tree-list.css`、`branch-tree-list.js`、`changelog.html`、`chart-detail-link.css`、`chart-detail-link.js`、`chart-metadata-extract.js`、`guide.html`、`index.html`、`links.html`、`list-ui-refresh.css`、`list.css`、`list.html`、`list.js`、`post-form-error-ui.js`、`post-form-review-ui.js`、`post-form-ui.css`、`post-form-ui.js`、`theme.css`、`tree-progress-polish.css`、`version-action-ui.js`、`version-comment-ui.css`、`version-comment-ui.js`、`version-management-ui.css`、`version-management-ui.js`、`zip-bms-reader.js`
+- `scripts/`　`test-chart-render-dead-code.js`、`test-css-browser-regression.js`、`test-css-ownership-static.js`、`test-final-public-changelog.mjs`、`test-public-ui-refinement.mjs`、`test-public-ui-touchup.js`、`test-song-and-chart-links-static.js`、`test-version-comment-progress.js`、`test-version-render-pipeline-static.js`、`test-version-row-layout-patch.js`
+- `site-copy/`　`site-copy-manifest.json`
+- `worker/`　`scripts/test-difficulty-table-html.mjs`、`src/utils/difficultyTableHtml.ts`
+- `project-docs/`　`SPEC.md`、`TEST.md`
+
 ## SITE-COPY-EDITOR-01
 
 - `node scripts/test-site-copy-editor.mjs`で3ファイルexport、無編集round trip、UIブロック編集、ガイド章全体編集、更新履歴ENTRY全体編集、段落と箇条書きの追加／削除、ENTRY marker固定、小見出し変更、固定LINK、SECTION／ENTRY不足・未知・重複・未終了、HTML／任意URL拒否、source baseline、LF／CRLF／BOM、正常apply、途中失敗rollbackと一時backup削除を検査する。

@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
-const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
+const sha256 = (value) => crypto.createHash("sha256").update(String(value).replace(/\r\n/g, "\n")).digest("hex");
 let passed = 0;
 
 function check(name, action) {
@@ -57,9 +57,9 @@ check("model, link, action, pipeline, and app load in contract order", () => {
   const ordered = [
     "./version-ui-model.js?v=public-ui-touchup-03-patch1",
     "./version-link-ui.js?v=public-ui-refinement-01",
-    "./version-action-ui.js?v=comment-action-balance-01",
+    "./version-action-ui.js?v=recycle-ui-20261230",
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
-    "./app.js?v=progress-layer-sequence-01"
+    "./app.js?v=recycle-ui-20261230"
   ].map((src) => indexSources.indexOf(src));
   assert.ok(ordered.every((index) => index >= 0));
   assert.deepEqual(ordered, [...ordered].sort((left, right) => left - right));
@@ -67,26 +67,26 @@ check("model, link, action, pipeline, and app load in contract order", () => {
 check("version model loads before compact list", () => {
   const modelIndex = listSources.indexOf("./version-ui-model.js?v=public-ui-touchup-03-patch1");
   const linkIndex = listSources.indexOf("./version-link-ui.js?v=public-ui-refinement-01");
-  const actionIndex = listSources.indexOf("./version-action-ui.js?v=comment-action-balance-01");
-  const commentIndex = listSources.indexOf("./version-comment-ui.js?v=public-ui-touchup-03-patch1");
+  const actionIndex = listSources.indexOf("./version-action-ui.js?v=recycle-ui-20261230");
+  const commentIndex = listSources.indexOf("./version-comment-ui.js?v=recycle-ui-20261230");
   assert.equal(linkIndex, modelIndex + 1);
   assert.equal(actionIndex, linkIndex + 1);
   assert.equal(commentIndex, actionIndex + 1);
-  assert.ok(commentIndex < listSources.indexOf("./list.js?v=rc-author-list-01"));
+  assert.ok(commentIndex < listSources.indexOf("./list.js?v=recycle-ui-20261230"));
 });
 check("model, link UI, and Action UI precede every index renderer consumer", () => {
   const modelIndex = indexSources.indexOf("./version-ui-model.js?v=public-ui-touchup-03-patch1");
   const linkIndex = indexSources.indexOf("./version-link-ui.js?v=public-ui-refinement-01");
-  const actionIndex = indexSources.indexOf("./version-action-ui.js?v=comment-action-balance-01");
+  const actionIndex = indexSources.indexOf("./version-action-ui.js?v=recycle-ui-20261230");
   const consumers = [
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
-    "./app.js?v=progress-layer-sequence-01",
+    "./app.js?v=recycle-ui-20261230",
     "./progress-thumbnail-list.js?v=progress-layer-sequence-01",
-    "./branch-append-ui.js?v=progress-layer-sequence-01",
-    "./branch-tree-list.js?v=public-ui-touchup-03-patch1",
+    "./branch-append-ui.js?v=recycle-ui-20261230",
+    "./branch-tree-list.js?v=recycle-ui-20261230",
     "./favorites-list.js?v=completed-parent-access-01",
-    "./version-management-ui.js?v=public-ui-refinement-patch-02",
-    "./chart-detail-link.js?v=chart-render-pipeline-r4a-01"
+    "./version-management-ui.js?v=recycle-ui-20261230",
+    "./chart-detail-link.js?v=recycle-ui-20261230"
   ];
   assert.equal(linkIndex, modelIndex + 1);
   assert.equal(actionIndex, linkIndex + 1);
@@ -141,14 +141,14 @@ check("mount, observer, and animation scheduling remain", () => {
   assert.match(progressThumbnail, /new MutationObserver\(\(\) =>/);
   assert.match(progressThumbnail, /window\.requestAnimationFrame\(run\)/);
 });
-check("delegated listeners and observers remain at the R3 counts", () => {
+check("listeners include range editing, keyboard and append navigation without duplicate mount", () => {
   const expectedListeners = new Map([
-    [app, 26],
+    [app, 34],
     [branchAppend, 14],
-    [branchTree, 1],
+    [branchTree, 2],
     [favorites, 2],
     [progressThumbnail, 3],
-    [chartDetail, 3]
+    [chartDetail, 5]
   ]);
   expectedListeners.forEach((count, source) => {
     assert.equal(occurrenceCount(source, /addEventListener\(/g), count);
@@ -303,51 +303,38 @@ check("HTML IDs remain unique", () => {
   assert.deepEqual(duplicateIds(listHtml), []);
 });
 check("changed scripts use their reviewed release cache keys", () => {
-  assert.ok(indexSources.includes("./app.js?v=progress-layer-sequence-01"), "app.js cache key mismatch");
+  assert.ok(indexSources.includes("./app.js?v=recycle-ui-20261230"), "app.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=progress-layer-sequence-01"), "progress-thumbnail-list.js cache key mismatch");
-  const unchangedR4aScripts = [
-    "chart-render-pipeline.js",
-    "chart-detail-link.js"
-  ];
-  unchangedR4aScripts.forEach((name) => {
-    assert.ok(indexSources.includes(`./${name}?v=chart-render-pipeline-r4a-01`), `${name} cache key mismatch`);
-  });
-  assert.ok(indexSources.includes("./version-comment-ui.js?v=public-ui-touchup-03-patch1"), "version-comment-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"));
+  assert.ok(indexSources.includes("./chart-detail-link.js?v=recycle-ui-20261230"));
+  assert.ok(indexSources.includes("./version-comment-ui.js?v=recycle-ui-20261230"), "version-comment-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-map-drag-hint.js?v=version-comment-progress-01"), "progress-map-drag-hint.js cache key mismatch");
   assert.ok(indexSources.includes("./version-link-ui.js?v=public-ui-refinement-01"), "version-link-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./version-management-ui.js?v=public-ui-refinement-patch-02"), "version-management-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./version-management-ui.js?v=recycle-ui-20261230"), "version-management-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./submission-status-ui.js?v=append-completion-radio-01"), "submission-status-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./branch-append-ui.js?v=progress-layer-sequence-01"), "branch-append-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./branch-tree-list.js?v=public-ui-touchup-03-patch1"), "branch-tree-list.js cache key mismatch");
-  assert.ok(indexSources.includes("./version-action-ui.js?v=comment-action-balance-01"), "version-action-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./branch-append-ui.js?v=recycle-ui-20261230"), "branch-append-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./branch-tree-list.js?v=recycle-ui-20261230"), "branch-tree-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./version-action-ui.js?v=recycle-ui-20261230"), "version-action-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./version-ui-model.js?v=public-ui-touchup-03-patch1"), "version-ui-model.js cache key mismatch");
   assert.ok(indexSources.includes("./favorites-list.js?v=completed-parent-access-01"), "favorites-list.js cache key mismatch");
   ["version-ui-model.js", "version-link-ui.js", "version-action-ui.js", "version-comment-ui.js", "list.js", "version-management-ui.js"].forEach((name) => {
     const cacheKey = name === "version-ui-model.js"
         ? "public-ui-touchup-03-patch1"
-        : name === "version-action-ui.js"
-          ? "comment-action-balance-01"
-          : name === "version-comment-ui.js"
-          ? "public-ui-touchup-03-patch1"
-          : name === "list.js"
-            ? "rc-author-list-01"
-          : name === "version-link-ui.js"
-            ? "public-ui-refinement-01"
-            : "public-ui-refinement-patch-02";
+      : name === "version-link-ui.js" ? "public-ui-refinement-01" : "recycle-ui-20261230";
     assert.ok(listSources.includes(`./${name}?v=${cacheKey}`), `${name} compact cache key mismatch`);
   });
 });
 check("CSS files match the reviewed public UI state", () => {
   const expected = new Map([
     ["docs/style.css", "74615a4a8df249d09f3880e29561e939cd98af66c8810439363492259e9df727"],
-    ["docs/branch-tree-list.css", "81efc5e0f8ee0cab09e3ee3440cbe32755a0ecbe165d5c9ce645a66b2bdeebed"],
-    ["docs/list-ui-refresh.css", "b8da58683c9e52c20e0e01c27b070fbedf768c622be564dc7a42fa5dfd5a06ad"],
-    ["docs/list.css", "e8851f3565529ccb0c0d864bdc2b43e9350dd70fb9b3f59edebc14b26da5bd6c"],
-    ["docs/theme.css", "8c16a81cc390f516a8193c1229a22041e3be225ea2445b092a32242d660db606"],
-    ["docs/chart-detail-link.css", "c45722a66d547ecb51825e67dc3e65cc31413f7820a5d34db8b45eb23dbe0882"],
+    ["docs/branch-tree-list.css", "467ddd326e94a86db24c6f57e7ad5914ccfa2ac1c7f9c040f71f0d48a996c5b5"],
+    ["docs/list-ui-refresh.css", "3b2ea9dcc7d2b1ab425caaf5dfb84659b37b50de5c73076771fb172bfd2124d2"],
+    ["docs/list.css", "269888f728cc878b2e24ba16447b156f59b61bc59a7a887b1a7d47eb495423b6"],
+    ["docs/theme.css", "25b0cdc5284b88878d06de6b6b1d83e02eb46279b47886c86f4b5da95a5e1fc8"],
+    ["docs/chart-detail-link.css", "e75ae39184a40af9eef22ba2b75e94eb069581729aa9501805f4a70bf7cd6ad8"],
     ["docs/favorites-list.css", "f9498bc2128e06da0a1de3a41e19949a3ee8afebfc46f266600026288d20cf7b"],
     ["docs/progress-thumbnail-list.css", "24d5a258fb4b737584cd54700544f6c496a8065639120d047ccc80135e1e3304"],
-    ["docs/tree-progress-polish.css", "e0d1cf234c249070294491982088d34812c602e92ccdca7377011d7292e9f4ad"],
+    ["docs/tree-progress-polish.css", "67d935d40a6a13bf11e483e5c66fc76244c91bd37f7b0ad998597248e80476ae"],
     ["docs/chart-miniview.css", "e92980af2dde81ce2051a9216d744d62ee9fbed18e8423f6461296f65791d49c"]
   ]);
   expected.forEach((hash, relativePath) => {
@@ -357,22 +344,22 @@ check("CSS files match the reviewed public UI state", () => {
 check("favorite and progress runtime styles are removed", () => {
   assert.doesNotMatch(favorites, /injectStyles|favoriteListStyles|createElement\(["']style["']\)|style\.textContent/);
   assert.doesNotMatch(progressThumbnail, /ensureProgressImageThumbnailStyle|progress-image-thumbnail-style|createElement\(["']style["']\)|style\.textContent|document\.head\.appendChild\(style\)/);
-  assert.equal(sha256(progressThumbnail), "70adae4375ee4058f94b8de4a7b4b543904c6abd1cdf9a0d3bd836117c8f0309");
+  assert.equal(sha256(progressThumbnail), "53e6141b0a5903873e117c4928cc2cc99a6323157984f3a654f5ba4d46e23c72");
 });
-check("R4A keeps DOM traversal growth bounded", () => {
-  const r1Baseline = new Map([
-    [app, 69],
-    [branchAppend, 61],
+check("DOM traversals stay bounded with range editing and list restoration", () => {
+  const limits = new Map([
+    [app, 72],
+    [branchAppend, 66],
     [progressThumbnail, 24],
     [branchTree, 44],
     [favorites, 18],
-    [compactList, 12],
+    [compactList, 14],
     [chartDetail, 8]
   ]);
-  r1Baseline.forEach((count, source) => assert.ok(traversalCount(source) <= count));
+  limits.forEach((count, source) => assert.ok(traversalCount(source) <= count));
   assert.ok(traversalCount(branchTree) <= 44);
   assert.ok(traversalCount(favorites) <= 18);
-  assert.ok(traversalCount(compactList) <= 12);
+  assert.ok(traversalCount(compactList) <= 14);
 });
 check("normal action strings remain unchanged", () => {
   assert.match(actionSource, /button\.textContent = "追記"/);

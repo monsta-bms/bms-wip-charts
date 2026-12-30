@@ -89,8 +89,8 @@ body.version-comment-dialog-open {
 }
 
 .author-comment-full-button {
-  color: var(--primary-dark, #145d47);
-  font-size: 0.7rem;
+  color: var(--primary-hover);
+  font-size: 0.8125rem;
   font-weight: 800;
   grid-column: 2;
   justify-self: end;
@@ -158,6 +158,7 @@ body.version-comment-dialog-open {
   border-radius: 12px;
   box-shadow: 0 22px 64px rgba(10, 20, 28, 0.28);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   max-height: calc(100dvh - 24px);
   overflow: auto;
@@ -172,8 +173,8 @@ body.version-comment-dialog-open {
 }
 
 .version-comment-dialog-kicker {
-  color: var(--primary-dark, #145d47);
-  font-size: 0.72rem;
+  color: var(--primary, #145d47);
+  font-size: 0.8125rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   margin: 0 0 2px;
@@ -203,11 +204,18 @@ body.version-comment-dialog-open {
   color: var(--text, #17202a);
   display: inline-flex;
   font-size: 1.35rem;
-  height: 38px;
+  flex-shrink: 0;
+  height: 44px;
   justify-content: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0;
-  width: 38px;
+  width: 44px;
+}
+
+button.version-comment-dialog-close:is(:hover, :focus-visible) {
+  background: var(--surface-muted, #f5f7f8);
+  border-color: var(--primary, #145d47);
+  color: var(--text, #17202a);
 }
 
 .version-comment-target {
@@ -229,7 +237,7 @@ body.version-comment-dialog-open {
 
 .version-comment-target dt {
   color: var(--muted, #66727e);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 
@@ -265,7 +273,7 @@ body.version-comment-dialog-open {
 
 .version-comment-public-heading p {
   color: var(--muted, #66727e);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   margin-bottom: 8px;
 }
 
@@ -285,7 +293,7 @@ body.version-comment-dialog-open {
 .version-comment-item-date {
   color: var(--muted, #66727e);
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   margin-top: 6px;
 }
 
@@ -302,6 +310,7 @@ body.version-comment-dialog-open {
 .version-comment-form {
   display: grid;
   gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .version-comment-form > label {
@@ -320,9 +329,18 @@ body.version-comment-dialog-open {
   color: var(--muted, #66727e);
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   gap: 4px 12px;
   justify-content: space-between;
+}
+
+#versionCommentFormHelp {
+  flex: 1 1 14em;
+}
+
+#versionCommentCounter {
+  margin-inline-start: auto;
+  white-space: nowrap;
 }
 
 .version-comment-form-meta .is-over-limit,
@@ -352,8 +370,8 @@ body.version-comment-dialog-open {
     padding: 15px;
   }
 
-  .version-comment-target {
-    grid-template-columns: 1fr;
+  .version-comment-target > div:has([data-comment-target-song], [data-comment-target-chart]) {
+    grid-column: 1 / -1;
   }
 
   .version-comment-form-actions button {

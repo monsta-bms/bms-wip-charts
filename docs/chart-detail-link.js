@@ -18,7 +18,8 @@
   let detailRequested = selection.paramsPresent;
   let detailReady = false;
   let shouldFocusTarget = false;
-  let highlightTimer = 0;
+  const sourceList = getSourceList();
+  let appending = false;
   let successMessage = "";
 
   function readSelectionFromUrl() {
@@ -93,10 +94,37 @@
       || versions[0];
   }
 
+  // Keep the search terms out of shared chart URLs. Only reconstruct our own list page.
+  function getSourceList() {
+    const candidate = window.history.state?.sourceList || document.referrer;
+    if (!candidate) return null;
+    const list = new URL("./list.html", document.baseURI);
+    let from;
+    try {
+      from = new URL(candidate);
+    } catch {
+      return null;
+    }
+    if (from.origin !== list.origin || from.pathname !== list.pathname) return null;
+    for (const key of ["q", "page", "sort", "status", "favorites", "dateFrom", "dateTo"]) {
+      const value = from.searchParams.get(key);
+      if (value) list.searchParams.set(key, value);
+    }
+    const selected = /^#version-([A-Za-z0-9_-]{1,160})$/.exec(from.hash)?.[1] || selection.versionId;
+    if (isValidId(selected)) list.hash = "version-" + selected;
+    return list.href;
+  }
+
   function updateBackLink() {
+    if (sourceList) {
+      backLink.href = sourceList;
+      backLink.textContent = "投稿一覧へ戻る";
+      return;
+    }
     const returnUrl = new URL(window.location.href);
     returnUrl.searchParams.delete("chartId");
     returnUrl.searchParams.delete("versionId");
+    returnUrl.searchParams.delete("appendVersionId");
     returnUrl.hash = "list";
     backLink.href = returnUrl.toString();
   }
@@ -105,9 +133,10 @@
     const url = new URL(window.location.href);
     url.searchParams.set("chartId", selection.chartId);
     url.searchParams.set("versionId", selection.versionId);
+    url.searchParams.delete("appendVersionId");
     url.hash = "list";
     const method = historyMode === "push" ? "pushState" : "replaceState";
-    window.history[method]({ chartId: selection.chartId, versionId: selection.versionId }, "", url);
+    window.history[method]({ chartId: selection.chartId, versionId: selection.versionId, sourceList }, "", url);
     updateBackLink();
   }
 
@@ -153,15 +182,14 @@
       return;
     }
 
+    if (!detailReady || row.dataset.versionId !== selection.versionId) return;
     row.tabIndex = -1;
+    row.classList.add("is-detail-target");
+    row.setAttribute("aria-current", "true");
+    if (appending || window.location.hash.toLowerCase() === "#post" || document.querySelector(".submit-panel.is-append-mode")) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     row.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     row.focus({ preventScroll: true });
-    row.classList.add("is-detail-target");
-    window.clearTimeout(highlightTimer);
-    highlightTimer = window.setTimeout(() => {
-      row.classList.remove("is-detail-target");
-    }, 4000);
   }
 
   function renderDetailCard(data, source = "detail") {
@@ -350,6 +378,7 @@
     const url = new URL(window.location.href);
     url.searchParams.delete("chartId");
     url.searchParams.delete("versionId");
+    url.searchParams.delete("appendVersionId");
     url.hash = "list";
     window.history.replaceState({}, "", url);
     selection = { chartId: "", versionId: "", paramsPresent: false };
@@ -383,6 +412,28 @@
     refreshAfterManagement
   };
 
+  if (sourceList) {
+    window.history.replaceState({ ...window.history.state, sourceList }, "", window.location.href);
+  }
+  document.addEventListener("bms:append-start", () => {
+    appending = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("appendVersionId");
+    url.hash = "post";
+    window.history.replaceState(window.history.state, "", url);
+  });
+  document.addEventListener("bms:append-end", (event) => {
+    appending = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("appendVersionId");
+    if (url.hash === "#post") url.hash = "list";
+    window.history.replaceState(window.history.state, "", url);
+    if (event.detail?.cancelled && detailReady && !event.detail.canReturn) {
+      shouldFocusTarget = true;
+      void focusTargetVersion();
+    }
+  });
+
   updateBackLink();
   if (!detailRequested) {
     section.hidden = true;
@@ -410,6 +461,9 @@
   });
 
   window.addEventListener("popstate", () => {
+    const next = readSelectionFromUrl();
+    if (next.chartId === selection.chartId && next.versionId === selection.versionId
+      && next.paramsPresent === selection.paramsPresent) return;
     void reloadFromUrl();
   });
 

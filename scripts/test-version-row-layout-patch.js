@@ -55,12 +55,14 @@ check("desktop version actions map every control to a stable area", () => {
 });
 
 check("desktop action track has a stable minimum instead of max-content", () => {
-  assert.match(managementCss, /minmax\(185px, 0\.8fr\)/);
+  assert.match(branchCss, /minmax\(230px, 1\.6fr\) 208px;/);
+  assert.doesNotMatch(managementCss, /--version-grid-columns:/);
   assert.doesNotMatch(managementCss.split("\n").slice(0, 5).join("\n"), /max-content/);
 });
 
-check("1024 layout reserves thumbnail and comment width", () => {
-  assert.match(managementCss, /minmax\(94px, 1fr\) 42px minmax\(46px, \.58fr\) 56px minmax\(160px, \.82fr\) minmax\(230px, 1\.45fr\) minmax\(175px, \.9fr\)/);
+check("tablets put comments and controls underneath the first row", () => {
+  assert.match(branchCss, /@media \(760px < width < 1280px\)[\s\S]*?\.comment-cell\s*\{\s*grid-column: 3 \/ 6;\s*grid-row: 2;/);
+  assert.match(branchCss, /\.actions-cell\s*\{\s*grid-column: 6;\s*grid-row: 2;/);
 });
 
 check("mobile version actions retain the explicit two-column card grid", () => {
@@ -75,7 +77,7 @@ check("compact desktop actions also use the fixed two-row grid", () => {
 });
 
 check("compact action column keeps a narrow shared track while the comment column expands", () => {
-  assert.match(compactActions, /70px minmax\(360px, 2\.1fr\) minmax\(154px, max-content\)/);
+  assert.match(compactActions, /62px minmax\(360px, 1\.95fr\) 204px/);
   assert.match(compactActions, /max-width:\s*100%;\s*\n\s*width:\s*100%;/);
   assert.match(compactActions, /> \.compact-field-label \{ display: none; \}/);
 });
@@ -117,17 +119,17 @@ check("empty comment regions remain collapsed", () => {
 
 check("changed index assets share the patch cache key", () => {
   for (const asset of ["style.css", "branch-tree-list.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js", "branch-tree-list.js"]) {
-    assert.match(indexHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=public-ui-touchup-03-patch1`));
+    assert.match(indexHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`));
   }
-  assert.match(indexHtml, /\.\/version-management-ui\.css\?v=public-ui-touchup-03-patch1/);
+  assert.match(indexHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
 });
 
 check("changed list assets share the patch cache key", () => {
   for (const asset of ["style.css", "list.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js"]) {
-    assert.match(listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=public-ui-touchup-03-patch1`));
+    assert.match(listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`));
   }
-  assert.match(listHtml, /\.\/version-management-ui\.css\?v=public-ui-touchup-03-patch1/);
-  assert.match(listHtml, /\.\/list\.js\?v=rc-author-list-01/);
+  assert.match(listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
+  assert.match(listHtml, /\.\/list\.js\?v=recycle-ui-20261230/);
 });
 
 check("specification and test plan record the layout patch", () => {

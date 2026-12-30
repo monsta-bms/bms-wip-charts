@@ -3,7 +3,6 @@
 
   const errorBox = document.querySelector("#errorBox");
   const form = document.querySelector("#chartForm");
-  const fileDropControl = document.querySelector("#chartFileDropControl");
   const fieldErrors = new Map();
   let revealSequence = 0;
 
@@ -36,8 +35,8 @@
       ariaInvalid: ["#progressMap"],
       highlight: [".progress-map-field", "#progressMap"]
     },
-    completion: controlSpec("#completionStateControl", "#completeProgressButton", ".post-state-message"),
-    isRejected: controlSpec("#rejectedProgressControl", "#isRejected", ".post-state-message"),
+    completion: controlSpec("#completionStateControl", "#submissionStateCompleted", ".post-state-message"),
+    isRejected: controlSpec("#rejectedProgressControl", "#submissionStateRejected", "#rejectedProgressControl"),
     allowAppend: controlSpec("#allowAppendControl", "#allowAppend", ".post-state-message"),
     comment: inputSpec("#comment"),
     password: inputSpec("#password"),
@@ -185,8 +184,10 @@
     if (!spec || !error) return false;
     queryAll(spec.ariaInvalid).forEach((target) => target.setAttribute("aria-invalid", invalid ? "true" : "false"));
     queryAll(spec.highlight).forEach((target) => {
-      target.toggleAttribute("data-post-error-invalid", invalid);
-      target.closest(".field")?.toggleAttribute("data-post-error-invalid", invalid);
+      for (const element of [target, target.closest(".field")]) {
+        if (invalid) element?.setAttribute("data-post-error-invalid", "true");
+        else element?.removeAttribute("data-post-error-invalid");
+      }
     });
     error.textContent = invalid ? message : "";
     error.hidden = !invalid;
@@ -202,10 +203,20 @@
 
   function clearField(fieldKey) {
     const source = fieldErrors.get(fieldKey)?.source;
+    if (!source) return;
     setFieldState(fieldKey, false);
-    if (source && !Array.from(fieldErrors.values()).some((state) => state.source === source)) {
-      clearOwnedSummary(source);
-    }
+    if (errorBox?.dataset.postErrorOwned !== "true" || errorBox.dataset.postErrorSource !== source) return;
+    const list = errorBox.querySelector(".post-error-summary-list");
+    if (!list) return;
+    const item = Array.from(list.querySelectorAll("button")).find((button) => button.dataset.postErrorTarget === fieldKey);
+    if (!item) return;
+    item.closest("li")?.remove();
+    if (!list.childElementCount) clearOwnedSummary(source);
+    else if (source === "local") errorBox.querySelector(".post-error-summary-title").textContent = summaryTitle(list.childElementCount);
+  }
+
+  function summaryTitle(count) {
+    return `入力内容を確認してください（${count}件）。`;
   }
 
   function clearOwnedSummary(source) {
@@ -283,8 +294,8 @@
         || document.querySelector("#difficultyPicker .difficulty-tab:not(:disabled)")
         || document.querySelector("#difficultyManual");
     }
-    if (fieldKey === "progressMap") {
-      return target.querySelector(".progress-map-block:not(:disabled)") || target;
+    if (fieldKey === "progressMap" || (fieldKey === "progress" && target.readOnly)) {
+      return document.querySelector("#progressMapBlocks .progress-map-block[tabindex='0']:not(:disabled)") || target;
     }
     if (fieldKey === "turnstile") {
       const retry = document.querySelector("#turnstileRetryButton");
@@ -318,14 +329,16 @@
       return false;
     }
 
-    window.BmsPostFormUi?.open?.();
+    window.BmsPostFormUi?.open?.({ focus: false });
     if (fieldKey === "difficulty") window.BmsDifficultyUi?.expand?.();
-    target.hidden = false;
+    const details = target.closest("details");
+    if (details) details.open = true;
     await waitForLayout();
     if (currentSequence !== revealSequence) return false;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     const focusTarget = findFocusTarget(fieldKey, target);
+    const scrollTarget = focusTarget?.classList.contains("progress-map-block") ? document.querySelector("#progressMap") : target;
+    scrollTarget.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
     if (focusTarget) focusWithoutScrolling(focusTarget);
     return true;
   }
@@ -352,9 +365,16 @@
     const source = options.source || "local";
     const normalized = normalizeErrors(errors);
     if (options.replace !== false) clearAll({ source });
-    normalized.forEach((error) => setFieldState(error.fieldKey, true, error.message, source));
+    normalized.forEach((error) => {
+      if (fieldErrors.get(error.fieldKey)?.source !== source) clearField(error.fieldKey);
+      setFieldState(error.fieldKey, true, error.message, source);
+      if (options.showSummary === false && errorBox?.dataset.postErrorSource === source) {
+        const item = Array.from(errorBox.querySelectorAll("button")).find((button) => button.dataset.postErrorTarget === error.fieldKey);
+        if (item) item.textContent = error.message;
+      }
+    });
     if (options.showSummary !== false && normalized.length > 0) {
-      showSummary(options.summary || `入力内容を確認してください（${normalized.length}件）。`, source, normalized);
+      showSummary(options.summary || summaryTitle(normalized.length), source, normalized);
     }
     if (options.reveal !== false && normalized[0]) void revealGeneral();
     return normalized;
@@ -437,9 +457,6 @@
     const button = event.target.closest("button[data-post-error-target]");
     if (button) void revealField(button.dataset.postErrorTarget);
   });
-  fileDropControl && new MutationObserver(() => {
-    if (fileDropControl.dataset.state === "ready") clearField("file");
-  }).observe(fileDropControl, { attributes: true, attributeFilter: ["data-state"] });
 
   if (window.BmsTurnstile?.getToken) {
     const getToken = window.BmsTurnstile.getToken.bind(window.BmsTurnstile);

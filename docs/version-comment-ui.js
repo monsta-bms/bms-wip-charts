@@ -7,6 +7,9 @@
     : PRODUCTION_API_BASE_URL;
   const PAGE_SIZE = 20;
   const MAX_BODY_CODE_POINTS = 500;
+  // Keep unsent text only in this page. Closing the dialog cancels reads, never writes.
+  const drafts = new Map();
+  const pendingPosts = new Set();
   const focusableSelector = [
     "button:not([disabled])",
     "textarea:not([disabled])",
@@ -24,7 +27,7 @@
     total: 0,
     items: [],
     loading: false,
-    submitting: false,
+    get submitting() { return pendingPosts.has(this.versionId); },
     requestRevision: 0,
     abortController: null,
     context: null
@@ -82,9 +85,9 @@
         </section>
         <form class="version-comment-form" data-comment-form>
           <label for="versionCommentBody">コメントを追加</label>
-          <textarea id="versionCommentBody" name="body" rows="4" data-maxlength="500" aria-describedby="versionCommentCounter versionCommentFormHelp" placeholder="この差分へのコメントを入力"></textarea>
+          <textarea id="versionCommentBody" name="body" rows="4" data-maxlength="500" autocomplete="off" aria-describedby="versionCommentCounter versionCommentFormHelp" placeholder="この差分へのコメントを入力"></textarea>
           <div class="version-comment-form-meta">
-            <span id="versionCommentFormHelp">公開される内容だけを入力してください。</span>
+            <span id="versionCommentFormHelp">公開される内容だけを入力してください。閉じても、このページ内では版ごとに下書きが残ります。</span>
             <span id="versionCommentCounter" data-comment-counter>0 / 500</span>
           </div>
           <p class="version-comment-form-error" data-comment-error role="alert" hidden></p>
@@ -153,21 +156,22 @@
     state.total = 0;
     state.items = [];
     state.loading = false;
-    state.submitting = false;
     setText("[data-comment-target-song]", context.songTitle || "曲名不明");
     setText("[data-comment-target-chart]", context.chartName || "差分名不明");
     setText("[data-comment-target-version]", context.versionLabel || "版不明");
     setText("[data-comment-target-author]", context.author || "未入力");
     setText("[data-comment-author-body]", context.authorComment || "投稿者コメントはありません。");
     setText("[data-comment-total]", "0");
-    setText("[data-comment-status]", "コメントを読み込んでいます。");
+    setText("[data-comment-status]", state.submitting ? "コメントを送信しています。" : "コメントを読み込んでいます。");
     const list = state.dialog.querySelector("[data-comment-list]");
     if (list) list.replaceChildren();
     const loadMore = state.dialog.querySelector("[data-comment-load-more]");
     if (loadMore) loadMore.hidden = true;
     const textarea = state.dialog.querySelector("textarea");
-    if (textarea) textarea.value = "";
+    const draft = drafts.get(context.versionId);
+    if (textarea) textarea.value = draft?.text || "";
     clearFormError();
+    if (draft?.error) showFormError(draft.error);
     updateFormState();
   }
 
@@ -183,13 +187,16 @@
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
     dialog.querySelector("[data-version-comment-close]")?.focus();
-    void loadComments(1, false);
+    if (!state.submitting) void loadComments(1, false);
   }
 
   function closeDialog() {
     state.abortController?.abort();
     state.abortController = null;
     state.requestRevision += 1;
+    state.versionId = "";
+    const textarea = state.dialog?.querySelector("textarea");
+    if (textarea) textarea.value = "";
     if (state.dialog?.open && typeof state.dialog.close === "function") state.dialog.close();
     else state.dialog?.removeAttribute("open");
     document.body.classList.remove("version-comment-dialog-open");
@@ -211,6 +218,7 @@
   function friendlyError(error) {
     const code = String(error?.code || "VERSION_COMMENT_REQUEST_FAILED");
     const messages = {
+      VERSION_COMMENT_INVALID_REQUEST: "コメントの内容を確認してください。",
       VERSION_COMMENT_BODY_REQUIRED: "コメントを入力してください。",
       VERSION_COMMENT_BODY_TOO_LONG: "コメントは500文字以内で入力してください。",
       VERSION_COMMENT_VERSION_NOT_FOUND: "対象の差分が見つかりません。",
@@ -221,7 +229,9 @@
       VERSION_COMMENT_TURNSTILE_FAILED: "Bot確認に失敗しました。もう一度お試しください。",
       VERSION_COMMENT_DB_FAILED: "コメントを処理できませんでした。しばらく待って再度お試しください。"
     };
-    return { code, message: messages[code] || "コメントを処理できませんでした。再度お試しください。" };
+    return Object.hasOwn(messages, code)
+      ? { code, message: messages[code] }
+      : { code: "VERSION_COMMENT_REQUEST_FAILED", message: "コメントを処理できませんでした。再度お試しください。" };
   }
 
   async function fetchJson(path, options = {}) {
@@ -276,20 +286,22 @@
     const loadMore = state.dialog.querySelector("[data-comment-load-more]");
     if (loadMore) {
       loadMore.hidden = state.items.length >= state.total;
-      loadMore.disabled = state.loading;
-      loadMore.textContent = state.loading ? "読み込み中…" : "さらに読み込む";
+      loadMore.disabled = state.loading || state.submitting;
     }
   }
 
   async function loadComments(page, append) {
-    if (!state.versionId || state.loading) return;
+    if (!state.versionId || state.loading || state.submitting) return;
     state.loading = true;
     const revision = state.requestRevision;
     const abortController = new AbortController();
     state.abortController?.abort();
     state.abortController = abortController;
     const loadMore = state.dialog.querySelector("[data-comment-load-more]");
-    if (loadMore) loadMore.disabled = true;
+    if (loadMore) {
+      loadMore.disabled = true;
+      loadMore.textContent = "読み込み中…";
+    }
     try {
       const data = await fetchJson(
         `/api/versions/${encodeURIComponent(state.versionId)}/comments?page=${page}&pageSize=${PAGE_SIZE}`,
@@ -314,7 +326,10 @@
       if (revision === state.requestRevision) {
         state.loading = false;
         state.abortController = null;
-        if (loadMore) loadMore.disabled = false;
+        if (loadMore) {
+          loadMore.disabled = state.submitting;
+          loadMore.textContent = "さらに読み込む";
+        }
       }
     }
   }
@@ -339,6 +354,9 @@
     const submit = state.dialog?.querySelector("[data-comment-submit]");
     if (!textarea || !counter || !submit) return;
     const length = codePointLength(textarea.value);
+    textarea.readOnly = state.submitting;
+    const loadMore = state.dialog.querySelector("[data-comment-load-more]");
+    if (loadMore) loadMore.disabled = state.loading || state.submitting;
     counter.textContent = `${length} / ${MAX_BODY_CODE_POINTS}`;
     counter.classList.toggle("is-over-limit", length > MAX_BODY_CODE_POINTS);
     submit.disabled = state.submitting || !textarea.value.trim() || length > MAX_BODY_CODE_POINTS;
@@ -346,6 +364,7 @@
   }
 
   function handleInput(event) {
+    if (!state.versionId || state.submitting) return;
     const textarea = event.currentTarget;
     const points = Array.from(textarea.value);
     if (points.length > MAX_BODY_CODE_POINTS) {
@@ -353,12 +372,13 @@
       textarea.value = points.slice(0, MAX_BODY_CODE_POINTS).join("");
       textarea.setSelectionRange(Math.min(selection, textarea.value.length), Math.min(selection, textarea.value.length));
     }
+    if (textarea.value) drafts.set(state.versionId, { text: textarea.value });
+    else drafts.delete(state.versionId);
     clearFormError();
     updateFormState();
   }
 
-  function updatePublicCommentSummaries(comment, total) {
-    const versionId = state.versionId;
+  function updatePublicCommentSummaries(versionId, comment, total) {
     document.querySelectorAll(".version-comment-button").forEach((button) => {
       if (button.dataset.versionId !== versionId) return;
       button.dataset.commentCount = String(total);
@@ -392,37 +412,68 @@
       return;
     }
 
-    state.submitting = true;
+    const { versionId, requestRevision, total } = state;
+    const text = textarea.value;
+    drafts.set(versionId, { text });
+    pendingPosts.add(versionId);
     clearFormError();
     updateFormState();
+    let posted = false;
     try {
-      const data = await fetchJson(`/api/versions/${encodeURIComponent(state.versionId)}/comments`, {
+      const data = await fetchJson(`/api/versions/${encodeURIComponent(versionId)}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body })
       });
       const comment = data?.comment;
       if (!comment || typeof comment.body !== "string") throw { code: "VERSION_COMMENT_REQUEST_FAILED" };
-      state.items.push(comment);
-      state.total = Number(data?.total) || state.items.length;
-      textarea.value = "";
-      state.dialog.querySelector(".version-comment-empty")?.remove();
-      state.dialog.querySelector("[data-comment-list]")?.append(createCommentItem(comment));
-      setText("[data-comment-total]", state.total);
+      const nextTotal = Number(data?.total) || total + 1;
+      posted = true;
+      drafts.delete(versionId);
+      if (state.versionId === versionId) textarea.value = "";
+      updatePublicCommentSummaries(versionId, comment, nextTotal);
+      if (state.versionId !== versionId) return;
+      // An older read or a concurrent comment can change which comments belong to page 1.
+      if (state.loading || (requestRevision === state.requestRevision && nextTotal !== total + 1)) {
+        state.abortController?.abort();
+        state.requestRevision += 1;
+        state.loading = false;
+      }
+      if (requestRevision !== state.requestRevision) return;
+      state.total = nextTotal;
+      // Keep oldest-first pagination intact if there are still unloaded comments.
+      if (state.items.length + 1 === nextTotal) {
+        state.items.push(comment);
+        state.dialog.querySelector(".version-comment-empty")?.remove();
+      }
+      renderComments(true);
       setText("[data-comment-status]", "コメントを投稿しました。");
-      updatePublicCommentSummaries(comment, state.total);
       textarea.focus();
     } catch (error) {
+      // A rendering failure after acceptance must never offer the same post for retry.
+      if (posted) {
+        if (state.versionId === versionId) {
+          showFormError("コメントは投稿済みです。ページを再読み込みして表示を確認してください。");
+        }
+        console.error("[version-comment-create] failed to display comment", { stage: "display", versionId });
+        return;
+      }
       const friendly = friendlyError(error);
-      showFormError(`${friendly.message}（${friendly.code}）`);
+      const errorMessage = `${friendly.message}（${friendly.code}）`;
+      drafts.set(versionId, { text, error: errorMessage });
+      if (state.versionId === versionId) showFormError(errorMessage);
       console.error("[version-comment-create] failed to submit comment", {
         code: friendly.code,
         stage: "post",
-        versionId: state.versionId
+        versionId
       });
     } finally {
-      state.submitting = false;
-      updateFormState();
+      pendingPosts.delete(versionId);
+      if (state.versionId === versionId) {
+        updateFormState();
+        // Refresh a reopened or stale view of the same version after the POST settles.
+        if (requestRevision !== state.requestRevision) void loadComments(1, false);
+      }
     }
   }
 

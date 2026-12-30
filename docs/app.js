@@ -246,6 +246,18 @@ function getPostStateSnapshot() {
 
 function updatePostStateUi() {
   const state = getPostStateSnapshot();
+  const calculated = state.isRejected || state.isAppend || Boolean(progressMapState.analysis);
+  progressInput.readOnly = calculated;
+  progressInput.classList.toggle("readonly-input", calculated);
+  progressInput.setAttribute("aria-readonly", String(calculated));
+  const progressHelp = document.getElementById("progressHelp");
+  if (progressHelp) {
+    const message = state.isRejected ? "没譜面は100%固定です。"
+      : state.isCompleted ? "制作途中に戻すと、進捗マップを編集できます。"
+      : calculated ? "進捗マップで塗った区間から自動計算します。"
+      : "0～99の整数で入力してください。";
+    if (progressHelp.textContent !== message) progressHelp.textContent = message;
+  }
 
   if (isRejectedInput) {
     if (state.isAppend) isRejectedInput.checked = false;
@@ -313,6 +325,7 @@ function updatePostStateUi() {
     }
   }
 
+  document.dispatchEvent(new Event("bms:post-state"));
   return state;
 }
 
@@ -361,17 +374,21 @@ window.BmsAppendPolicy = {
 };
 
 function showTextError(message) {
+  delete errorBox.dataset.postErrorOwned;
+  delete errorBox.dataset.postErrorSource;
   errorBox.textContent = message;
   errorBox.hidden = false;
 }
 
 function clearError() {
+  if (errorBox.dataset.postErrorOwned === "true") return;
   errorBox.textContent = "";
   errorBox.hidden = true;
 }
 
 function setSubmitting(nextValue) {
   isSubmitting = nextValue;
+  window.BmsPostFormUi?.setSending?.(nextValue);
   submitButton.disabled = nextValue;
   submitButton.textContent = nextValue ? "送信中" : "投稿する";
 }
@@ -436,6 +453,7 @@ function updateDifficultyValue() {
   difficultyInput.value = value;
   difficultyPreview.textContent = value || "未選択";
   difficultyCompactValue.textContent = value || "未選択";
+  document.dispatchEvent(new Event("bms:post-state"));
 
   if (value) {
     setFieldInvalid(difficultyInput, false);
@@ -1240,7 +1258,130 @@ function hideProgressMapFloatingInfo() {
   hideProgressMapPopover();
 }
 
+// All non-pointer edits use the same paint/erase and completion rules as a drag.
+window.BmsProgressMapEditor = (() => {
+  const range = document.getElementById("progressRange");
+  const start = document.getElementById("progressRangeStart");
+  const end = document.getElementById("progressRangeEnd");
+  const hint = document.getElementById("progressRangeHint");
+  const status = document.getElementById("progressRangeStatus");
+  let count = 0;
+  let edit = null;
+
+  function clearStatus() {
+    status.textContent = "";
+    start.removeAttribute("aria-invalid");
+    end.removeAttribute("aria-invalid");
+  }
+
+  function reset() {
+    count = 0;
+    edit = null;
+    if (!range) return;
+    range.hidden = true;
+    range.open = false;
+    start.value = end.value = "";
+    clearStatus();
+  }
+
+  function attach(blockCount, handler, { append = false } = {}) {
+    count = blockCount;
+    edit = handler;
+    progressMapBlocks.setAttribute("aria-label", "進捗マップ。左右の矢印で区間を選び、スペースまたはEnterで塗る・消すを切り替えます。");
+    Array.from(progressMapBlocks.children).forEach((button, index) => {
+      button.tabIndex = index === 0 ? 0 : -1;
+    });
+    if (!range) return;
+    start.max = end.max = String(count);
+    start.placeholder = "1";
+    end.placeholder = String(count);
+    hint.textContent = `左から1～${count}の区間番号を指定します。1区間だけなら終了は空欄で構いません。`
+      + (append ? "消せるのは今回塗った分だけです。" : "");
+  }
+
+  function setLocked(locked) {
+    if (range) range.hidden = !edit || locked;
+  }
+
+  function applyRange(mode) {
+    if (!edit || range.hidden || submitButton.disabled) return;
+    clearStatus();
+    const first = start.valueAsNumber;
+    const last = end.value === "" && !end.validity.badInput ? first : end.valueAsNumber;
+    const isValid = (value) => Number.isInteger(value) && value >= 1 && value <= count;
+    if (!isValid(first) || !isValid(last) || first > last) {
+      const invalid = !isValid(first) ? start : end;
+      invalid.setAttribute("aria-invalid", "true");
+      status.textContent = isValid(first) && isValid(last)
+        ? "終了区間は開始区間と同じか、それより大きい番号にしてください。"
+        : `1～${count}の整数で区間を指定してください。`;
+      invalid.focus();
+      return;
+    }
+    if (!edit(first - 1, last - 1, mode)) return;
+    if (range.hidden) {
+      document.getElementById("submissionStateCompleted")?.focus();
+      return;
+    }
+    const span = first === last ? `区間${first}` : `区間${first}～${last}`;
+    status.textContent = `${span}を${mode === "erase" ? "消しました" : "塗りました"}。進捗 ${progressInput.value}%`;
+  }
+
+  function toggleBlock(block) {
+    if (!edit || !block || block.disabled || submitButton.disabled) return;
+    const index = Number(block.dataset.blockIndex);
+    if (range) clearStatus();
+    edit(index, index);
+    if (block.disabled) document.getElementById("submissionStateCompleted")?.focus();
+  }
+
+  progressMapBlocks.addEventListener("focusin", (event) => {
+    const block = event.target.closest(".progress-map-block");
+    if (!block || block.tabIndex === 0) return;
+    const previous = progressMapBlocks.querySelector('[tabindex="0"]');
+    if (previous) previous.tabIndex = -1;
+    block.tabIndex = 0;
+  });
+  progressMapBlocks.addEventListener("keydown", (event) => {
+    const block = event.target.closest(".progress-map-block");
+    if (!block || block.disabled || event.altKey || event.ctrlKey || event.metaKey) return;
+    const index = Number(block.dataset.blockIndex);
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) toggleBlock(block);
+      return;
+    }
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 }[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    progressMapBlocks.children[next]?.focus();
+  });
+  progressMapBlocks.addEventListener("click", (event) => {
+    if (event.detail === 0) toggleBlock(event.target.closest(".progress-map-block"));
+  });
+  if (range) {
+    progressMapBlocks.addEventListener("pointerdown", clearStatus, true);
+    range.addEventListener("input", clearStatus);
+    range.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || ![start, end].includes(event.target)) return;
+      event.preventDefault();
+      if (event.target === start) end.focus();
+      else applyRange("paint");
+    });
+    document.getElementById("progressRangePaint").addEventListener("click", () => applyRange("paint"));
+    document.getElementById("progressRangeClear").addEventListener("click", () => applyRange("erase"));
+  }
+
+  return { reset, attach, setLocked };
+})();
+
 function setProgressMapMessage(message, state = "empty") {
+  window.BmsProgressMapEditor.reset();
+  progressMap.classList.remove("is-locked", "is-completion-locked");
+  progressInput.value = isRejectedInput.checked ? "100" : "0";
+  window.BmsPostErrorUi?.clearField?.("completion");
+  window.BmsPostErrorUi?.clearField?.("progress");
+  window.BmsPostErrorUi?.clearField?.("progressMap");
   progressMapState.analysis = null;
   progressMapState.paintedBlockIndexes = new Set();
   progressMapState.savedPaintedBlockIndexes = null;
@@ -1373,6 +1514,7 @@ function updateCompleteButtonState() {
 function updateProgressBlockClasses() {
   const locked = isRejectedInput.checked;
   progressMap.classList.toggle("is-locked", locked);
+  window.BmsProgressMapEditor.setLocked(locked);
 
   progressMapBlocks.querySelectorAll(".progress-map-block").forEach((block) => {
     const blockIndex = Number(block.dataset.blockIndex);
@@ -1409,13 +1551,13 @@ function updateProgressFromMap({ updateBlocks = true } = {}) {
   setFieldInvalid(progressInput, false);
   window.BmsPostErrorUi?.clearField?.("progress");
   window.BmsPostErrorUi?.clearField?.("progressMap");
-  if (progressValue < 100) window.BmsPostErrorUi?.clearField?.("completion");
+  if (progressValue < 100 || isRejectedInput.checked) window.BmsPostErrorUi?.clearField?.("completion");
   updateProgressSummary(progressValue);
-  updateCompleteButtonState();
 
   if (updateBlocks) {
     updateProgressBlockClasses();
   }
+  updateCompleteButtonState();
 }
 
 function getThemeCanvasColor(name, fallback) {
@@ -1490,10 +1632,16 @@ function renderProgressBlocks() {
   progressMapBlocks.innerHTML = blocks.map((block) => {
     const isBarline = block.index % 8 === 0;
     const classes = ["progress-map-block", isBarline ? "is-barline" : ""].filter(Boolean).join(" ");
-    const ariaLabel = [`block ${block.index + 1}`, ...getBlockDetailLines(block)].join(", ");
+    const ariaLabel = [`区間${block.index + 1}`, ...getBlockDetailLines(block)].join("、");
     return `<button class="${classes}" type="button" data-block-index="${block.index}" aria-pressed="false" aria-label="${escapeHtml(ariaLabel)}"></button>`;
   }).join("");
 
+  window.BmsProgressMapEditor.attach(blocks.length, (first, last, mode) => {
+    if (progressMapState.isDragging || !progressMapState.analysis || isRejectedInput.checked) return false;
+    startProgressDrag(first, null, mode, last);
+    finishProgressDrag();
+    return true;
+  });
   renderProgressMeasureLabels(blocks);
   updateProgressBlockClasses();
 }
@@ -1580,7 +1728,7 @@ function applyProgressDragRange(currentBlockIndex) {
   updateProgressFromMap();
 }
 
-function startProgressDrag(blockIndex, event) {
+function startProgressDrag(blockIndex, event, mode, endIndex = blockIndex) {
   if (!progressMapState.analysis || isRejectedInput.checked || !Number.isInteger(blockIndex)) {
     return;
   }
@@ -1590,12 +1738,12 @@ function startProgressDrag(blockIndex, event) {
   progressMapState.isDragging = true;
   progressMapState.dragAnchorIndex = blockIndex;
   progressMapState.dragCurrentIndex = blockIndex;
-  progressMapState.dragMode = wasPainted ? "erase" : "paint";
+  progressMapState.dragMode = mode || (wasPainted ? "erase" : "paint");
   progressMapState.originalPaintedBlockIndexes = new Set(progressMapState.paintedBlockIndexes);
   updateProgressMapDragHint();
   hideProgressMapFloatingInfo();
-  progressMapBlocks.setPointerCapture?.(event.pointerId);
-  applyProgressDragRange(blockIndex);
+  if (event) progressMapBlocks.setPointerCapture?.(event.pointerId);
+  applyProgressDragRange(endIndex);
 }
 
 function finishProgressDrag({ restoreOriginal = false } = {}) {
@@ -1620,11 +1768,7 @@ function paintAllProgressBlocks(kind = "completion_fill") {
 
   progressMapState.layerKind = kind;
   progressMapState.paintedBlockIndexes = new Set(analysis.standardBlocks.map((block) => block.index));
-  progressInput.value = "100";
-  setFieldInvalid(progressInput, false);
-  updateProgressSummary(100);
-  updateProgressBlockClasses();
-  updateCompleteButtonState();
+  updateProgressFromMap();
 }
 
 function applyRejectedProgressMapState() {
@@ -1697,7 +1841,7 @@ async function fillMetaFromFile(file, analysisRevision) {
       window.BmsPostErrorUi?.clearField?.("title");
     }
 
-    if (meta.subtitle) {
+    if (meta.subtitle && !subtitleInput.value) {
       subtitleInput.value = meta.subtitle;
     }
 
@@ -1707,7 +1851,7 @@ async function fillMetaFromFile(file, analysisRevision) {
       window.BmsPostErrorUi?.clearField?.("artist");
     }
 
-    if (meta.subartist) {
+    if (meta.subartist && !subartistInput.value) {
       subartistInput.value = meta.subartist;
     }
 
@@ -1722,7 +1866,9 @@ async function fillMetaFromFile(file, analysisRevision) {
       }
     } else {
       window.BmsFormMiniView?.setUnavailable("ミニビュー非対応");
-      setProgressMapMessage("プレイノートを検出できませんでした", "unavailable");
+      setProgressMapMessage("プレイノートを検出できませんでした。進捗度を数値で入力してください。", "unavailable");
+      if (progressControls) progressControls.hidden = false;
+      updatePostStateUi();
     }
 
     window.BmsPostFileUi?.setReady?.({
@@ -1738,16 +1884,12 @@ async function fillMetaFromFile(file, analysisRevision) {
       return;
     }
     window.BmsFormMiniView?.clear();
-    console.error("[file-meta-read] failed to read chart metadata", {
-      code: "TITLE_ARTIST_PARSE_FAILED",
-      message: error instanceof Error ? error.message : String(error)
-    });
     console.error("[progress-map-analysis] failed to analyze progress map", {
-      code: "PROGRESS_MAP_ANALYSIS_FAILED",
-      message: error instanceof Error ? error.message : String(error)
+      code: window.BmsZipReader?.messageFor?.(error) ? error.code : "PROGRESS_MAP_ANALYSIS_FAILED"
     });
     setProgressMapMessage("BMS解析に失敗しました", "unavailable");
-    window.BmsPostFileUi?.setError?.("譜面情報を読み取れませんでした。ファイルの内容を確認してください。", file);
+    window.BmsPostFileUi?.setError?.(window.BmsZipReader?.messageFor?.(error)
+      || "譜面情報を読み取れませんでした。ファイルの内容を確認してください。", file);
     clearError();
   }
 }
@@ -1799,7 +1941,7 @@ function validateRequiredFields() {
   const selectedFile = fileInput.files?.[0];
   const fileState = document.querySelector("#chartFileDropControl")?.dataset.state || "empty";
 
-  if (fileState === "error") {
+  if (fileState === "error" || window.BmsPostFileUi?.hasRejectedDrop?.()) {
     addError(
       "file",
       document.querySelector("#chartFileDropError")?.textContent?.trim()
@@ -1808,7 +1950,7 @@ function validateRequiredFields() {
     );
   } else if (!selectedFile) {
     addError("file", "譜面ファイルを選択してください。");
-  } else if (fileState === "analyzing") {
+  } else if (fileState !== "ready") {
     addError("file", "譜面ファイルの解析が完了するまでお待ちください。", "FILE_ANALYSIS_PENDING");
   }
 
@@ -1884,9 +2026,9 @@ function applyRejectedProgressState() {
     return;
   }
 
-  progressInput.readOnly = false;
-  progressInput.classList.remove("readonly-input");
-  progressInput.removeAttribute("aria-readonly");
+  progressInput.readOnly = Boolean(progressMapState.analysis);
+  progressInput.classList.toggle("readonly-input", progressInput.readOnly);
+  progressInput.setAttribute("aria-readonly", String(progressInput.readOnly));
   if (progressMapState.savedProgressValue !== null) {
     const restoredProgress = Number(progressMapState.savedProgressValue);
     progressInput.value = Number.isInteger(restoredProgress) && restoredProgress >= 0 && restoredProgress <= 99
@@ -1956,6 +2098,7 @@ function setChartListFeedback(message = "") {
     return;
   }
 
+  chartListFeedback.classList.toggle("is-count", !chartListState.loadMoreFailed && Boolean(message));
   chartListFeedback.textContent = message;
   chartListFeedback.hidden = !message;
 }
@@ -2408,6 +2551,13 @@ async function submitChart() {
   clearError();
 
   try {
+    const body = buildChartFormData();
+    const preferences = {
+      author: authorInput.value.trim(),
+      password: passwordInput.value,
+      saveAuthor: Boolean(saveAuthorInput?.checked),
+      savePassword: Boolean(savePasswordInput?.checked)
+    };
     const turnstileToken = await window.BmsTurnstile?.getToken();
     if (!turnstileToken) {
       throw {
@@ -2421,15 +2571,10 @@ async function submitChart() {
       headers: {
         "X-Turnstile-Token": turnstileToken
       },
-      body: buildChartFormData()
+      body
     });
 
-    window.BmsPostPreferences?.commitAfterSuccess?.({
-      author: authorInput.value.trim(),
-      password: passwordInput.value,
-      saveAuthor: Boolean(saveAuthorInput?.checked),
-      savePassword: Boolean(savePasswordInput?.checked)
-    });
+    window.BmsPostPreferences?.commitAfterSuccess?.(preferences);
     window.BmsChartMetadataExtract?.reset?.();
     form.reset();
     resetAllowAppendForForm(false);

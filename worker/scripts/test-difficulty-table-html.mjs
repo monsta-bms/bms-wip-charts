@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { build } from "esbuild";
 import wrangler from "wrangler";
 
@@ -399,8 +401,15 @@ function countMatches(value, pattern) {
 }
 
 function assertNoExecutableInjection(body) {
-  assert.equal(countMatches(body, /<script(?:\s|>)/giu), 0);
+  const scripts = Array.from(body.matchAll(/<script>([\s\S]*?)<\/script>/gu));
+  assert.equal(countMatches(body, /<script(?:\s|>)/giu), 1);
+  assert.equal(scripts.length, 1);
+  // Only the reviewed clipboard helper may run. Chart strings cannot change its code or CSP.
+  const hash = "sha256-" + createHash("sha256").update(scripts[0][1]).digest("base64");
+  assert.equal(hash, "sha256-7WD5piA/9yyF5ky3Hd3/93sCRgqBpJl/Ma4iiP9Y0zM=");
+  assert.ok(body.includes(`content="script-src '${hash}'; base-uri 'none'; object-src 'none'"`));
   assert.equal(countMatches(body, /<[^>]+\son[a-z]+\s*=/giu), 0);
+  return scripts[0][1];
 }
 
 async function runTests(fixtures) {
@@ -669,8 +678,39 @@ async function runTests(fixtures) {
     assert.ok(titles.every((value) => ["BMS-IRで譜面情報を開く", "コメントを表示"].includes(value)));
     assert.ok(titles.includes("コメントを表示"));
   });
-  await check("59 no executable script element is generated", () => {
-    assert.equal(countMatches(starBody, /<script(?:\s|>)/giu), 0);
+  await check("59 only the fixed copy script runs and the registration URL always identifies the current table", async () => {
+    for (const id of ["rc-star", "rc-double-star"]) {
+      for (const theme of ["white", "default", "dark"]) {
+        const html = await (await route(`/difficulty-tables/${id}?theme=${theme}`)).text();
+        assertNoExecutableInjection(html);
+        assert.ok(html.includes(`id="table-import-url" type="text" readonly value="http://localhost/difficulty-tables/${id}"`));
+        assert.ok(html.indexOf('id="table-copy" hidden') > html.indexOf('id="table-import-url"'));
+        assert.ok(html.indexOf('id="table-copy"') < html.indexOf('<table class="difficulty-table"'));
+      }
+    }
+  });
+  await check("copy uses the registration URL and leaves it selected if clipboard access fails", async () => {
+    const script = assertNoExecutableInjection(starBody);
+    const value = starBody.match(/id="table-import-url" type="text" readonly value="([^"]+)"/u)[1];
+    const actions = [];
+    const field = {
+      value, select: () => actions.push("select"), focus: () => actions.push("focus"),
+      addEventListener(type, callback) { this[type] = callback; }
+    };
+    const button = { hidden: true, addEventListener: field.addEventListener };
+    const status = {};
+    const elements = { "table-import-url": field, "table-copy": button, "table-copy-status": status };
+    const navigator = { clipboard: { writeText: async (text) => actions.push(text) } };
+    runInNewContext(script, { document: { getElementById: (id) => elements[id] }, navigator });
+    assert.equal(button.hidden, false);
+    field.click();
+    await button.click();
+    assert.deepEqual(actions, ["select", "http://localhost/difficulty-tables/rc-star"]);
+    assert.equal(status.textContent, "コピーしました。");
+    navigator.clipboard.writeText = async () => { throw new Error("denied"); };
+    await button.click();
+    assert.deepEqual(actions.slice(2), ["focus", "select"]);
+    assert.match(status.textContent, /選択したURLをコピー/u);
   });
   await check("60 no inline event attribute is generated", () => {
     assert.equal(countMatches(starBody, /<[^>]+\son[a-z]+\s*=/giu), 0);
@@ -736,10 +776,14 @@ async function runTests(fixtures) {
     assert.match(starBody, /html\[data-theme="white"\][\s\S]*--row-alt: #f8f9f9;/u);
     assert.match(starBody, /html\[data-theme="dark"\][\s\S]*--row: #191f22;/u);
   });
-  await check("72 column balance favors title and keeps action columns narrow", () => {
-    assert.match(starBody, /col\.col-title \{ width: 30%; \}/u);
-    assert.match(starBody, /col\.col-artist \{ width: 20%; \}/u);
-    assert.match(starBody, /col\.col-origin, col\.col-download \{ width: 3\.25rem; \}/u);
+  await check("72 action labels fit on one line and appear once per mobile control", () => {
+    assert.match(starBody, /col\.col-artist \{ width: 18%; \}/u);
+    assert.match(starBody, /col\.col-origin, col\.col-download \{ width: 4\.5rem; \}/u);
+    assert.match(starBody, /\.action-link \{\s+white-space: nowrap;/u);
+    for (const name of ["原曲", "DL"]) {
+      assert.ok(starBody.includes(`data-label="${name}"><a class="action-link"`));
+      assert.ok(!starBody.includes(`${name}</span><a class="action-link"`));
+    }
   });
 
   await check("JSON header and data remain byte-identical before and after HTML requests", async () => {

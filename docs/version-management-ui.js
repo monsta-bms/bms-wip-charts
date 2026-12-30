@@ -1,5 +1,7 @@
 (() => {
-  const apiBaseUrl = window.API_BASE_URL || "https://bms-wip-charts-worker.monsta3228gsl.workers.dev";
+  const apiBaseUrl = window.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname)
+    ? "http://localhost:8788"
+    : "https://bms-wip-charts-worker.monsta3228gsl.workers.dev");
   const chartList = document.querySelector("#chartList") || document.querySelector("#compactVersionList");
   const chartInteractionRoot = document.querySelector("#list") || chartList;
   const dialog = document.querySelector("#versionManagementDialog");
@@ -7,6 +9,8 @@
 
   const form = dialog.querySelector("#versionManagementForm");
   const title = dialog.querySelector("#versionManagementTitle");
+  const songValue = dialog.querySelector("#versionManagementSongTitle");
+  const chartValue = dialog.querySelector("#versionManagementChartName");
   const versionValue = dialog.querySelector("#versionManagementVersion");
   const authorValue = dialog.querySelector("#versionManagementAuthor");
   const stateValue = dialog.querySelector("#versionManagementState");
@@ -42,6 +46,8 @@
   const state = {
     versionId: "",
     chartId: "",
+    songTitle: "",
+    chartName: "",
     versionLabel: "",
     author: "",
     createdAt: null,
@@ -56,6 +62,7 @@
     downloadAvailable: false,
     appendAvailable: false,
     loading: false,
+    lifecycleUnavailable: false,
     submitting: false,
     idempotencyKey: "",
     lifecycleRevision: 0,
@@ -103,6 +110,7 @@
   }
 
   function describeState() {
+    if (state.lifecycleUnavailable) return "状態を確認できません。画面を閉じてから、もう一度お試しください。";
     if (state.lifecycleStatus === "active" && state.canRequestWithdrawal) {
       if (state.requestPreview === "immediate_delete") return "24時間以内の投稿なので即時削除できます。";
       if (state.requestPreview === "grace_auto_delete") return "即時削除はできません。7日間に追記がなければ自動削除します。";
@@ -124,13 +132,23 @@
   }
 
   function renderLifecycle() {
-    stateValue.textContent = describeState();
+    renderActions();
+    passwordInput.disabled = actionButton.disabled || actionButton.hidden;
+    reasonInput.disabled = actionButton.disabled || reasonField.hidden;
+    stateValue.textContent = state.loading ? "対象の状態を確認しています。" : describeState();
+    if (!state.loading && state.lifecycleStatus === "active" && state.canRequestWithdrawal) {
+      const effect = document.createElement("strong");
+      effect.textContent = actionTitle.textContent;
+      stateValue.prepend(effect);
+    }
     scheduleValue.textContent = state.handlingMode === "grace_auto_delete" && state.scheduledAt
       ? `${formatDateTime(state.scheduledAt)}以降`
       : "-";
     downloadValue.textContent = state.downloadAvailable ? "利用可能" : "利用不可";
     allowAppendValue.textContent = state.appendAvailable ? "許可" : "停止";
+  }
 
+  function renderActions() {
     actionButton.hidden = false;
     actionButton.disabled = state.loading || state.submitting;
     reasonField.hidden = true;
@@ -141,22 +159,28 @@
       actionButton.textContent = "確認中…";
       return;
     }
+    if (state.lifecycleUnavailable) {
+      actionTitle.textContent = "状態の確認が必要です";
+      description.textContent = "状態が確認できるまで、取り下げや申請の取り消しはできません。";
+      actionButton.hidden = true;
+      return;
+    }
 
     if (state.lifecycleStatus === "active" && state.canRequestWithdrawal) {
       if (state.requestPreview === "immediate_delete") {
         actionTitle.textContent = "即時削除";
         description.textContent = "投稿から24時間以内で、派生版や参照がありません。取り下げると直ちに削除され、元に戻せません。";
-        actionButton.textContent = "取り下げて削除する";
+        actionButton.textContent = "今すぐ削除する";
       } else if (state.requestPreview === "grace_auto_delete") {
         actionTitle.textContent = "DL停止・7日後に自動削除";
         description.textContent = "投稿から24時間を超えているため、すぐには削除されません。ダウンロードを停止し、申請後7日間に新しい追記や参照がなければ自動削除します。";
-        actionButton.textContent = "DL停止と自動削除を申請する";
+        actionButton.textContent = "DLを停止して自動削除を申請";
         reasonField.hidden = false;
         reasonInput.required = true;
       } else {
         actionTitle.textContent = "DL停止・管理者確認";
         description.textContent = "派生版または参照があるため、自動削除できません。ダウンロードを停止し、申請理由を管理者が確認します。版ツリーの関係を保つため、履歴が残る場合があります。";
-        actionButton.textContent = "DL停止を申請する";
+        actionButton.textContent = "DLを停止して管理者確認を申請";
         reasonField.hidden = false;
         reasonInput.required = true;
       }
@@ -201,8 +225,6 @@
 
   function setSubmitting(submitting) {
     state.submitting = submitting;
-    passwordInput.disabled = submitting;
-    reasonInput.disabled = submitting;
     closeButtons.forEach((button) => { button.disabled = submitting; });
     dialog.classList.toggle("is-submitting", submitting);
     renderLifecycle();
@@ -252,16 +274,22 @@
         }
         throw body || { code: "LIFECYCLE_LOAD_FAILED" };
       }
+      if (!body?.lifecycleStatus || (body.canRequestWithdrawal
+        && !["immediate_delete", "grace_auto_delete", "manual_review"].includes(body.requestPreview))) {
+        throw { code: "LIFECYCLE_LOAD_FAILED" };
+      }
       applyLifecycle(body);
       setMessage("");
     } catch (error) {
       if (error?.name === "AbortError" || revision !== state.lifecycleRevision) return;
       console.warn("[version-management] lifecycle lookup failed", {
-        code: error?.code || "LIFECYCLE_LOAD_FAILED",
+        code: error?.code === "LIFECYCLE_API_UNAVAILABLE" ? error.code : "LIFECYCLE_LOAD_FAILED",
         versionId: state.versionId
       });
       state.canRequestWithdrawal = false;
-      setMessage("取り下げ機能を更新中です。時間を置いて再度お試しください。");
+      state.canCancelWithdrawal = false;
+      state.lifecycleUnavailable = true;
+      setMessage("削除の条件を取得できませんでした。時間を置いて再度お試しください。");
     } finally {
       if (revision !== state.lifecycleRevision || versionId !== state.versionId) return;
       if (state.lifecycleController === controller) state.lifecycleController = null;
@@ -271,10 +299,13 @@
   }
 
   function openDialog(button) {
+    if (state.submitting) return;
     state.lifecycleController?.abort();
     state.lifecycleRevision += 1;
     state.versionId = button.dataset.versionId || "";
     state.chartId = button.dataset.chartId || "";
+    state.songTitle = button.dataset.songTitle || "曲名不明";
+    state.chartName = button.dataset.chartName || "差分名不明";
     state.versionLabel = button.dataset.versionLabel || "-";
     state.author = button.dataset.author || "未入力";
     state.createdAt = parseApiDate(button.dataset.createdAt);
@@ -290,9 +321,12 @@
     state.idempotencyKey = "";
     reasonInput.value = "";
     state.loading = true;
+    state.lifecycleUnavailable = false;
     state.submitting = false;
 
     title.textContent = `削除確認: ${state.versionLabel}`;
+    if (songValue) songValue.textContent = state.songTitle;
+    if (chartValue) chartValue.textContent = state.chartName;
     versionValue.textContent = state.versionLabel;
     authorValue.textContent = state.author;
     createdAtValue.textContent = formatDateTime(state.createdAt);
@@ -301,7 +335,10 @@
     renderLifecycle();
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
-    void fetchLifecycle().then(() => window.setTimeout(() => passwordInput.focus(), 0));
+    // Keep the target visible before keyboard input or mobile software keyboards.
+    form.scrollTop = 0;
+    closeButtons[0]?.focus({ preventScroll: true });
+    void fetchLifecycle();
   }
 
   function closeDialog() {
@@ -310,17 +347,20 @@
     state.lifecycleController = null;
     state.lifecycleRevision += 1;
     state.idempotencyKey = "";
+    passwordInput.value = "";
+    reasonInput.value = "";
     if (typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
   }
 
   async function refreshPublicViews(outcome) {
+    const { chartId, versionId } = state;
     const failures = [];
     try {
       if (typeof window.BmsCompactVersionList?.refreshAfterDeletion === "function") {
         const refreshed = await window.BmsCompactVersionList.refreshAfterDeletion({
-          chartId: state.chartId,
-          versionId: state.versionId,
+          chartId,
+          versionId,
           outcome
         });
         if (refreshed === false) failures.push("compact-list");
@@ -330,8 +370,8 @@
     }
     try {
       const refreshed = await window.BmsChartDetail?.refreshAfterManagement?.({
-        chartId: state.chartId,
-        versionId: state.versionId,
+        chartId,
+        versionId,
         outcome
       });
       if (refreshed === false) failures.push("selected-detail");
@@ -352,6 +392,8 @@
   }
 
   async function submitOperation() {
+    if (state.loading || state.submitting || actionButton.disabled || actionButton.hidden) return;
+    const revision = state.lifecycleRevision;
     const password = passwordInput.value.trim();
     if (!password) {
       setMessage("管理パスワードを入力してください。");
@@ -375,7 +417,8 @@
         : state.requestPreview === "manual_review"
           ? "ダウンロードを停止し、管理者確認を申請します。続けますか？"
           : "ダウンロードを停止し、7日後の自動削除を申請します。続けますか？";
-    if (!window.confirm(confirmation)) {
+    const target = `曲名　${state.songTitle}\n差分名　${state.chartName}\n版　${state.versionLabel}`;
+    if (!window.confirm(`${target}\n\n${confirmation}`)) {
       if (!canceling) state.idempotencyKey = "";
       return;
     }
@@ -415,6 +458,7 @@
       setSubmitting(false);
       setMessage(successText, "success");
       const failures = await refreshPublicViews(outcome);
+      if (revision !== state.lifecycleRevision) return;
       if (failures.length > 0) {
         setMessage(`${successText}\n表示を更新できませんでした。ページを再読み込みしてください。`, "success");
       }
@@ -422,13 +466,14 @@
         closeDialog();
       }
     } catch (error) {
-      const code = error?.code || "REQUEST_FAILED";
+      const knownError = typeof error?.code === "string" && Object.hasOwn(fixedErrorMessages, error.code);
+      const unavailable = error?.code === "NOT_FOUND" || error?.code === "LIFECYCLE_API_UNAVAILABLE";
+      const code = knownError || unavailable ? error.code : "REQUEST_FAILED";
       console.warn("[version-management] lifecycle operation failed", {
         code,
         versionId: state.versionId,
         operation: canceling ? "cancel" : "request"
       });
-      const unavailable = code === "NOT_FOUND" || code === "LIFECYCLE_API_UNAVAILABLE";
       setMessage(unavailable
         ? "取り下げ機能を更新中です。時間を置いて再度お試しください。"
         : fixedErrorMessages[code] || "取り下げ操作に失敗しました。時間を置いて再度お試しください。");
@@ -448,13 +493,8 @@
     if (event.target === dialog) closeDialog();
   });
   dialog.addEventListener("cancel", (event) => {
-    if (state.submitting) event.preventDefault();
-    else {
-      state.lifecycleController?.abort();
-      state.lifecycleController = null;
-      state.lifecycleRevision += 1;
-      state.idempotencyKey = "";
-    }
+    event.preventDefault();
+    closeDialog();
   });
   form.addEventListener("submit", (event) => event.preventDefault());
 })();

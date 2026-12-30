@@ -1,7 +1,18 @@
 .version-list {
-  --group-gutter-width: 44px;
+  /* The SVG tree uses the leading part of the version cell. Keep the old
+     toggle cell in the DOM for history controls, without a second gutter. */
+  --group-gutter-width: 0px;
   --version-tree-indent: 16px;
-  --version-grid-columns: var(--group-gutter-width) minmax(155px, 1.05fr) 54px minmax(80px, 0.55fr) 60px minmax(200px, 1.15fr) minmax(300px, 1.7fr) minmax(185px, 0.8fr);
+  --tree-zone-width: 48px;
+  --tree-label-offset: calc(var(--tree-zone-width) + 10px);
+  --version-grid-columns: var(--group-gutter-width) minmax(244px, 1.35fr) 64px minmax(80px, .55fr) 60px minmax(160px, 1fr) minmax(230px, 1.6fr) 208px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* Give deeper trees more room before the branch tracks converge. */
+.version-list:has(.version-tree-row[data-depth]:not([data-depth="0"], [data-depth="1"])) {
+  --tree-zone-width: 72px;
 }
 
 .version-list-header,
@@ -17,7 +28,7 @@
 .version-list-header {
   border-bottom: 1px solid #dfe6ec;
   color: #6d7a86;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0;
   padding: 8px 12px;
@@ -37,6 +48,10 @@
 .version-list-heading-version,
 .version-tree-cell {
   grid-column: 2;
+}
+
+.version-list-heading-version {
+  padding-inline-start: var(--tree-label-offset);
 }
 
 .version-list-heading-difficulty,
@@ -70,7 +85,6 @@
 }
 
 .version-list-heading-actions {
-  padding-inline-end: 32px;
   text-align: center;
 }
 
@@ -306,15 +320,19 @@
 
 .version-label-stack {
   display: grid;
+  flex: 1 1 auto;
   gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.35;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .version-title-line {
   align-items: center;
   display: flex;
-  flex-wrap: nowrap;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 3px 5px;
   min-width: 0;
 }
 
@@ -341,20 +359,8 @@
   color: var(--primary-dark);
   flex: 0 0 auto;
   font-weight: 900;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.version-chart-name {
-  color: #667582;
-  flex: 1 1 auto;
-  font-size: 0.72rem;
-  font-weight: 700;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .version-branch-line,
@@ -376,9 +382,25 @@
 .version-state-badges {
   align-items: center;
   display: inline-flex;
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.version-state-badges:empty {
+  display: none;
+}
+
+.version-label-stack .version-lifecycle-line {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  margin-top: 0;
+}
+
+.version-label-stack .version-posted-at {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
 }
 
 .intermediate-badge,
@@ -456,9 +478,10 @@
 .difficulty-cell .meta-value,
 .author-cell .meta-value {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .progress-cell {
@@ -466,6 +489,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  justify-content: center;
+}
+
+.progress-cell .progress-pill {
+  font-size: 0.875rem;
+  padding-inline: 6px;
 }
 
 .progress-pill {
@@ -611,23 +640,54 @@ button.secondary.append-policy-disabled-button:disabled:active {
   display: none;
 }
 
-@media (max-width: 1100px) {
+/* Narrower desktops: keep the branch and the version together at the left.
+   The comment and action group form a second line under the metadata. */
+@media (760px < width < 1280px) {
   .version-list {
-    --group-gutter-width: 25px;
-    --version-grid-columns: var(--group-gutter-width) minmax(94px, 1fr) 42px minmax(46px, 0.58fr) 56px minmax(160px, 0.82fr) minmax(230px, 1.45fr) minmax(175px, 0.9fr);
-    --version-tree-indent: 13px;
+    --version-grid-columns: var(--group-gutter-width) minmax(186px, 1.15fr) minmax(68px, .36fr) minmax(64px, .62fr) minmax(56px, .34fr) clamp(180px, 100vw - 590px, 208px);
   }
 
-  .version-list-header,
+  .version-list-header {
+    display: none;
+  }
+
   .version-row.version-tree-row {
     column-gap: 8px;
   }
 
-  .version-actions .secondary,
-  .version-origin-link,
-  .download-button {
-    font-size: 0.74rem;
-    padding: 5px 7px;
+  .version-tree-cell {
+    align-self: center;
+    grid-row: 1 / span 2;
+  }
+
+  .difficulty-cell,
+  .author-cell,
+  .progress-cell,
+  .thumbnail-cell {
+    grid-row: 1;
+  }
+
+  .comment-cell {
+    grid-column: 3 / 6;
+    grid-row: 2;
+  }
+
+  .actions-cell {
+    grid-column: 6;
+    grid-row: 2;
+  }
+
+  .version-row.version-tree-row :is(.difficulty-cell, .author-cell, .progress-cell) .meta-label {
+    display: block;
+    flex-basis: 100%;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    margin-bottom: 2px;
+  }
+
+  .version-row.version-tree-row .progress-cell .meta-label {
+    margin-bottom: 0;
+    text-align: center;
   }
 }
 
@@ -642,28 +702,48 @@ button.secondary.append-policy-disabled-button:disabled:active {
 
   .version-row.version-tree-row {
     align-items: start;
-    grid-template-columns: var(--group-gutter-width) minmax(0, 1fr);
+    column-gap: 0;
+    grid-template-columns: var(--group-gutter-width) var(--tree-label-offset) minmax(0, 1fr);
   }
 
   .group-gutter-cell {
     align-items: flex-start;
     grid-column: 1;
-    grid-row: 1 / span 7;
     padding-top: 4px;
   }
 
-  .version-tree-cell,
+  .version-tree-cell {
+    grid-column: 2 / -1;
+  }
+
   .difficulty-cell,
   .author-cell,
   .progress-cell,
   .thumbnail-cell,
   .comment-cell,
   .actions-cell {
-    grid-column: 2;
+    grid-column: 3;
+  }
+
+  .difficulty-cell,
+  .author-cell,
+  .progress-cell {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    justify-content: flex-start;
+  }
+
+  .comment-cell:has(> .meta-value[hidden]),
+  .version-row.version-tree-row > .meta-block:empty,
+  .version-row.version-tree-row > .version-actions:empty {
+    display: none;
   }
 
   .version-row.version-tree-row .meta-label {
     display: inline;
+    font-size: 0.8125rem;
   }
 
   .version-row.version-tree-row[data-depth]:not([data-depth="0"]) .version-tree-cell::before,
@@ -693,23 +773,15 @@ button.secondary.append-policy-disabled-button:disabled:active {
 
 @media (max-width: 640px) {
   .version-list {
-    --group-gutter-width: 29px;
     --version-tree-indent: 12px;
   }
 
   .version-title-line {
     align-items: flex-start;
-    flex-wrap: wrap;
   }
 
   .version-state-badges {
     flex: 1 1 100%;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
-
-  .version-row.version-tree-row {
-    grid-template-columns: var(--group-gutter-width) minmax(0, 1fr);
   }
 
   .version-row.version-tree-row[data-depth]:not([data-depth="0"]) .version-tree-cell::before,
@@ -741,8 +813,9 @@ button.secondary.append-policy-disabled-button:disabled:active {
   grid-template-areas:
     "origin download append"
     "comment comment delete";
-  grid-template-columns: auto auto minmax(max-content, 1fr);
+  grid-template-columns: auto auto max-content;
   grid-template-rows: repeat(2, 32px);
+  justify-content: center;
   justify-self: stretch;
   max-width: 100%;
   width: 100%;
@@ -762,7 +835,7 @@ button.secondary.append-policy-disabled-button:disabled:active {
   justify-self: start;
   min-height: 32px;
   min-width: 0;
-  padding: 5px 9px;
+  padding: 5px 7px;
   width: auto;
 }
 
@@ -771,10 +844,10 @@ button.secondary.append-policy-disabled-button:disabled:active {
   text-align: left;
 }
 
-@media (min-width: 761px) and (max-width: 1179px) {
+@media (760px < width < 1024px) {
   .version-actions,
   .version-actions.actions-cell {
-    width: 100%;
+    grid-template-rows: repeat(2, minmax(44px, auto));
   }
 }
 
@@ -788,6 +861,7 @@ button.secondary.append-policy-disabled-button:disabled:active {
       "append append"
       "comment delete";
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(44px, auto));
     justify-self: stretch;
     width: 100%;
   }
@@ -804,5 +878,9 @@ button.secondary.append-policy-disabled-button:disabled:active {
     font-size: 0.875rem;
     min-height: 44px;
     width: 100%;
+  }
+
+  .version-actions .version-comment-button {
+    flex-wrap: wrap;
   }
 }

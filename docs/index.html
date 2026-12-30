@@ -8,17 +8,17 @@
     <title>リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-touchup-03-patch1">
     <link rel="stylesheet" href="./site-header.css?v=related-sites-01">
-  <link rel="stylesheet" href="./branch-tree-list.css?v=public-ui-touchup-03-patch1">
-    <link rel="stylesheet" href="./list-ui-refresh.css?v=public-list-density-patch-01">
+  <link rel="stylesheet" href="./branch-tree-list.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./list-ui-refresh.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./chart-miniview.css?v=post-form-miniview-01">
-    <link rel="stylesheet" href="./tree-progress-polish.css?v=tree-shape-fix-01">
-  <link rel="stylesheet" href="./version-management-ui.css?v=public-ui-touchup-03-patch1">
-    <link rel="stylesheet" href="./post-form-ui.css?v=progress-layer-sequence-01">
-    <link rel="stylesheet" href="./chart-detail-link.css?v=detail-theme-r4b2e-01">
-    <link rel="stylesheet" href="./theme.css?v=miniview-mine-support-02">
+    <link rel="stylesheet" href="./tree-progress-polish.css?v=recycle-ui-20261230">
+  <link rel="stylesheet" href="./version-management-ui.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./post-form-ui.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./chart-detail-link.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./theme.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./favorites-list.css?v=version-comment-progress-01">
     <link rel="stylesheet" href="./progress-thumbnail-list.css?v=progress-style-r4b2f-01">
-  <link rel="stylesheet" href="./version-comment-ui.css?v=public-ui-touchup-03-patch1">
+  <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
   </head>
   <body id="top">
     <div class="page-shell">
@@ -53,7 +53,7 @@
         <section class="panel submit-panel" id="post" aria-labelledby="submitTitle">
           <div class="section-heading post-form-launcher">
             <div class="post-form-heading">
-              <h2 id="submitTitle">投稿フォーム</h2>
+              <h2 id="submitTitle" tabindex="-1">投稿フォーム</h2>
               <p class="post-form-draft-summary" id="postFormDraftSummary" aria-live="polite" hidden></p>
             </div>
             <div class="post-form-launcher-actions">
@@ -119,7 +119,7 @@
                     <span class="file-drop-primary" id="chartFileDropPrimary" role="status" aria-live="polite" aria-atomic="true">クリックまたはドロップ</span>
                     <span class="file-drop-file-name" id="chartFileDropFileName" hidden></span>
                     <span class="file-drop-internal-name" id="chartFileDropInternalName" hidden></span>
-                    <span class="file-drop-details" id="chartFileDropHelp">.bms / .bme / .bml / .zip<br>最大5MB（BMS単体は2MB）</span>
+                    <span class="file-drop-details" id="chartFileDropHelp">.bms / .bme / .bml は2MBまで<br>.zip は5MBまで（中の譜面は1件・2MBまで）</span>
                     <span class="file-drop-note" data-copy-key="post-file-note">音源ファイルはアップロードできません</span>
                   </button>
                   <div class="file-drop-actions" id="chartFileDropActions" hidden>
@@ -283,6 +283,17 @@
                     </div>
                     <p class="form-miniview-status" id="formMiniViewStatus" role="status" aria-live="polite" hidden></p>
                     <div class="progress-map-summary" id="progressMapSummary" aria-live="polite" hidden></div>
+                    <details id="progressRange" class="progress-range" hidden>
+                      <summary>範囲を指定して塗る</summary>
+                      <div class="progress-range-fields">
+                        <label>開始区間<input id="progressRangeStart" type="number" min="1" inputmode="numeric" aria-describedby="progressRangeHint"></label>
+                        <label>終了区間<input id="progressRangeEnd" type="number" min="1" inputmode="numeric" aria-describedby="progressRangeHint"></label>
+                        <button type="button" id="progressRangePaint" class="secondary">塗る</button>
+                        <button type="button" id="progressRangeClear" class="secondary">消す</button>
+                      </div>
+                      <p id="progressRangeHint"></p>
+                      <p id="progressRangeStatus" role="status" aria-live="polite"></p>
+                    </details>
                     <div class="progress-map-tooltip" id="progressMapTooltip" role="tooltip" hidden></div>
                     <div class="progress-map-popover" id="progressMapPopover" role="dialog" aria-live="polite" hidden></div>
                   </div>
@@ -293,10 +304,10 @@
                     <label class="field progress-value-field">
                       <span class="field-label">進捗度 <span class="required-mark">*</span></span>
                       <span class="progress-value-control">
-                        <input id="progress" name="progress" type="number" min="0" max="100" step="1" value="0" required>
+                        <input id="progress" name="progress" type="number" min="0" max="100" step="1" value="0" aria-describedby="progressHelp" required>
                         <span class="progress-unit" aria-hidden="true">%</span>
                       </span>
-                      <span class="field-help">0～100。没譜面は100固定です。</span>
+                      <span class="field-help" id="progressHelp">0～100。没譜面は100固定です。</span>
                     </label>
                   </div>
                 </div>
@@ -442,6 +453,8 @@
         </div>
 
         <dl class="version-management-summary">
+          <div><dt>曲名</dt><dd id="versionManagementSongTitle">-</dd></div>
+          <div><dt>差分名</dt><dd id="versionManagementChartName">-</dd></div>
           <div>
             <dt>版</dt>
             <dd id="versionManagementVersion">-</dd>
@@ -514,32 +527,32 @@
     <script src="./theme-controller.js?v=public-ui-refinement-01"></script>
     <script src="./site-header.js?v=related-sites-01"></script>
     <script src="./progress-layer-colors.js?v=progress-layer-sequence-01"></script>
-    <script src="./zip-bms-reader.js?v=zip-bms-analysis-01"></script>
+    <script src="./zip-bms-reader.js?v=recycle-ui-20261230"></script>
     <script src="./local-bms-analysis.js?v=miniview-mine-support-02"></script>
     <script src="./turnstile-controller.js?v=public-ui-refinement-patch-02"></script>
     <script src="./post-form-preferences.js?v=post-form-ux-11"></script>
-    <script src="./post-form-error-ui.js?v=phase-9c-post-errors"></script>
-    <script src="./chart-metadata-extract.js?v=chart-metadata-extract-01"></script>
+    <script src="./post-form-error-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./chart-metadata-extract.js?v=recycle-ui-20261230"></script>
     <script src="./version-ui-model.js?v=public-ui-touchup-03-patch1"></script>
     <script src="./version-link-ui.js?v=public-ui-refinement-01"></script>
-  <script src="./version-action-ui.js?v=comment-action-balance-01"></script>
-    <script src="./version-comment-ui.js?v=public-ui-touchup-03-patch1"></script>
+  <script src="./version-action-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./version-comment-ui.js?v=recycle-ui-20261230"></script>
     <script src="./progress-map-drag-hint.js?v=version-comment-progress-01"></script>
     <script src="./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"></script>
-    <script src="./app.js?v=progress-layer-sequence-01"></script>
+    <script src="./app.js?v=recycle-ui-20261230"></script>
     <script src="./submission-status-ui.js?v=append-completion-radio-01"></script>
     <script src="./progress-song-end-analysis.js?v=chart-miniview-position-01"></script>
     <script src="./progress-thumbnail-list.js?v=progress-layer-sequence-01"></script>
     <script src="./chart-miniview.js?v=miniview-mine-support-02"></script>
-    <script src="./branch-append-ui.js?v=progress-layer-sequence-01"></script>
+    <script src="./branch-append-ui.js?v=recycle-ui-20261230"></script>
     <script src="./progress-image-preview.js?v=progress-layer-sequence-01"></script>
     <script src="./progress-image-formdata.js?v=ui-tree-overlay-01"></script>
-    <script src="./branch-tree-list.js?v=public-ui-touchup-03-patch1"></script>
+    <script src="./branch-tree-list.js?v=recycle-ui-20261230"></script>
     <script src="./tree-progress-polish.js?v=post-form-tree-12"></script>
     <script src="./favorites-list.js?v=completed-parent-access-01"></script>
-    <script src="./version-management-ui.js?v=public-ui-refinement-patch-02"></script>
-    <script src="./post-form-ui.js?v=public-ui-refinement-patch-02"></script>
-    <script src="./post-form-review-ui.js?v=public-ui-refinement-patch-02"></script>
-    <script src="./chart-detail-link.js?v=chart-render-pipeline-r4a-01"></script>
+    <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./post-form-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./post-form-review-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./chart-detail-link.js?v=recycle-ui-20261230"></script>
   </body>
 </html>

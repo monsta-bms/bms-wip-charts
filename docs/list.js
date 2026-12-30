@@ -34,17 +34,25 @@
   const retryButton = document.getElementById("compactListRetry");
   const pagination = document.getElementById("compactPagination");
   const results = document.querySelector(".compact-results");
+  const filterGroups = document.getElementById("compactFilterGroups");
+  const filterToggle = document.getElementById("compactToggleFilters");
+  const jumpResults = document.getElementById("compactJumpResults");
+  const showResults = document.getElementById("compactShowResults");
+  const smallScreen = window.matchMedia("(max-width: 820px)");
+  const resultsHeading = document.getElementById("compactResultsHeading");
 
   if (!searchForm || !searchInput || !searchClearButton || sortInputs.length === 0
     || statusGroupInputs.length === 0 || finishedStatusInputs.length === 0 || !finishedSubtypes || !dateDetails
     || !dateFromInput || !dateToInput || !dateApplyButton || !dateError || !dateShortcuts || !dateHeading
-    || !favoriteOnlyInput || !activeFilters || !summary || !list || !feedback || !retryButton || !pagination) {
+    || !favoriteOnlyInput || !activeFilters || !summary || !list || !feedback || !retryButton || !pagination
+    || !results || !resultsHeading || !filterGroups || !filterToggle || !jumpResults || !showResults) {
     return;
   }
 
   const initialLocationState = readLocationState();
   const state = {
     ...initialLocationState,
+    draftQuery: initialLocationState.query,
     draftDateFrom: initialLocationState.dateFrom,
     draftDateTo: initialLocationState.dateTo,
     activeDateShortcut: "",
@@ -62,6 +70,17 @@
     abortController: null
   };
   const relativeTimeWarnings = new Set();
+
+  function setFiltersOpen(open) {
+    filterGroups.hidden = !open;
+    filterToggle.setAttribute("aria-expanded", String(open));
+  }
+
+  setFiltersOpen(!smallScreen.matches || Boolean(state.dateError));
+  filterToggle.addEventListener("click", () => setFiltersOpen(filterGroups.hidden));
+  smallScreen.addEventListener("change", () => {
+    if (!filterGroups.contains(document.activeElement)) setFiltersOpen(!smallScreen.matches || Boolean(state.dateError));
+  });
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -441,6 +460,8 @@
     const managementControl = typeof actionUi?.createManagementControl === "function"
       ? actionUi.createManagementControl(uiModel, {
           chartId: String(item.chartId || ""),
+          songTitle: fullTitle,
+          chartName: versionChartName,
           versionLabel,
           author,
           withdrawn: item.withdrawn === true,
@@ -526,7 +547,7 @@
   function getEmptyMessage() {
     if (state.favoriteOnly) {
       if (state.favoriteIdCount === 0) {
-        return "お気に入りはありません。";
+        return "お気に入りはありません。投稿一覧で曲名を開き、版の横の☆を押すと、このブラウザに保存できます。";
       }
       if (state.query || state.status !== "all" || state.dateFrom || state.dateTo) {
         return "条件に一致する公開中のお気に入りはありません。";
@@ -542,7 +563,20 @@
     return "投稿はまだありません。";
   }
 
+  function updateResultsButtons() {
+    const draft = normalizeQuery(state.draftQuery) !== state.query;
+    jumpResults.disabled = state.loading;
+    showResults.disabled = state.loading;
+    jumpResults.textContent = draft ? "検索結果へ" : "結果へ";
+    showResults.textContent = state.loading ? "更新中…"
+      : draft ? "入力内容で検索"
+      : state.errorCode ? "取得状況を見る" : state.total + "件の結果を見る";
+  }
+
   function renderSummary() {
+    const count = state.loading ? "更新中" : state.errorCode ? "取得失敗" : state.total + "件";
+    updateResultsButtons();
+    resultsHeading.textContent = "検索結果　" + count;
     if (state.loading && state.items.length === 0) {
       summary.textContent = state.query ? "検索しています。" : "一覧を読み込んでいます。";
       return;
@@ -551,8 +585,10 @@
       summary.textContent = "表示条件を更新しています。";
       return;
     }
-    if (state.errorCode && state.items.length === 0) {
-      summary.textContent = "一覧を取得できませんでした。";
+    if (state.errorCode) {
+      summary.textContent = state.items.length
+        ? "取得に失敗しました。直前の結果を表示しています。"
+        : "一覧を取得できませんでした。";
       return;
     }
     if (state.total === 0) {
@@ -565,7 +601,8 @@
 
     const start = ((state.page - 1) * PAGE_SIZE) + 1;
     const end = start + state.items.length - 1;
-      const queryPrefix = state.query ? `「${state.query}」の検索結果 ` : "";
+    const range = state.total <= PAGE_SIZE ? count : `${state.total}件中 ${start}～${end}件`;
+    const queryPrefix = state.query ? "検索結果 " : "";
     if (state.favoriteOnly) {
       const conditionPrefix = state.query || state.status !== "all" || state.dateFrom || state.dateTo
         ? "条件に一致する"
@@ -573,10 +610,10 @@
       const unavailable = state.unavailableFavoriteCount > 0
         ? ` / 見つからないお気に入り ${state.unavailableFavoriteCount}件`
         : "";
-      summary.textContent = `${queryPrefix}${conditionPrefix}公開中のお気に入り ${state.total}件中 ${start}～${end}件${unavailable}`;
+      summary.textContent = `${queryPrefix}${conditionPrefix}公開中のお気に入り ${range}${unavailable}`;
       return;
     }
-    summary.textContent = `${queryPrefix}${state.total}件中 ${start}～${end}件`;
+    summary.textContent = `${queryPrefix}${range}`;
   }
 
   function statusLabel(status) {
@@ -598,6 +635,7 @@
 
   function renderActiveFilters() {
     const filters = [];
+    if (state.sort === "updated") filters.push({ key: "sort", label: "更新順" });
     if (state.query) filters.push({ key: "query", label: `検索: ${state.query}` });
     if (state.status !== "all") filters.push({ key: "status", label: statusLabel(state.status) });
     if (state.dateFrom || state.dateTo) {
@@ -673,7 +711,7 @@
 
   function syncControls() {
     if (document.activeElement !== searchInput) {
-      searchInput.value = state.query;
+      searchInput.value = state.draftQuery;
     }
     searchClearButton.disabled = !searchInput.value.trim();
     sortInputs.forEach((input) => {
@@ -722,6 +760,8 @@
       applyCommentText();
       refreshRelativeTimeBadges();
     }
+    if (state.errorCode) retryButton.before(feedback);
+    else list.after(feedback);
     retryButton.hidden = !state.errorCode;
     retryButton.disabled = state.loading;
     renderSummary();
@@ -873,10 +913,16 @@
     }
   }
 
-  function applyFilterChange(changes) {
+  function applyFilterChange(changes, reveal = false) {
+    if (Object.hasOwn(changes, "query")) state.draftQuery = changes.query;
     Object.assign(state, changes, { page: 1 });
     updateLocation();
-    loadVersions();
+    const trigger = document.activeElement;
+    const draft = state.draftQuery;
+    loadVersions().then((loaded) => {
+      if (reveal && loaded === true && state.draftQuery === draft
+        && (document.activeElement === trigger || document.activeElement === document.body)) scrollToResults();
+    });
   }
 
   function validateDraftDateRange() {
@@ -907,18 +953,33 @@
     if (!results) {
       return;
     }
+    resultsHeading.focus({ preventScroll: true });
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     results.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
   }
+
+  function showCurrentResults() {
+    if (normalizeQuery(searchInput.value) !== state.query) {
+      searchForm.requestSubmit();
+      return;
+    }
+    if (smallScreen.matches) setFiltersOpen(false);
+    scrollToResults();
+  }
+  jumpResults.addEventListener("click", showCurrentResults);
+  showResults.addEventListener("click", showCurrentResults);
 
   searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const query = normalizeQuery(searchInput.value);
     searchInput.value = query;
-    applyFilterChange({ query });
+    if (smallScreen.matches) setFiltersOpen(false);
+    applyFilterChange({ query }, true);
   });
 
   searchInput.addEventListener("input", () => {
+    state.draftQuery = searchInput.value;
+    updateResultsButtons();
     searchClearButton.disabled = !searchInput.value.trim();
   });
 
@@ -953,6 +1014,7 @@
     const changes = {};
     if (key === "all" || key === "query") changes.query = "";
     if (key === "all" || key === "status") changes.status = "all";
+    if (key === "all" || key === "sort") changes.sort = "new";
     if (key === "all" || key === "date") {
       changes.dateFrom = "";
       changes.dateTo = "";
@@ -1035,11 +1097,13 @@
   window.addEventListener("popstate", () => {
     const locationState = readLocationState();
     Object.assign(state, locationState, {
+      draftQuery: locationState.query,
       draftDateFrom: locationState.dateFrom,
       draftDateTo: locationState.dateTo,
       activeDateShortcut: "",
       dateError: locationState.dateError
     });
+    searchInput.value = locationState.query;
     syncControls();
     loadVersions();
   });
@@ -1064,5 +1128,18 @@
 
   updateLocation({ replace: true });
   syncControls();
-  loadVersions();
+  const returnVersion = /^#version-([A-Za-z0-9_-]{1,160})$/.exec(window.location.hash)?.[1];
+  loadVersions().then((loaded) => {
+    if (!loaded || !returnVersion) return;
+    const row = Array.from(list.querySelectorAll(".compact-version-row"))
+      .find((item) => item.dataset.versionId === returnVersion);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    if (row) {
+      row.querySelector(".compact-detail-link")?.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center", behavior: "instant" });
+    } else {
+      setFeedback("元の版がこのページに見つかりません。現在の検索結果を表示しています。");
+      scrollToResults();
+    }
+  });
 })();

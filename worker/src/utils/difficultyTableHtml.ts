@@ -22,6 +22,27 @@ type DifficultyTableHtmlInput = {
 const BMS_IR_BASE_URL = "https://bms-ir.org/new/song?songmd5=";
 export const PUBLIC_SITE_HOME_URL = "https://monsta-bms.github.io/bms-wip-charts/";
 
+// Static enhancement only. Never interpolate chart data or the URL into executable code.
+const COPY_SCRIPT = `(() => {
+  const field = document.getElementById("table-import-url");
+  const button = document.getElementById("table-copy");
+  const status = document.getElementById("table-copy-status");
+  field.addEventListener("click", () => field.select());
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    status.textContent = "";
+    try {
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = "コピーしました。";
+    } catch {
+      field.focus();
+      field.select();
+      status.textContent = "自動コピーできませんでした。選択したURLをコピーしてください。";
+    }
+  });
+})();`;
+const COPY_SCRIPT_HASH = "sha256-7WD5piA/9yyF5ky3Hd3/93sCRgqBpJl/Ma4iiP9Y0zM=";
+
 const PAGE_STYLE = `
 :root {
   color-scheme: light;
@@ -86,7 +107,7 @@ body {
 }
 a { color: var(--link); text-underline-offset: .18em; }
 a:hover { color: var(--link-hover); }
-a:focus-visible, summary:focus-visible {
+a:focus-visible, summary:focus-visible, input:focus-visible, button:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -149,6 +170,41 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
 .intro p { margin: 0; color: var(--muted); }
 .stats { display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin-top: .4rem; font-size: .9rem; }
 .stats strong { color: var(--text); }
+.table-import {
+  display: flex;
+  gap: .35rem .65rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: .5rem;
+  font-size: .9rem;
+}
+.table-import label { font-weight: 700; }
+.table-import input, .table-import button {
+  font: inherit;
+  color: var(--text);
+  background: var(--row-alt);
+  border: 1px solid var(--border);
+  border-radius: .25rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .45rem .6rem;
+}
+.table-import input { flex: 1 1 24rem; }
+.table-import button {
+  color: var(--link);
+  border-color: currentColor;
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 700;
+}
+.table-import button:hover { background: var(--row-hover); color: var(--link-hover); }
+.table-import [role="status"]:not(:empty) { flex-basis: 100%; }
+.table-import [role="status"]:empty { display: none; }
+@media (max-width: 760px) {
+  .table-import input { order: 1; flex-basis: 100%; }
+  .table-import button { margin-left: auto; }
+  .table-import [role="status"] { order: 2; }
+}
 .level-section { margin-top: .9rem; scroll-margin-top: .75rem; }
 .level-heading {
   margin: 0;
@@ -222,6 +278,7 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
   overflow-wrap: anywhere;
 }
 .action-link {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -249,11 +306,12 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
 .page-footer { padding-block: 0 2rem; color: var(--muted); font-size: .8rem; }
 @media (min-width: 960px) {
   col.col-difficulty { width: 5.5rem; }
-  col.col-title { width: 30%; }
-  col.col-artist { width: 20%; }
-  col.col-authors { width: 17%; }
-  col.col-comment { width: 15%; }
-  col.col-origin, col.col-download { width: 3.25rem; }
+  col.col-artist { width: 18%; }
+  col.col-authors { width: 15%; }
+  col.col-comment { width: 16%; }
+  col.col-origin, col.col-download { width: 4.5rem; }
+  .cell-origin, .cell-download { padding-inline: .25rem; text-align: center; }
+  .difficulty-table th:nth-last-child(-n+2) { white-space: nowrap; padding-inline: .25rem; }
 }
 @media (max-width: 959px) {
   .difficulty-table, .difficulty-table tbody { display: block; width: 100%; }
@@ -308,7 +366,6 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
       "origin download";
   }
   .cell-origin, .cell-download { display: flex !important; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; }
-  .cell-origin .mobile-label, .cell-download .mobile-label { margin: 0; }
 }`;
 
 export function getDifficultyTableHtmlTheme(request: Request): DifficultyTableHtmlTheme {
@@ -450,8 +507,8 @@ function renderModelRow(model: DifficultyTableViewModel, request: Request): stri
           <td role="cell" class="cell-artist" data-label="アーティスト"><span class="mobile-label" aria-hidden="true">アーティスト</span>${model.displayArtist ? escapeHtml(model.displayArtist) : renderMissing()}</td>
           <td role="cell" class="cell-authors" data-label="作者一覧"><span class="mobile-label" aria-hidden="true">作者一覧</span>${model.authorsText ? escapeHtml(model.authorsText) : renderMissing()}</td>
           <td role="cell" class="cell-comment" data-label="コメント"><span class="mobile-label" aria-hidden="true">コメント</span><div class="comment-summary"><span class="original-difficulty">元: ${escapeHtml(model.originalDifficulty)}</span>${commentDetails}</div></td>
-          <td role="cell" class="cell-origin" data-label="原曲"><span class="mobile-label" aria-hidden="true">原曲</span>${originContent}</td>
-          <td role="cell" class="cell-download" data-label="DL"><span class="mobile-label" aria-hidden="true">DL</span>${downloadContent}</td>
+          <td role="cell" class="cell-origin" data-label="原曲">${originUrl ? "" : '<span class="mobile-label" aria-hidden="true">原曲</span>'}${originContent}</td>
+          <td role="cell" class="cell-download" data-label="DL">${downloadUrl ? "" : '<span class="mobile-label" aria-hidden="true">DL</span>'}${downloadContent}</td>
         </tr>`;
 }
 
@@ -490,6 +547,7 @@ function renderHead(
   const headerUrl = absoluteUrl(request, `/api/difficulty-tables/${table.id}/header.json`);
   return `<head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="script-src '${COPY_SCRIPT_HASH}'; base-uri 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="bmstable" content="${escapeHtml(headerUrl)}">
   <title>${escapeHtml(table.name)}</title>
@@ -532,11 +590,18 @@ ${renderHead(input.request, input.table, input.theme)}
       <h2 id="table-description-heading">この難易度表について</h2>
       <p>完成版と完成済み没譜面を掲載しています。曲名はBMS-IR、原曲は本体・原曲配布先、DLは差分ファイル、コメントは投稿者コメントです。</p>
       <div class="stats" aria-label="掲載状況"><strong>全${input.models.length}譜面</strong><span>最終更新：${formatJstTimestamp(latestUpdatedAt)}</span></div>
+      <div class="table-import">
+        <label for="table-import-url">${escapeHtml(input.table.symbol)} 登録URL</label>
+        <input id="table-import-url" type="text" readonly value="${escapeHtml(absoluteUrl(input.request, `/difficulty-tables/${input.table.id}`))}">
+        <button type="button" id="table-copy" hidden>登録URLをコピー</button>
+        <span id="table-copy-status" role="status"></span>
+      </div>
     </section>
     ${content}
     ${renderResourceLinks(input.request, input.table)}
   </main>
   <footer class="page-footer">本表は投稿時の自己申告難易度をRC難易度へ変換した一覧です。</footer>
+  <script>${COPY_SCRIPT}</script>
 </body>
 </html>`;
 }

@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 const { isVisible } = require("../docs/progress-map-drag-hint.js");
 
 const root = path.resolve(__dirname, "..");
@@ -102,7 +103,7 @@ check("comment form enforces 500 code points and blocks duplicate submit", () =>
 });
 check("successful post updates list, count, and latest preview in place", () => {
   assert.match(commentUi, /state\.items\.push\(comment\)/);
-  assert.match(commentUi, /updatePublicCommentSummaries\(comment, state\.total\)/);
+  assert.match(commentUi, /updatePublicCommentSummaries\(versionId, comment, nextTotal\)/);
   assert.match(commentUi, /\.version-comment-count/);
   assert.match(commentUi, /\.version-comment-latest-preview/);
 });
@@ -159,5 +160,258 @@ check("comment styling has no runtime style injection", () => {
   assert.equal((index.match(/version-comment-ui\.css/g) || []).length, 1);
 });
 
-assert.ok(passed >= 23, `expected at least 23 checks, got ${passed}`);
-console.log(`version comment and progress hint tests: ${passed} checks passed`);
+check("both lists provide a public title and per-version chart name before withdrawal", () => {
+  for (const source of [compact, tree]) {
+    assert.match(source, /createManagementControl\(uiModel, \{[^}]*songTitle:[^}]*chartName:/);
+  }
+  for (const html of [index, compactHtml]) {
+    assert.match(html, /id="versionManagementSongTitle"[\s\S]*id="versionManagementChartName"[\s\S]*id="versionManagementPassword"/);
+  }
+});
+
+// Exercise the shipped dialog handlers against delayed local replies without a browser or storage.
+function dialogFixture() {
+  const nodes = new Map();
+  const groups = new Map();
+  function element(dataset = {}) {
+    const events = new Map();
+    return {
+      dataset, value: "", textContent: "", children: [], isConnected: true,
+      classList: { add() {}, remove() {}, toggle() {} },
+      querySelector: get,
+      querySelectorAll(selector) { return groups.get(selector) || []; },
+      addEventListener(type, handler) { events.set(type, handler); },
+      fire(type, target = this) {
+        return events.get(type)({ currentTarget: this, target, preventDefault() {} });
+      },
+      setAttribute() {}, removeAttribute() {}, remove() {},
+      append(...items) { this.children.push(...items); },
+      prepend(item) { this.children.unshift(item); },
+      replaceChildren() { this.children = []; },
+      showModal() { this.open = true; },
+      close() { this.open = false; },
+      focus() { document.activeElement = this; }
+    };
+  }
+  function get(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, element());
+    return nodes.get(selector);
+  }
+  const document = Object.assign(element(), { body: element(), createElement: tag => tag === "dialog" ? get("dialog") : element() });
+  const window = { location: { hostname: "localhost" } };
+  const logs = [];
+  const context = {
+    document, window, URL, AbortController,
+    console: { error: (...args) => logs.push(args), warn: (...args) => logs.push(args) }
+  };
+  return { context, get, groups, element, logs };
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const reply = (body, ok = true) => ({ ok, text: async () => JSON.stringify(body) });
+
+async function verifyDelayedComments() {
+  const { context, get, element, groups, logs } = dialogFixture();
+  const a = element({ versionId: "A", songTitle: "A", commentCount: "0" });
+  const b = element({ versionId: "B", songTitle: "B", commentCount: "0" });
+  groups.set(".version-comment-button", [a, b]);
+  const comments = { A: [], B: [] };
+  const requests = [];
+  context.fetch = (url, options) => {
+    const id = new URL(url).pathname.split("/")[3];
+    if (options.method !== "POST") {
+      return Promise.resolve(reply({ page: 1, total: comments[id].length, items: [...comments[id]] }));
+    }
+    return new Promise(resolve => requests.push({
+      id,
+      succeed() {
+        const comment = { id: "c" + requests.length, body: JSON.parse(options.body).body };
+        comments[id].push(comment);
+        resolve(reply({ comment, total: comments[id].length }));
+      },
+      fail() { resolve(reply({ code: "VERSION_COMMENT_RATE_LIMITED" }, false)); }
+    }));
+  };
+  vm.runInNewContext(commentUi, context);
+  const ui = context.window.BmsVersionCommentUi;
+  const open = async button => { ui.open(button); await flush(); };
+  const field = get("textarea");
+  const type = value => { field.value = value; field.fire("input"); };
+  const send = () => get("[data-comment-form]").fire("submit");
+
+  await open(a);
+  type("Draft A");
+  get("dialog").fire("cancel");
+  await open(b);
+  assert.equal(field.value, "");
+  type("Draft B");
+  ui.close();
+  await open(a);
+  assert.equal(field.value, "Draft A");
+  const sendingA = send();
+  ui.close();
+  await open(a);
+  assert.equal(field.readOnly, true);
+  assert.equal(get("[data-comment-submit]").disabled, true);
+  const duplicate = send();
+  assert.equal(requests.length, 1);
+  await duplicate;
+  ui.close();
+  await open(b);
+  assert.equal(field.value, "Draft B");
+  type("Edited B");
+  const focused = context.document.activeElement;
+  requests[0].succeed();
+  await sendingA;
+  check("A's late success changes only A's summary and leaves B's draft, count and focus intact", () => {
+    assert.equal(requests[0].id, "A");
+    assert.equal(field.value, "Edited B");
+    assert.equal(get("[data-comment-total]").textContent, "0");
+    assert.equal(get("[data-comment-counter]").textContent, "8 / 500");
+    assert.equal(context.document.activeElement, focused);
+    assert.equal(a.dataset.commentCount, "1");
+    assert.equal(a.dataset.latestComment, "Draft A");
+    assert.equal(b.dataset.commentCount, "0");
+    assert.equal(b.dataset.latestComment, undefined);
+  });
+  const sendingB = send();
+  ui.close();
+  await open(a);
+  assert.equal(field.value, "");
+  assert.equal(get("[data-comment-total]").textContent, "1");
+  requests[1].fail();
+  await sendingB;
+  assert.equal(get("[data-comment-error]").hidden, true);
+  ui.close();
+  await open(b);
+  check("a delayed failure restores the right draft and message without logging private text", () => {
+    assert.equal(field.value, "Edited B");
+    assert.equal(field.readOnly, false);
+    assert.match(get("[data-comment-error]").textContent, /VERSION_COMMENT_RATE_LIMITED/);
+    assert.doesNotMatch(JSON.stringify(logs), /Edited B|Draft A/);
+  });
+  const retry = send();
+  ui.close();
+  await open(b);
+  requests[2].succeed();
+  await retry;
+  await flush();
+  check("reopening while retrying does not duplicate a post or leave a stale list", () => {
+    assert.equal(field.value, "");
+    assert.equal(field.readOnly, false);
+    assert.equal(get("[data-comment-total]").textContent, "1");
+    assert.equal(get("[data-comment-error]").hidden, true);
+    assert.equal(comments.B.length, 1);
+  });
+  ui.close();
+  // Finish a POST before the initial GET. A late reply must not revert the new count.
+  const fetchNow = context.fetch;
+  let finishOldRead;
+  context.fetch = (url, options) => {
+    if (options.method || finishOldRead) return fetchNow(url, options);
+    return new Promise(resolve => {
+      finishOldRead = () => resolve(reply({ page: 1, total: 0, items: [] }));
+    });
+  };
+  await open(a);
+  type("Second A");
+  const sendingAgain = send();
+  requests[3].succeed();
+  await sendingAgain;
+  await flush();
+  finishOldRead();
+  await flush();
+  check("a stale initial read cannot undo a post completed during loading", () => {
+    assert.equal(get("[data-comment-total]").textContent, "2");
+    assert.equal(a.dataset.latestComment, "Second A");
+    assert.equal(b.dataset.latestComment, "Edited B");
+    assert.equal(field.value, "");
+  });
+  a.setAttribute = () => { throw new Error("mock rendering error"); };
+  type("Third A");
+  const accepted = send();
+  requests[4].succeed();
+  await accepted;
+  check("display failure after acceptance does not prompt a duplicate post", () => {
+    assert.match(get("[data-comment-error]").textContent, /投稿済み/);
+    assert.equal(field.value, "");
+    assert.equal(get("[data-comment-submit]").disabled, true);
+    assert.doesNotMatch(JSON.stringify(logs), /Third A|mock rendering error/);
+  });
+  ui.close();
+  await open(a);
+  assert.equal(field.value, "");
+  assert.equal(get("[data-comment-total]").textContent, "3");
+}
+
+async function verifyManagementTarget() {
+  const { context, get, element, logs } = dialogFixture();
+  let confirmation = "";
+  let preview = "immediate_delete";
+  const urls = [];
+  context.window.confirm = message => { confirmation = message; return false; };
+  context.fetch = async (url, options) => {
+    urls.push([url, options.method || "GET"]);
+    return reply({ lifecycleStatus: "active", requestPreview: preview, canRequestWithdrawal: true });
+  };
+  vm.runInNewContext(read("docs/version-management-ui.js"), context);
+  const button = element({ versionId: "version-3", songTitle: "Song A", chartName: "<Test>", versionLabel: "3" });
+  get("#list").fire("click", { closest: () => button });
+  await flush();
+  get("#versionManagementPassword").value = "test-input";
+  await get("#versionWithdrawalActionButton").fire("click");
+  get("#versionManagementDialog").fire("cancel");
+  check("withdrawal preview and final confirmation name the target; cancellation sends nothing", () => {
+    assert.equal(get("#versionManagementSongTitle").textContent, "Song A");
+    assert.equal(get("#versionManagementChartName").textContent, "<Test>");
+    assert.equal(get("#versionManagementState").children[0].textContent, "即時削除");
+    assert.match(confirmation, /Song A[\s\S]*<Test>[\s\S]*版　3[\s\S]*元に戻せません/);
+    assert.doesNotMatch(confirmation, /test-input/);
+    assert.equal(get("#versionManagementPassword").value, "");
+    assert.deepEqual(urls, [["http://localhost:8788/api/versions/version-3/lifecycle", "GET"]]);
+  });
+  for (const [mode, effect] of [
+    ["grace_auto_delete", "DL停止・7日後に自動削除"],
+    ["manual_review", "DL停止・管理者確認"]
+  ]) {
+    preview = mode;
+    button.dataset.songTitle = "Song B";
+    get("#list").fire("click", { closest: () => button });
+    await flush();
+    check("deferred withdrawal explains " + mode + " before requesting the password", () => {
+      assert.equal(get("#versionManagementSongTitle").textContent, "Song B");
+      assert.equal(get("#versionManagementState").children[0].textContent, effect);
+      assert.equal(get("#versionWithdrawalReason").required, true);
+      assert.equal(get("#versionManagementPassword").disabled, false);
+    });
+    get("#versionManagementDialog").fire("cancel");
+  }
+  preview = "unknown";
+  get("#list").fire("click", { closest: () => button });
+  await flush();
+  check("an unknown preview cannot be mistaken for a valid withdrawal option", () => {
+    assert.equal(get("#versionWithdrawalActionButton").hidden, true);
+    assert.equal(get("#versionManagementPassword").disabled, true);
+    assert.equal(urls.every(([, method]) => method === "GET"), true);
+  });
+  get("#versionManagementDialog").fire("cancel");
+  context.fetch = async () => reply({ code: "unexpected private text" }, false);
+  get("#list").fire("click", { closest: () => button });
+  await flush();
+  check("unexpected server details are withheld from management errors and logs", () => {
+    assert.equal(get("#versionWithdrawalActionButton").hidden, true);
+    assert.doesNotMatch(get("#versionManagementMessage").textContent, /unexpected private text/);
+    assert.doesNotMatch(JSON.stringify(logs), /unexpected private text/);
+  });
+}
+
+async function verifyDialogs() {
+  await verifyDelayedComments();
+  await verifyManagementTarget();
+  assert.ok(passed >= 36, "expected all synchronous and dialog checks to run");
+  console.log("version comment and progress hint tests: " + passed + " checks passed");
+}
+verifyDialogs().catch(error => {
+  console.error("[test-version-comment-progress] dialog regression failed", error);
+  process.exitCode = 1;
+});

@@ -6,8 +6,10 @@
   const libraryUrl = new URL("./vendor/zip.min.js", helperUrl).href;
   let libraryPromise = null;
 
+  class ZipSelectionError extends Error {}
+
   function createError(code, message) {
-    const error = new Error(message);
+    const error = new ZipSelectionError(message);
     error.code = code;
     return error;
   }
@@ -65,15 +67,15 @@
     try {
       const entries = await reader.getEntries();
       if (entries.length > maxEntries) {
-        throw createError("ZIP_TOO_MANY_ENTRIES", "ZIP内の項目数が上限を超えています。");
+        throw createError("ZIP_TOO_MANY_ENTRIES", `ZIP内の項目はフォルダーを含めて${maxEntries}件までです。`);
       }
 
       const charts = entries.filter((entry) => !entry.directory && chartExtensions.has(getFinalExtension(entry.filename)));
       if (charts.length === 0) {
-        throw createError("ZIP_CHART_NOT_FOUND", "ZIP内に譜面ファイルが見つかりません。");
+        throw createError("ZIP_CHART_NOT_FOUND", "ZIPに譜面がありません。.bms / .bme / .bml のいずれかを1件入れてください。");
       }
       if (charts.length !== 1) {
-        throw createError("ZIP_MULTIPLE_CHART_FILES", "ZIP内の譜面ファイルは1件だけにしてください。");
+        throw createError("ZIP_MULTIPLE_CHART_FILES", `ZIPに譜面が${charts.length}件あります。1件ずつ投稿してください。`);
       }
 
       const chart = charts[0];
@@ -84,7 +86,7 @@
         throw createError("ZIP_UNSUPPORTED_COMPRESSION", "対応していないZIP圧縮方式です。");
       }
       if (!Number.isSafeInteger(chart.uncompressedSize) || chart.uncompressedSize < 0 || chart.uncompressedSize > maxChartBytes) {
-        throw createError("ZIP_CHART_TOO_LARGE", "ZIP内の譜面ファイルが2MiBを超えています。");
+        throw createError("ZIP_CHART_TOO_LARGE", "ZIP内の譜面ファイルは展開後2MBまでです。");
       }
 
       const bytes = await chart.getData(new zip.Uint8ArrayWriter(), {
@@ -106,6 +108,7 @@
 
   window.BmsZipReader = Object.freeze({
     extractSingleBms,
+    messageFor: (error) => error instanceof ZipSelectionError ? error.message : "",
     isLibraryLoaded: () => Boolean(window.zip?.ZipReader),
     libraryUrl
   });

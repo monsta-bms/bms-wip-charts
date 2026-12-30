@@ -23,6 +23,8 @@
   const fileDropFileName = document.querySelector("#chartFileDropFileName");
   const fileDropInternalName = document.querySelector("#chartFileDropInternalName");
   const fileDropHelp = document.querySelector("#chartFileDropHelp");
+  const emptyFileHelp = fileDropHelp?.innerHTML || "";
+  const cancelAppend = document.querySelector("#cancelAppendButton");
   const fileDropActions = document.querySelector("#chartFileDropActions");
   const fileChangeButton = document.querySelector("#chartFileChangeButton");
   const fileClearButton = document.querySelector("#chartFileClearButton");
@@ -38,11 +40,13 @@
   const zipFileLimit = 5 * 1024 * 1024;
   let manuallyCollapsed = false;
   let lastFormActionAt = 0;
-  let launcherDragDepth = 0;
   let dropZoneDragDepth = 0;
   let dropStateBeforeDrag = "empty";
   let dropDetailBeforeDrag = {};
   let lastDropDetail = {};
+  let rejectedDrop = "";
+  let sending = false;
+  let appendDefaults = null;
 
   function syncDeferredSections() {
     const hasSelectedFile = Boolean(fileInput?.files?.length);
@@ -160,7 +164,7 @@
       }
       fileDropControl.classList.toggle("has-internal-file", hasInternalFile);
       fileDropHelp.textContent = [
-        blockCount > 0 ? `${blockCount} blocks` : "進捗マップなし",
+        blockCount > 0 ? `${blockCount}区間` : "進捗マップなし",
         selectedFile ? formatFileSize(selectedFile.size) : "",
         detail.miniViewAvailable === false ? "ミニビュー非対応" : ""
       ].filter(Boolean).join(" / ");
@@ -183,7 +187,7 @@
 
     fileDropControl.dataset.state = "empty";
     fileDropPrimary.textContent = "クリックまたはドロップ";
-    fileDropHelp.innerHTML = ".bms / .bme / .bml / .zip<br>最大5MB（BMS単体は2MB）";
+    fileDropHelp.innerHTML = emptyFileHelp;
     restoreRetainedPostError();
   }
 
@@ -194,12 +198,19 @@
     ], { source: "local", reveal: false, showSummary: false, replace: false });
   }
 
+  function rejectDrop(message) {
+    rejectedDrop = fileInput.files?.length
+      ? message + " 前のファイルは送信されません。投稿するファイルを選び直してください。"
+      : message;
+    setFileError(rejectedDrop);
+  }
+
   function assignDroppedFile(file) {
     const validation = validateSelectedFile(file);
     if (!validation.valid) {
       console.warn("[post-file-drop] rejected", { code: validation.code });
       setOpen(true);
-      setFileError(validation.message, fileInput?.files?.[0] || file);
+      rejectDrop(validation.message);
       return;
     }
 
@@ -211,7 +222,7 @@
     } catch (_error) {
       console.warn("[post-file-drop] assignment failed", { code: "FILE_ASSIGN_FAILED" });
       setOpen(true);
-      setFileError("ファイルを選択欄へ反映できませんでした。クリックして選択してください。");
+      rejectDrop("ファイルを選択欄へ反映できませんでした。クリックして選択してください。");
     }
   }
 
@@ -221,11 +232,12 @@
     }
     event.preventDefault();
     event.stopPropagation();
+    if (sending) return;
     const files = Array.from(event.dataTransfer?.files || []);
     if (files.length !== 1) {
       console.warn("[post-file-drop] rejected", { code: "FILE_COUNT_INVALID", count: files.length });
       setOpen(true);
-      setFileError("譜面ファイルは1件だけドロップしてください。");
+      rejectDrop("譜面ファイルは1件だけドロップしてください。");
       return;
     }
     setOpen(true);
@@ -244,12 +256,30 @@
     return panel.classList.contains("is-append-mode");
   }
 
+  document.addEventListener("bms:append-start", () => {
+    appendDefaults = {
+      chartName: form.elements.namedItem("chartName")?.value || "",
+      difficulty: difficultyInput?.value || ""
+    };
+  });
+  document.addEventListener("bms:append-end", () => {
+    appendDefaults = null;
+  });
+
   function isControlChanged(control) {
     if (!control || control.disabled || !control.name) {
       return false;
     }
 
     if (control === saveAuthorInput || control === savePasswordInput) {
+      return false;
+    }
+
+    if (control === difficultyInput || control.name === "chartName") {
+      return control.value !== (appendDefaults?.[control.name] ?? "");
+    }
+    if (appendDefaults && ["submissionState", "allowAppend", "progress"].includes(control.name)) {
+      // These are derived from the selected file and the parent map.
       return false;
     }
 
@@ -292,7 +322,7 @@
   }
 
   function isDirty() {
-    if (isAppendMode() || fileInput?.files?.length) {
+    if (fileInput?.files?.length) {
       return true;
     }
 
@@ -300,6 +330,7 @@
   }
 
   function updateSummary() {
+    panel.classList.toggle("has-post-draft", body.hidden && isDirty());
     const items = [];
     const fileName = fileInput?.files?.[0]?.name?.trim();
     const difficulty = difficultyInput?.value?.trim();
@@ -339,11 +370,11 @@
     body.hidden = !shouldOpen;
     panel.classList.toggle("is-form-open", shouldOpen);
     toggle.setAttribute("aria-expanded", String(shouldOpen));
-    toggle.textContent = shouldOpen
-      ? "\u6295\u7a3f\u30d5\u30a9\u30fc\u30e0\u3092\u9589\u3058\u308b"
-      : "\uff0b \u5dee\u5206\u3092\u6295\u7a3f\u3059\u308b";
-    toggle.disabled = isAppendMode();
-    toggle.title = isAppendMode() ? "\u8ffd\u8a18\u6295\u7a3f\u4e2d\u306f\u9589\u3058\u3089\u308c\u307e\u305b\u3093" : "";
+    toggle.textContent = isAppendMode()
+      ? "追記をやめる"
+      : shouldOpen ? "投稿フォームを閉じる" : "投稿を再開する";
+    toggle.disabled = sending || (isAppendMode() && Boolean(cancelAppend?.disabled));
+    toggle.title = "";
 
     if (shouldOpen) {
       manuallyCollapsed = false;
@@ -351,7 +382,10 @@
     updateSummary();
 
     if (focusToggle) {
-      toggle.focus();
+      const target = panel.classList.contains("has-post-draft")
+        ? toggle
+        : document.querySelector('[data-copy-key="home-action-post"]') || toggle;
+      target.focus();
     }
   }
 
@@ -395,34 +429,42 @@
     handleFileDrop(event);
   });
 
-  launcher?.addEventListener("dragenter", (event) => {
-    if (!body.hidden || !isFileDrag(event)) return;
-    event.preventDefault();
-    launcherDragDepth += 1;
-    panel.classList.add("is-file-dragover");
-    if (launcherDropCopy) launcherDropCopy.hidden = false;
-  });
-  launcher?.addEventListener("dragover", (event) => {
-    if (!body.hidden || !isFileDrag(event)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-  });
-  launcher?.addEventListener("dragleave", (event) => {
-    if (!isFileDrag(event)) return;
-    launcherDragDepth = Math.max(0, launcherDragDepth - 1);
-    if (launcherDragDepth === 0) {
-      panel.classList.remove("is-file-dragover");
-      if (launcherDropCopy) launcherDropCopy.hidden = true;
-    }
-  });
-  launcher?.addEventListener("drop", (event) => {
-    launcherDragDepth = 0;
-    panel.classList.remove("is-file-dragover");
-    if (launcherDropCopy) launcherDropCopy.hidden = true;
-    if (body.hidden) {
+  function bindClosedFormDrop(zone, highlight, copy) {
+    if (!zone) return;
+    let depth = 0;
+    const highlightDrop = (active) => {
+      highlight.classList.toggle("is-file-dragover", active);
+      if (copy) copy.hidden = !active;
+    };
+    zone.addEventListener("dragenter", (event) => {
+      if (!body.hidden || !isFileDrag(event)) return;
+      event.preventDefault();
+      depth += 1;
+      highlightDrop(true);
+    });
+    zone.addEventListener("dragover", (event) => {
+      if (!body.hidden || !isFileDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    });
+    zone.addEventListener("dragleave", () => {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) highlightDrop(false);
+    });
+    zone.addEventListener("drop", (event) => {
+      depth = 0;
+      highlightDrop(false);
+      if (!body.hidden || !isFileDrag(event)) return;
+      event.preventDefault();
+      if (fileInput.files?.length && !window.confirm("編集中のファイルを変更しますか？ 曲名などの自動入力と進捗マップが更新されます。")) return;
       handleFileDrop(event);
-    }
-  });
+      openAndReveal();
+    });
+  }
+
+  bindClosedFormDrop(launcher, panel, launcherDropCopy);
+  const overview = document.querySelector(".recycle-overview");
+  bindClosedFormDrop(overview, overview);
 
   document.addEventListener("dragover", (event) => {
     if (isFileDrag(event)) event.preventDefault();
@@ -431,22 +473,25 @@
     if (isFileDrag(event)) event.preventDefault();
   });
 
-  function openAndReveal() {
+  function openAndReveal({ focus = true } = {}) {
     setOpen(true);
+    if (!focus) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.requestAnimationFrame(() => {
+      if (body.hidden) return;
+      document.getElementById("submitTitle")?.focus({ preventScroll: true });
       panel.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     });
   }
 
   toggle.addEventListener("click", () => {
     if (isAppendMode()) {
-      setOpen(true);
+      cancelAppend?.click();
       return;
     }
 
     if (body.hidden) {
-      setOpen(true);
+      openAndReveal();
       return;
     }
 
@@ -480,6 +525,7 @@
     setOpen(true);
   }, true);
   form.addEventListener("reset", () => {
+    rejectedDrop = "";
     lastFormActionAt = 0;
     window.setTimeout(() => {
       setDropState("empty");
@@ -494,7 +540,7 @@
     if (isAppendMode()) {
       setOpen(true);
     } else {
-      toggle.disabled = false;
+      toggle.disabled = sending;
       toggle.title = "";
       updateSummary();
     }
@@ -521,6 +567,15 @@
   }
 
   window.addEventListener("bms:open-post-form", openAndReveal);
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+    const link = event.target.closest('a[data-copy-key="home-action-post"], a[data-site-link="post"]');
+    if (!link) return;
+    // Retain the current page, its selection and draft even on the "/" entry URL.
+    event.preventDefault();
+    if (window.location.hash.toLowerCase() === "#post") openAndReveal();
+    else window.location.hash = "post";
+  });
   window.addEventListener("hashchange", () => {
     if (window.location.hash.toLowerCase() === "#post") {
       openAndReveal();
@@ -541,6 +596,14 @@
   });
 
   window.BmsPostFormUi = {
+    setSending: (active) => {
+      sending = active;
+      toggle.disabled = active;
+      // Leave the verification widget and its retry button interactive.
+      form.querySelectorAll(".form-section:not(.review-section), .post-review button").forEach((node) => {
+        node.inert = active;
+      });
+    },
     close: () => {
       if (!isAppendMode()) {
         manuallyCollapsed = true;
@@ -554,12 +617,27 @@
   };
 
   window.BmsPostFileUi = {
-    setAnalyzing: (file) => setDropState("analyzing", { file }),
-    setEmpty: () => setDropState("empty"),
+    hasRejectedDrop: () => Boolean(rejectedDrop),
+    setAnalyzing: (file) => {
+      rejectedDrop = "";
+      window.BmsPostErrorUi?.clearField?.("file");
+      setDropState("analyzing", { file });
+    },
+    setEmpty: () => {
+      rejectedDrop = "";
+      window.BmsPostErrorUi?.clearField?.("file");
+      setDropState("empty");
+      syncDeferredSections();
+    },
     setError: setFileError,
     setReady: (detail = {}) => {
+      if (rejectedDrop) {
+        setFileError(rejectedDrop);
+        return;
+      }
       setDropState("ready", detail);
       window.BmsPostErrorUi?.clearField?.("file");
+      document.dispatchEvent(new Event("bms:post-file-ready"));
     },
     validateFile: validateSelectedFile
   };

@@ -91,7 +91,11 @@ check("optional fields are grouped in details", () => {
   assert.match(sources.index, /<details class="optional-fields" id="optionalSongFields">/u);
   for (const id of ["subtitle", "subartist", "originUrl"]) assert.match(sources.index, new RegExp(`id="${id}"`, "u"));
 });
-check("optional values open their details", () => assert.match(sources.formReview, /optionalFields\.open = \["subtitle", "subartist", "originUrl"\]\.some/u));
+check("optional song fields open for metadata and only close on reset", () => {
+  assert.match(sources.formReview, /optionalFields && \["subtitle", "subartist", "originUrl"\]\.some[\s\S]*?optionalFields\.open = true/u);
+  assert.equal((sources.formReview.match(/optionalFields\.open = false/gu) || []).length, 1);
+  assert.match(sources.formReview, /addEventListener\("reset"[\s\S]*?optionalFields\.open = false/u);
+});
 check("difficulty selection is two-step", () => {
   assert.match(sources.index, /1\. 難易度表の種類/u);
   assert.match(sources.index, /2\. 数値/u);
@@ -122,12 +126,12 @@ check("append mode offers incomplete and completed status radios without a compl
 check("post form tooltip keeps viewport positioning after section reveal", () => {
   assert.match(sources.formCss, /\.form-section\[data-post-requires-file\]:not\(\[hidden\]\) \{\s*animation: post-section-reveal 160ms ease-out;\s*\}/u);
   assert.doesNotMatch(sources.formCss, /animation: post-section-reveal[^;]*(?:both|forwards)/u);
-  assert.match(sources.index, /\.\/post-form-ui\.css\?v=progress-layer-sequence-01/u);
+  assert.match(sources.index, /\.\/post-form-ui\.css\?v=recycle-ui-20261230/u);
 });
 check("submission state choices keep a five pixel inline inset", () => {
   assert.match(sources.formCss, /\.submission-state-choice \{[^}]*padding-inline-start: 5px;/su);
 });
-check("rejected completion immediately explains 100 percent", () => assert.match(sources.formReview, /進捗を100%として投稿します。/u));
+check("rejected completion immediately explains 100 percent", () => assert.match(sources.app, /没譜面は100%固定です。/u));
 check("review summary contains all accepted fields", () => {
   for (const label of ["ファイル", "曲名", "差分名", "作者", "難易度", "投稿状態", "進捗", "追記受付", "管理パスワード"]) {
     assert.ok(sources.formReview.includes(`label: "${label}"`), label);
@@ -208,7 +212,7 @@ check("public list density keeps desktop height and responsive action limits", (
   assert.match(sources.listCss, /PUBLIC-UI-TOUCHUP-AND-CHANGELOG-03-PATCH1/u);
   assert.match(sources.listCss, /\.compact-version-row \{[\s\S]*min-height: 88px;[\s\S]*padding: 10px 12px;/u);
   assert.match(sources.refreshCss, /\.version-row\.version-tree-row \{[\s\S]*min-height: 88px;[\s\S]*padding: 10px 12px;[\s\S]*row-gap: 4px;/u);
-  assert.match(sources.branchCss, /@media \(min-width: 761px\) and \(max-width: 1179px\)[\s\S]*width: 100%;/u);
+  assert.match(sources.branchCss, /@media \(760px < width < 1280px\)[\s\S]*?\.version-list-header \{\s*display: none;[\s\S]*?\.actions-cell \{\s*grid-column: 6;\s*grid-row: 2;/u);
 });
 check("comment previews use two plus one lines and remove empty regions", () => {
   assert.match(sources.commentCss, /\.author-comment-preview-text \{[\s\S]*-webkit-line-clamp: 2;[\s\S]*font-size: 0\.875rem;[\s\S]*font-weight: 500;[\s\S]*line-height: 1\.5;[\s\S]*max-height: 3em;/u);
@@ -218,8 +222,8 @@ check("comment previews use two plus one lines and remove empty regions", () => 
   assert.match(sources.commentUi, /const empty = createElement\("span", "author-comment-empty", "—"\);[\s\S]*empty\.hidden = true;/u);
 });
 check("comment width and intrinsic desktop actions are balanced", () => {
-  assert.match(sources.managementCss, /minmax\(300px, 1\.7fr\) minmax\(185px, 0\.8fr\)/u);
-  assert.match(sources.listCss, /70px minmax\(360px, 2\.1fr\) minmax\(154px, max-content\)/u);
+  assert.match(sources.branchCss, /minmax\(230px, 1\.6fr\) 208px;/u);
+  assert.match(sources.listCss, /62px minmax\(360px, 1\.95fr\) 204px/u);
   assert.match(sources.actions, /button\.textContent = "追記";[\s\S]*aria-label", "追記投稿を開始"/u);
   assert.match(sources.actions, /label\.textContent = "💬";[\s\S]*label\.setAttribute\("aria-hidden", "true"\)/u);
   assert.match(sources.actions, /`コメントを開く、\$\{count\}件（\$\{versionLabel\}）`/u);
@@ -228,8 +232,8 @@ check("list deletion remains outline until confirmation", () => {
   assert.match(sources.managementCss, /button\.secondary\.version-management-button \{[\s\S]*background: transparent;[\s\S]*border: 1px solid var\(--danger\);/u);
   assert.match(sources.managementCss, /button\.version-withdrawal-action-button \{[\s\S]*background: var\(--danger\);/u);
 });
-check("completed subtype row keeps reserved layout height", () => {
-  assert.match(sources.listCss, /\.compact-finished-subtypes\[hidden\][\s\S]*display: grid !important;[\s\S]*visibility: hidden;/u);
+check("irrelevant completed subtypes and folded filters take no space", () => {
+  assert.match(sources.listCss, /\.compact-finished-subtypes\[hidden\],\s*\.compact-filter-groups\[hidden\],[^{]*\{\s*display: none !important;/u);
   assert.match(sources.listJs, /finishedSubtypes\.setAttribute\("aria-hidden", String\(!showFinishedSubtypes\)\)/u);
 });
 check("list summary consistently uses 件", () => {
@@ -262,17 +266,17 @@ check("changelog includes the 2026-08-05 form usability update", () => {
 });
 check("comment and action assets share a release cache key", () => {
   for (const asset of ["style.css", "branch-tree-list.css", "version-comment-ui.css"]) {
-    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=public-ui-touchup-03-patch1`, "u"));
+    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
   }
-  assert.match(sources.index, /\.\/version-management-ui\.css\?v=public-ui-touchup-03-patch1/u);
-  assert.match(sources.index, /\.\/version-action-ui\.js\?v=comment-action-balance-01/u);
+  assert.match(sources.index, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
+  assert.match(sources.index, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
   for (const asset of ["style.css", "list.css", "version-comment-ui.css"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=public-ui-touchup-03-patch1`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
   }
-  assert.match(sources.listHtml, /\.\/version-management-ui\.css\?v=public-ui-touchup-03-patch1/u);
-  assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=comment-action-balance-01/u);
-  assert.match(sources.index, /\.\/list-ui-refresh\.css\?v=public-list-density-patch-01/u);
-  assert.match(sources.listHtml, /\.\/list\.js\?v=rc-author-list-01/u);
+  assert.match(sources.listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
+  assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
+  assert.match(sources.index, /\.\/list-ui-refresh\.css\?v=recycle-ui-20261230/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=recycle-ui-20261230/u);
 });
 check("guide and changelog share the widened content measure", () => assert.match(sources.headerCss, /\.content-page \{\s*max-width: min\(100%, 114ch\);/u));
 check("RC header has top, title, switch and theme", () => {

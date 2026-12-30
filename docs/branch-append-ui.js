@@ -21,6 +21,7 @@
   const subtitleInput = document.querySelector("#subtitle");
   const artistInput = document.querySelector("#artist");
   const subartistInput = document.querySelector("#subartist");
+  const originUrlInput = document.querySelector("#originUrl");
   const chartNameInput = document.querySelector("#chartName");
   const chartNameLabel = document.querySelector("#chartNameLabel");
   const chartNameHelp = document.querySelector("#chartNameHelp");
@@ -54,10 +55,12 @@
   const savePasswordInput = document.querySelector("#savePassword");
   const submitButton = document.querySelector("#submitButton");
   const cancelAppendButton = document.querySelector("#cancelAppendButton");
+  const postFormToggle = document.querySelector("#postFormToggle");
   const chartList = document.querySelector("#chartList");
   const chartInteractionRoot = document.querySelector("#list") || chartList;
   const requestedAppendVersionId = new URL(window.location.href).searchParams.get("appendVersionId") || "";
   let requestedAppendHandled = false;
+  let appendReturnButton = null;
 
   const appendState = {
     active: false,
@@ -179,7 +182,9 @@
       return apiRequest(path, options);
     }
 
-    const baseUrl = window.API_BASE_URL || "https://bms-wip-charts-worker.monsta3228gsl.workers.dev";
+    const baseUrl = window.API_BASE_URL || (["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? "http://localhost:8788"
+      : "https://bms-wip-charts-worker.monsta3228gsl.workers.dev");
     return fetch(new URL(path, baseUrl).toString(), options).then(async (response) => {
       const text = await response.text();
       const body = text ? JSON.parse(text) : null;
@@ -570,6 +575,7 @@
     const union = collectUnionPainted();
     const completionLocked = appendState.layerKind === "completion_fill";
     progressMap?.classList.toggle("is-completion-locked", completionLocked);
+    window.BmsProgressMapEditor?.setLocked(Boolean(isRejectedInput?.checked) || completionLocked);
     progressMapBlocks.querySelectorAll(".progress-map-block").forEach((block) => {
       const index = Number(block.dataset.blockIndex);
       const parentPainted = appendState.parentPainted.has(index);
@@ -581,10 +587,12 @@
       block.classList.toggle("is-completion-painted", completionPainted);
       block.classList.toggle("is-painted", painted);
       block.setAttribute("aria-pressed", painted ? "true" : "false");
+      if (parentPainted) block.setAttribute("aria-description", currentPainted ? "追記元と今回の両方で塗り済み" : "追記元で塗り済み");
       const disabled = Boolean(isRejectedInput?.checked) || completionLocked;
       block.disabled = disabled;
       block.setAttribute("aria-disabled", disabled ? "true" : "false");
     });
+    updateAppendDragHint();
   }
 
   function updateAppendProgressSummary() {
@@ -629,10 +637,17 @@
     progressMapBlocks.innerHTML = appendState.blocks.map((block) => {
       const isBarline = block.index % 8 === 0;
       const classes = ["progress-map-block", isBarline ? "is-barline" : ""].filter(Boolean).join(" ");
-      const ariaLabel = [`block ${block.index + 1}`, ...getBlockDetailLines(block)].join(", ");
+      const ariaLabel = [`区間${block.index + 1}`, ...getBlockDetailLines(block)].join("、");
       return `<button class="${classes}" type="button" data-block-index="${block.index}" aria-label="${html(ariaLabel)}"></button>`;
     }).join("");
 
+    window.BmsProgressMapEditor?.attach(appendState.blocks.length, (first, last, mode) => {
+      if (!appendState.active || appendState.isDragging || appendState.isSubmitting
+        || appendState.fileAnalysisStatus !== "ready" || appendState.layerKind === "completion_fill") return false;
+      startAppendDrag(first, null, mode, last);
+      finishAppendDrag();
+      return true;
+    }, { append: true });
     renderAppendLabels();
     drawAppendDensityChart();
     updateAppendBlockClasses();
@@ -724,7 +739,6 @@
         progress: calculateProgress()
       }
     });
-    updateAppendDragHint();
   }
 
   function updateAppendDragHint() {
@@ -799,7 +813,7 @@
     return element?.closest?.(".progress-map-block") || null;
   }
 
-  function startAppendDrag(blockIndex, event) {
+  function startAppendDrag(blockIndex, event, mode, endIndex = blockIndex) {
     if (!appendState.active || isRejectedInput?.checked || !Number.isInteger(blockIndex)) {
       return;
     }
@@ -811,12 +825,12 @@
     const currentPainted = appendState.currentPainted.has(blockIndex);
     appendState.isDragging = true;
     appendState.dragAnchorIndex = blockIndex;
-    appendState.dragMode = currentPainted ? "erase" : "paint";
+    appendState.dragMode = mode || (currentPainted ? "erase" : "paint");
     appendState.originalCurrentPainted = new Set(appendState.currentPainted);
     updateAppendDragHint();
     hideAppendFloatingInfo();
-    progressMapBlocks.setPointerCapture?.(event.pointerId);
-    applyAppendDragRange(blockIndex);
+    if (event) progressMapBlocks.setPointerCapture?.(event.pointerId);
+    applyAppendDragRange(endIndex);
   }
 
   function finishAppendDrag({ restoreOriginal = false } = {}) {
@@ -878,17 +892,18 @@
         appendState.completionPainted.add(block.index);
       }
     }
+    window.BmsSubmissionStatusUi?.setState?.("completed");
     updateAppendBlockClasses();
     updateAppendProgressSummary();
     window.BmsPostErrorUi?.clearField?.("completion");
     window.BmsPostErrorUi?.clearField?.("progressMap");
     clearMessage();
-    window.BmsSubmissionStatusUi?.setState?.("completed");
     return true;
   }
 
   function setAppendSubmitting(nextValue) {
     appendState.isSubmitting = nextValue;
+    window.BmsPostFormUi?.setSending?.(nextValue);
     if (submitButton) {
       submitButton.disabled = nextValue;
       submitButton.textContent = nextValue ? "送信中" : appendState.active ? "追記投稿する" : "投稿する";
@@ -896,10 +911,11 @@
     if (cancelAppendButton) {
       cancelAppendButton.disabled = nextValue;
     }
+    if (postFormToggle) postFormToggle.disabled = nextValue;
   }
 
   function setAppendFieldMode(active) {
-    for (const input of [titleInput, subtitleInput, artistInput, subartistInput]) {
+    for (const input of [titleInput, subtitleInput, artistInput, subartistInput, originUrlInput]) {
       if (input) {
         input.disabled = active;
       }
@@ -949,8 +965,8 @@
     }
   }
 
-  function enterAppendMode(entry, parentVersion) {
-    window.BmsPostErrorUi?.clearAll?.();
+  function enterAppendMode(entry, parentVersion, trigger = null) {
+    if (appendState.isSubmitting || submitButton?.disabled) return;
     const song = entry.song || {};
     const chart = entry.chart || {};
     const chartId = chart.id || chart.chartId || entry.chartId;
@@ -965,7 +981,13 @@
     ).trim();
 
     if (!chartId || !parentVersionId) {
-      showText("追記先のchartIdまたはparentVersionIdを取得できませんでした。");
+      showText("追記先の版を確認できませんでした。一覧を再読み込みしてください。");
+      return;
+    }
+
+    if (appendState.active && appendState.chartId === chartId && appendState.parentVersionId === parentVersionId) {
+      if (trigger) appendReturnButton = trigger;
+      window.BmsPostFormUi?.open?.();
       return;
     }
 
@@ -975,15 +997,21 @@
     }
 
     if (!isUsableProgressMap(parentMap)) {
-      showText("このversionは古い形式のため、画面から追記できません。");
+      showText("この版は古い形式のため、画面から追記できません。");
       return;
     }
 
     const parentIsRejected = parentVersion.isRejected === true || parentVersion.is_rejected === true;
-    if (!parentIsRejected && Number(parentVersion.progress) === 100 && !window.confirm("このversionは進捗100に到達済みです。このversionから追記しますか？")) {
-      return;
-    }
+    const labels = window.BmsVersionLabels;
+    const pathLabel = labels?.buildVersionPathLabel(labels.getBranchPath(parentVersion));
+    const targetLabel = !pathLabel || pathLabel === "BASE" ? "BASE" : "版" + pathLabel;
+    const warnings = [];
+    if (!parentIsRejected && Number(parentVersion.progress) === 100) warnings.push("この版の進捗は100%です。");
+    if (window.BmsPostFormUi?.isDirty?.()) warnings.push("投稿フォームの入力内容と選択中のファイルは破棄されます。");
+    if (warnings.length && !window.confirm([...warnings, `「${song.title || "無題"}」の${targetLabel}から追記しますか？`].join("\n"))) return;
 
+    appendReturnButton = trigger;
+    window.BmsPostErrorUi?.clearAll?.();
     window.BmsChartMetadataExtract?.suspend?.();
     discardCompletionState();
 
@@ -1011,10 +1039,10 @@
       appendContext.hidden = false;
     }
     if (appendContextTitle) {
-      appendContextTitle.textContent = `追記投稿: ${parentVersion.displayVersion || "ver?.?"} から`;
+      appendContextTitle.textContent = targetLabel + " から追記";
     }
     if (appendParentVersion) {
-      appendParentVersion.textContent = `${parentVersion.displayVersion || "ver?.?"} / ${parentVersion.branchPath || "root"}`;
+      appendParentVersion.textContent = targetLabel;
     }
     if (appendParentSong) {
       appendParentSong.textContent = song.title || "無題";
@@ -1030,11 +1058,13 @@
     if (artistInput) artistInput.value = song.artist || "";
     if (subtitleInput) subtitleInput.value = song.subtitle || "";
     if (subartistInput) subartistInput.value = song.subartist || "";
+    if (originUrlInput) originUrlInput.value = parentVersion.originUrl || parentVersion.origin_url || "";
     if (chartNameInput) chartNameInput.value = parentChartName;
     if (isRejectedInput) isRejectedInput.checked = false;
     window.BmsAppendPolicy?.setMode?.("append");
     if (fileInput) fileInput.value = "";
     if (authorInput) authorInput.value = "";
+    if (passwordInput) passwordInput.value = "";
     if (commentInput) commentInput.value = "";
     window.BmsPostPreferences?.restore?.();
 
@@ -1051,6 +1081,7 @@
       cancelAppendButton.hidden = false;
     }
     clearMessage();
+    document.dispatchEvent(new CustomEvent("bms:append-start", { detail: { chartId, parentVersionId } }));
     if (typeof window.BmsPostFormUi?.open === "function") {
       window.BmsPostFormUi.open();
     } else {
@@ -1059,7 +1090,12 @@
     }
   }
 
-  function exitAppendMode({ resetForm = true } = {}) {
+  function exitAppendMode({ resetForm = true, cancelled = false } = {}) {
+    const returnButton = appendReturnButton?.isConnected ? appendReturnButton
+      : Array.from(document.querySelectorAll(".append-version-button"))
+        .find((button) => button.dataset.parentVersionId === appendState.parentVersionId
+          && button.dataset.chartId === appendState.chartId && !button.disabled);
+    appendReturnButton = null;
     window.BmsPostErrorUi?.clearAll?.();
     discardCompletionState();
     appendState.active = false;
@@ -1108,7 +1144,7 @@
         resetProgressMap();
       }
       if (progressInput) {
-        progressInput.value = "100";
+        progressInput.value = "0";
         progressInput.readOnly = false;
         progressInput.classList.remove("readonly-input");
       }
@@ -1122,6 +1158,15 @@
     setAppendSubmitting(false);
     window.BmsChartMetadataExtract?.resume?.();
     clearMessage();
+    if (cancelled) window.BmsPostFormUi?.close?.();
+    const canReturn = cancelled && returnButton?.isConnected && returnButton.getClientRects().length > 0;
+    document.dispatchEvent(new CustomEvent("bms:append-end", { detail: { cancelled, canReturn } }));
+    if (canReturn) {
+      returnButton.focus({ preventScroll: true });
+      returnButton.scrollIntoView({ block: "center", behavior: "instant" });
+    } else if (cancelled && !window.BmsChartDetail?.getSelection?.().versionId) {
+      document.querySelector('[data-copy-key="home-action-post"]')?.focus();
+    }
   }
 
   function normalizeText(value) {
@@ -1254,16 +1299,16 @@
       ) {
         return;
       }
-      appendState.fileGridMismatch = true;
+      appendState.fileGridMismatch = false;
       setAppendFileAnalysisState("error", { progress: calculateProgress() });
       window.BmsFormMiniView?.clear();
       if (typeof setProgressMapMessage === "function") {
         setProgressMapMessage("BMS解析に失敗しました", "unavailable");
       }
-      window.BmsPostFileUi?.setError?.("譜面情報を読み取れませんでした。ファイルの内容を確認してください。", file);
+      window.BmsPostFileUi?.setError?.(window.BmsZipReader?.messageFor?.(error)
+        || "譜面情報を読み取れませんでした。ファイルの内容を確認してください。", file);
       console.error("[append-file-meta-check] failed to read BMS metadata", {
-        code: "APPEND_FILE_META_CHECK_FAILED",
-        message: error instanceof Error ? error.message : String(error)
+        code: window.BmsZipReader?.messageFor?.(error) ? error.code : "APPEND_FILE_META_CHECK_FAILED"
       });
       clearMessage();
     }
@@ -1287,7 +1332,9 @@
     if (!appendState.chartId || !appendState.parentVersionId) {
       addError("appendContext", "追記元の情報を確認できません。版ツリーから追記先を選び直してください。", "APPEND_CONTEXT_MISSING");
     }
-    if (appendState.fileAnalysisStatus === "error") {
+    const invalidFile = appendState.fileAnalysisStatus === "error" || window.BmsPostFileUi?.hasRejectedDrop?.()
+      || document.querySelector("#chartFileDropControl")?.dataset.state === "error";
+    if (invalidFile) {
       addError(
         "file",
         document.querySelector("#chartFileDropError")?.textContent?.trim()
@@ -1296,10 +1343,10 @@
       );
     } else if (!selectedFile) {
       addError("file", "譜面ファイルを選択してください。");
-    } else if (appendState.fileAnalysisStatus === "loading") {
+    } else if (appendState.fileAnalysisStatus !== "ready") {
       addError("file", "譜面ファイルの解析が完了するまでお待ちください。", "FILE_ANALYSIS_PENDING");
     }
-    setInvalid(fileInput, !selectedFile || appendState.fileAnalysisStatus === "error");
+    setInvalid(fileInput, !selectedFile || invalidFile);
 
     if (!difficultyInput?.value?.trim()) {
       addError("difficulty", "想定難易度を選択または入力してください。");
@@ -1342,10 +1389,16 @@
       }
     }
 
-    if (appendState.currentPainted.size === 0 && appendState.layerKind !== "completion_fill") {
-      addError("progressMap", "追記範囲が追加されていません。", "PROGRESS_MAP_UNCHANGED");
+    if (!invalidFile && appendState.fileAnalysisStatus === "ready" && appendState.layerKind !== "completion_fill") {
+      const parentComplete = appendState.parentPainted.size === appendState.blocks.length;
+      const addsRange = [...appendState.currentPainted].some((index) => !appendState.parentPainted.has(index));
+      if (!appendState.currentPainted.size || (!parentComplete && !addsRange)) {
+        addError("progressMap", parentComplete
+          ? "進捗マップで今回の追記範囲を塗ってください。"
+          : "追記元でまだ塗られていない区間を1つ以上塗ってください。", "PROGRESS_MAP_UNCHANGED");
+      }
     }
-    if (appendState.fileGridMismatch) {
+    if (appendState.fileGridMismatch && appendState.fileAnalysisStatus !== "error") {
       addError("progressMap", "選択した譜面の進捗ブロック格子が追記元と一致しません。", "PROGRESS_MAP_BLOCK_COUNT_MISMATCH");
     }
     const policyState = window.BmsAppendPolicy?.snapshot?.();
@@ -1399,6 +1452,14 @@
     setAppendSubmitting(true);
 
     try {
+      const chartId = appendState.chartId;
+      const body = buildAppendFormData();
+      const preferences = {
+        author: authorInput?.value.trim() || "",
+        password: passwordInput?.value || "",
+        saveAuthor: Boolean(saveAuthorInput?.checked),
+        savePassword: Boolean(savePasswordInput?.checked)
+      };
       const turnstileToken = await window.BmsTurnstile?.getToken();
       if (!turnstileToken) {
         throw {
@@ -1407,19 +1468,14 @@
           detail: "Turnstile token is unavailable."
         };
       }
-      const created = await callApi(`/api/charts/${encodeURIComponent(appendState.chartId)}/versions`, {
+      const created = await callApi(`/api/charts/${encodeURIComponent(chartId)}/versions`, {
         method: "POST",
         headers: {
           "X-Turnstile-Token": turnstileToken
         },
-        body: buildAppendFormData()
+        body
       });
-      window.BmsPostPreferences?.commitAfterSuccess?.({
-        author: authorInput?.value.trim() || "",
-        password: passwordInput?.value || "",
-        saveAuthor: Boolean(saveAuthorInput?.checked),
-        savePassword: Boolean(savePasswordInput?.checked)
-      });
+      window.BmsPostPreferences?.commitAfterSuccess?.(preferences);
       exitAppendMode({ resetForm: true });
       window.BmsTurnstile?.reset();
       window.BmsPostFormUi?.markClean?.();
@@ -1608,7 +1664,12 @@
         })[0];
       if (requestedTarget) {
         requestedAppendHandled = true;
-        window.queueMicrotask(() => enterAppendMode(requestedTarget.entry, requestedTarget.version));
+        window.queueMicrotask(() => {
+          enterAppendMode(requestedTarget.entry, requestedTarget.version);
+          if (!appendState.active) {
+            document.dispatchEvent(new CustomEvent("bms:append-end", { detail: { cancelled: true } }));
+          }
+        });
       }
     }
   }
@@ -1639,15 +1700,17 @@
 
     const target = findAppendTarget(button.dataset.chartId, button.dataset.parentVersionId);
     if (!target) {
-      showText("追記先のversionを一覧から取得できませんでした。ページを再読み込みしてください。");
+      showText("追記先の版を一覧から取得できませんでした。ページを再読み込みしてください。");
       return;
     }
 
-    enterAppendMode(target.entry, target.version);
+    enterAppendMode(target.entry, target.version, button);
   });
 
   cancelAppendButton?.addEventListener("click", () => {
-    exitAppendMode({ resetForm: true });
+    if (!appendState.active || appendState.isSubmitting) return;
+    if (window.BmsPostFormUi?.isDirty?.() && !window.confirm("入力内容と選択中のファイルを破棄して、追記をやめますか？")) return;
+    exitAppendMode({ resetForm: true, cancelled: true });
   });
 
   form?.addEventListener("submit", (event) => {
