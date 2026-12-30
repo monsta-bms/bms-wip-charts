@@ -1531,6 +1531,8 @@ function recentHistoryFixtures() {
   const next = update("next", "change", "root/a/a", "[さらに追記]", 4);
   const ancestor = update("ancestor", "unavailable", "root/a", "[更新]", 5);
   const derived = update("derived", "ancestor", "root/a/a", "[新しい版]", 6);
+  next.progress = 100;
+  ancestor.isRejected = true;
   return [
     group("versions", [next, sibling, base, child]),
     group("no-base", [ancestor, derived]),
@@ -1549,7 +1551,7 @@ async function checkHomeUpdates(cdp, sessionId) {
     const clipped = !more.hidden && text.scrollHeight > text.clientHeight;
     more.click();
     const full = text.scrollHeight === text.clientHeight;
-    const summary = [shown(".chart-title-row, .version-list"), shown(".rc-title"), shown(".rc-download"),
+    const summary = [shown(".chart-title-row, .version-list, .rc-finished, .rc-updates, .rc-joint"), shown(".rc-title"), shown(".rc-download"),
       shown(".rc-graph"), shown(".version-management-button"), shown(".rc-extra .version-comment-button")];
     first.querySelector(".rc-title").click();
     document.querySelector("#recentUpdatedOnly").click();
@@ -1563,7 +1565,18 @@ async function checkHomeUpdates(cdp, sessionId) {
     const orphan = current().find(el => el.dataset.chartId === "no-base");
     const count = document.querySelector("#recentCount");
     const before = [current().length, count.textContent, document.querySelector("#chartListFeedback").getClientRects().length];
-    first.querySelector(".rc-title").click();
+    const countButton = first.querySelector(".rc-level .rc-edition + button.rc-updates");
+    const title = first.querySelector(".rc-title");
+    const sync = open => [countButton, title].every(b => b.getAttribute("aria-expanded") === String(open)
+      && b.getAttribute("aria-controls") === title.getAttribute("aria-controls"));
+    const badges = [first, orphan].map(el => el.querySelector(".rc-finished")?.textContent);
+    const initial = sync(false) && countButton.getAttribute("aria-label").includes("[起点]")
+      && !title.querySelector(".rc-updates") && first.querySelector(".rc-percent strong").textContent === "50%";
+    countButton.click();
+    const opened = sync(true);
+    title.click();
+    const closed = sync(false);
+    title.click();
     const rows = [...first.querySelectorAll(".recent-summary")];
     const match = rows.every(row => {
       const id = row.dataset.recentVersion;
@@ -1573,6 +1586,16 @@ async function checkHomeUpdates(cdp, sessionId) {
         && row.querySelectorAll(".rc-ir-links a").length === 2 && link?.href.endsWith("/" + id);
     });
     const nested = rows.find(row => row.dataset.recentVersion === "next");
+    const child = rows.find(row => row.dataset.recentVersion === "change");
+    const sibling = rows.find(row => row.dataset.recentVersion === "sibling");
+    const parent = child.parentElement;
+    child.querySelector(".rc-title").click();
+    const tree = [parent.classList.contains("rc-continues"), parent.classList.contains("rc-fork"),
+      nested.parentElement.parentElement === parent, sibling.parentElement.parentElement === parent.parentElement,
+      !sibling.parentElement.classList.contains("rc-continues"), nested.querySelector(".rc-joint").getAttribute("aria-hidden"),
+      nested.querySelector(".rc-joint").getBoundingClientRect().right > child.querySelector(".rc-joint").getBoundingClientRect().right];
+    child.querySelector(".rc-title").click();
+    const remains = nested.offsetHeight > 0;
     nested.querySelector(".rc-title").click();
     const detail = document.getElementById(nested.querySelector(".rc-title").getAttribute("aria-controls"));
     const identity = [detail.querySelector(".version-comment-button").dataset.versionId,
@@ -1583,11 +1606,40 @@ async function checkHomeUpdates(cdp, sessionId) {
       rows[0].querySelector(".rc-title-text").innerText, nested.querySelector(".rc-newest")?.innerText,
       nested.querySelector(".rc-artist").textContent, orphan.querySelector(".rc-title").innerText.includes("更新版 1から")];
     document.querySelector("#recentUpdatedOnly").click();
-    return [before, rows.length, match, identity, features, current().length, count.textContent, first.classList.contains("rc-expanded")];
+    return [before, rows.length, match, identity, features, current().length, count.textContent, first.classList.contains("rc-expanded"),
+      badges, [initial, opened, closed, sync(true), remains], tree];
   })()`);
   assert.deepEqual(result, [[2, "2曲", 0], 4, true, ["next", "next", "next"],
-    ["更新版 3件", "original", ["07/01", "07/04 更新"], "同名の楽曲 [起点]", "最新の投稿", "更新版 1から", true], 4, "4曲", true],
+    ["更新版 3件", "original", ["07/01", "07/04 更新"], "同名の楽曲 [起点]", "最新の投稿", "更新版 1から", true], 4, "4曲", true,
+    ["完成品あり", "完成品あり"], [true, true, true, true, true], [true, true, true, true, true, "true", true]],
     "root, update relationships, visible counts and per-version actions");
+
+  for (const width of [320, 376, 390, 769, 770, 980, 1221, 1550]) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width, height: 900, deviceScaleFactor: 1, mobile: false
+    }, sessionId);
+    const checks = await read(`(() => {
+      const group = document.querySelector('.rc-entry[data-chart-id="versions"]');
+      const box = (row, selector) => row.querySelector(selector).getBoundingClientRect();
+      const first = box(group, ".rc-edition");
+      const badge = box(group, ".rc-updates");
+      const root = box(group, ".rc-grade");
+      const child = box(group, ".rc-branch .rc-grade");
+      const rows = [...group.querySelectorAll(".recent-summary")];
+      const chart = box(group, ".rc-graph");
+      return [
+        first.right <= badge.left && first.bottom > badge.top && first.top < badge.bottom,
+        child.left > root.left + 8,
+        rows.every(row => row.scrollWidth <= row.clientWidth + 1),
+        rows.every(row => box(row, ".rc-ir-links").right + 4 <= box(row, ".rc-download").left),
+        rows.slice(1).every(row => box(row, ".rc-joint").right + 4 <= box(row, ".rc-grade").left),
+        innerWidth < 980 || rows.every(row => Math.abs(box(row, ".rc-graph").left - chart.left) < 1)
+      ];
+    })()`);
+    assert.deepEqual(checks, [true, true, true, true, true, true], "tree and update label layout at " + width);
+  }
+  await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
+  console.log("css browser phase: recent tree, completion flags, count disclosure and 8 responsive widths passed");
 }
 
 async function checkRecentHome(cdp, sessionId, staticPort) {

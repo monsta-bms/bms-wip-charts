@@ -50,6 +50,30 @@
       .sort((a, b) => Number(b.date) - Number(a.date) || b.version.id.localeCompare(a.version.id))[0];
   }
 
+  function isFinished(item) {
+    return item.model.canShowActions === true &&
+      (item.model.progress.state === "rejected_completed" || item.model.progress.value === 100);
+  }
+
+  // Rows are already in the shared tree's traversal order. Only attach to
+  // a visible, preceding parent. The fallback heading can itself be a child.
+  function branchLayout(first, rest) {
+    const depths = new Map([[first, 0]]);
+    const lastChild = new Map();
+    return rest.map(item => {
+      const parent = depths.has(item.parent) ? item.parent : null;
+      const depth = (depths.get(parent) ?? 0) + 1;
+      const branch = { item, parent, depth, continues: false };
+      if (parent) {
+        const previous = lastChild.get(parent);
+        if (previous) previous.continues = true;
+        lastChild.set(parent, branch);
+      }
+      depths.set(item, depth);
+      return branch;
+    });
+  }
+
   // A group is identified by its original chart. A later upload can be a sibling,
   // not a replacement for either the root or the other branches.
   function versionPlan(items) {
@@ -280,27 +304,49 @@
     const row = node("div", "recent-grid recent-summary");
     row.dataset.recentVersion = item.version.id;
     if (item.row.dataset.miniviewUrl) row.dataset.miniviewUrl = item.row.dataset.miniviewUrl;
-    const level = node("span", "rc-level", item.level);
-    level.title = item.level;
-    if (item.edition) level.append(node("span", "rc-edition", item.edition));
+    const toggle = () => expand(!group.classList.contains("rc-expanded"));
+    const level = node("span", "rc-level");
+    const grade = node("span", "rc-grade", item.level);
+    grade.title = item.level;
+    const headline = node("span", "rc-level-line");
+    headline.append(grade);
+    if (item.finishedLabel) {
+      const status = node("span", "rc-finished", "完成品あり");
+      status.title = item.finishedLabel;
+      headline.append(status);
+    }
+    level.append(headline);
+    const count = item.updateCount ? "更新版 " + item.updateCount + "件" : "";
+    const updates = count ? action("rc-updates", count, toggle) : null;
+    if (item.edition) {
+      const edition = node("span", "rc-edition-line");
+      edition.append(node("span", "rc-edition", item.edition));
+      if (updates) {
+        updates.setAttribute("aria-controls", panel.id);
+        edition.append(updates);
+      }
+      level.append(edition);
+    }
     const song = node("div", "rc-song");
-    const title = action("rc-title", "", () => expand(!group.classList.contains("rc-expanded")));
+    const title = action("rc-title", "", toggle);
     const label = node("span", "rc-title-text");
     if (item.isChild) label.textContent = item.name || "差分名なし";
     else addTitle(label, item);
     title.setAttribute("aria-controls", panel.id);
     const line = node("span", "rc-song-meta");
     const versions = node("span", "rc-versions");
-    const count = item.updateCount ? "更新版 " + item.updateCount + "件" : "";
     if (!item.isChild) line.append(node("span", "rc-artist", item.artist));
     if (item.source) line.append(node("span", "rc-artist", item.source));
-    if (count) line.append(node("span", "rc-updates", count));
     if (item.latest) line.append(node("span", "rc-newest", "最新の投稿"));
     line.append(versions);
     title.append(label, line);
     function expand(open) {
       group.classList.toggle("rc-expanded", open);
       title.setAttribute("aria-expanded", String(open));
+      if (updates) {
+        updates.setAttribute("aria-expanded", String(open));
+        updates.setAttribute("aria-label", item.label + " の" + count + "を" + (open ? "閉じる" : "表示"));
+      }
       const info = [count, item.source, item.latest && "最新の投稿"].filter(Boolean).join("、");
       title.setAttribute("aria-label", item.label + " の詳細を" + (open ? "閉じる" : "開く") + (info ? "（" + info + "）" : ""));
       versions.textContent = open ? "閉じる" : "詳細";
@@ -342,6 +388,11 @@
     item.append = appendControl(item);
     actions.append(download(item), item.append, more);
     row.append(level, song, ranking(item), by, progress(item, true), date, actions);
+    if (item.isChild) {
+      const joint = node("span", "rc-joint");
+      joint.setAttribute("aria-hidden", "true");
+      row.append(joint);
+    }
     return row;
   }
 
@@ -443,6 +494,7 @@
   function renderHomeEntry(entry, group, items) {
     // Preserve the tree's sibling order and branch labels even if the API returns rows out of order.
     const byId = new Map(items.map(item => [item.version.id, item]));
+    const byPath = new Map(items.filter(item => item.version.branchPath).map(item => [item.version.branchPath, item]));
     const ordered = Array.from(group.querySelectorAll(".version-row[data-version-id]"),
       row => byId.get(row.dataset.versionId)).filter(Boolean);
     const { first, root, newest, changes, rest } = versionPlan(ordered);
@@ -460,9 +512,16 @@
       item.edition = item === root ? "初版" : "更新版 " + versionLabel(item);
       item.label += "（" + item.edition + "）";
       if (item !== root) {
-        const parent = byId.get(item.version.parentVersionId);
+        const parent = item.version.parentVersionId ? byId.get(item.version.parentVersionId)
+          : byPath.get(item.row.dataset.parentBranchPath);
+        item.parent = parent;
         item.source = parent ? (parent === root ? "初版" : "更新版 " + versionLabel(parent)) + "から" : "元の版は非公開";
       }
+    }
+    const finished = ordered.filter(isFinished);
+    if (finished.length) {
+      first.finishedLabel = finished.map(item => [item.edition,
+        item.model.progress.state === "rejected_completed" ? "没譜面" : "進捗100%"].filter(Boolean).join(" ")).join("、");
     }
     first.updateCount = changes.length;
     if (root && newest) first.updatedAt = newest.date;
@@ -473,14 +532,25 @@
       if (ordered.length < entry.versions.length || !root) {
         panel.append(node("p", "rc-unavailable", root ? "現在表示できない版があります。" : "初版は現在表示できないため、公開中の更新版を表示しています。"));
       }
-      for (const item of rest) {
+      const hosts = new Map([[first, { container: panel, group }]]);
+      const branches = branchLayout(first, rest);
+      const depth = branches.reduce((max, branch) => Math.max(max, branch.depth), 0);
+      if (depth > 1) group.style.setProperty("--rc-steps", String(depth - 1));
+      for (const { item, parent, depth, continues } of branches) {
+        const host = hosts.get(parent);
         const branch = node("div", "rc-branch");
+        branch.style.setProperty("--rc-depth", String(depth));
+        branch.classList.toggle("rc-continues", Boolean(continues));
+        branch.classList.toggle("rc-detached", !host);
         branch.setAttribute("role", "group");
         branch.setAttribute("aria-label", item.label);
         const note = node("div", "rc-inline");
         note.id = "recent-note-" + item.version.id;
         branch.append(makeRow(item, branch, note, () => note.append(supplement(item))), note);
-        panel.append(branch);
+        // A version's comment disclosure must never hide its descendants.
+        host?.group.classList.add("rc-fork");
+        (host?.container ?? panel).append(branch);
+        hosts.set(item, { container: branch, group: branch });
       }
     });
     group.prepend(row, panel);
@@ -605,5 +675,5 @@
     });
   }
 
-  return { mount, parseMap, density, dateLabel, latest, versionPlan, description };
+  return { mount, parseMap, density, dateLabel, latest, versionPlan, branchLayout, isFinished, description };
 });

@@ -1,5 +1,14 @@
 # テスト手順
 
+## 2026-12-30　最近の投稿の枝線・件数ボタン・完成品の目印
+
+変更対象は `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書と次の手順1の試験3ファイル。
+
+1. リポジトリ直下で `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-css-browser-regression.js` を実行する。ブラウザー試験ではポート8788を空けておく。案内文は `node scripts/test-final-public-changelog.mjs` と `node scripts/test-site-copy-editor.mjs` で検査する。
+2. 初版だけの没譜面、未完成だけの曲、更新版だけが100%の曲を比較する。「完成品あり」は該当グループの左端に1回だけ表示し、各版の進捗が書き換わらないことを確かめる。非表示の版を判定に使わない。
+3. 「更新版あり」で絞り込み、初版の右の件数ボタンと曲名を交互に押して開閉を確認する。初版からの複数の分岐、更新版への追記、追記元が非公開の場合を確認する。途中の「詳細」と「続きを読む」を開閉しても後続の版が残り、最後の枝で線が終わることを確かめる。
+4. 320、376、390、769、770、980、1221、1550pxの各幅で件数の位置、枝線と文字の余白、IRとDLの間隔を確認する。980px以上では進捗グラフが初版の列とそろうこと。公開後の確認は読み取りに限定する。
+
 ## 2026-12-30　初版の見出しと更新版の絞り込み
 
 変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書と手順1の試験4ファイル。

@@ -90,6 +90,32 @@ test("home heading stays with the source chart while sibling and nested updates 
   assert.equal(posts.versionPlan([hidden]).first, undefined);
 });
 
+test("completion is available for a visible rejected chart or a visible 100% chart in any branch", () => {
+  const item = overrides => ({ model: build({ ...active, progress: 42, ...overrides }) });
+  const first = item({}), partial = item({ progress: 99 });
+  assert.equal([first, partial].some(posts.isFinished), false);
+  assert.equal([first, item({ progress: 100, completed: false })].some(posts.isFinished), true);
+  assert.equal(posts.isFinished(item({ isRejected: true })), true);
+  assert.equal(posts.isFinished(item({ hidden: true, isRejected: true, progress: 100 })), false);
+  assert.equal(posts.isFinished(item({ publicActionsHidden: true, progress: 100 })), false);
+  assert.equal(posts.isFinished(item({ progress: null })), false);
+});
+
+test("tree lines span later siblings only, and never imply a parent that is missing or shown out of order", () => {
+  const root = {}, a = { parent: root }, b = { parent: root }, c = { parent: a }, d = { parent: a };
+  const deeper = { parent: c };
+  const rows = posts.branchLayout(root, [a, c, deeper, d, b]);
+  assert.deepEqual(rows.map(row => [row.depth, row.continues]), [[1, true], [2, true], [3, false], [2, false], [1, false]]);
+  assert.deepEqual(rows.map(row => row.item), [a, c, deeper, d, b]);
+  assert.deepEqual(rows.map(row => row.parent), [root, a, c, a, root]);
+  assert.deepEqual(posts.branchLayout(root, []), []);
+  const detached = posts.branchLayout(deeper, [a, c, b]);
+  assert.equal(detached[0].parent, null);
+  assert.equal(detached[1].parent, a);
+  assert.equal(detached[2].parent, null);
+  assert.equal(detached[0].continues, false);
+});
+
 test("disjoint, overlapping and invalid progress ranges", () => {
   const data = { schemaVersion: 2, blockMode: "standardized_measure",
     blocks: [0, -1, 4, 10, 3, 1].map(playNotes => ({ playNotes })),
