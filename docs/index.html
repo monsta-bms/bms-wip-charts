@@ -13,13 +13,13 @@
     <link rel="stylesheet" href="./chart-miniview.css?v=post-form-miniview-01">
     <link rel="stylesheet" href="./tree-progress-polish.css?v=recycle-ui-20261230">
   <link rel="stylesheet" href="./version-management-ui.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./post-form-ui.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./post-form-ui.css?v=post-start-20261230">
     <link rel="stylesheet" href="./chart-detail-link.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./theme.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./favorites-list.css?v=version-comment-progress-01">
     <link rel="stylesheet" href="./progress-thumbnail-list.css?v=progress-style-r4b2f-01">
   <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./recent-posts.css?v=recent-20261230-1">
+    <link rel="stylesheet" href="./recent-posts.css?v=post-start-20261230">
   </head>
   <body id="top" class="recent-home">
     <div class="page-shell">
@@ -35,6 +35,11 @@
             <div class="post-form-heading">
               <h2 id="submitTitle" tabindex="-1">投稿フォーム</h2>
               <p class="post-form-draft-summary" id="postFormDraftSummary" aria-live="polite" hidden></p>
+            </div>
+            <div class="post-quick-start" id="postQuickStart">
+              <button id="postQuickFile" type="button" aria-describedby="postQuickHelp">譜面を選択</button>
+              <span class="post-quick-drop">またはここにドロップ</span>
+              <span id="postQuickHelp">.bms / .bme / .bml は2MBまで<span>ZIPは5MBまで（譜面1件・2MBまで）</span></span>
             </div>
             <div class="post-form-launcher-actions">
               <span class="version-badge" id="formModeBadge">初回投稿 ver1.0</span>
@@ -424,7 +429,7 @@
           <p id="chartListFeedback" role="status" aria-live="polite" hidden></p>
           <div class="recent-grid recent-columns" id="recentColumns" aria-hidden="true" hidden>
             <span>難易度</span><span>曲名・差分名</span><span>IR</span><span>差分作者</span>
-            <span>進捗</span><span>投稿日</span><span>操作</span>
+            <span>進捗 <small>グラフで区間を確認</small></span><span>投稿日</span><span>操作</span>
           </div>
           <div class="chart-list" id="chartList"></div>
           <div class="chart-list-pagination top-recent-pagination" id="chartListPagination" aria-live="polite" aria-busy="false">
@@ -544,8 +549,8 @@
     <script src="./app.js?v=recycle-ui-20261230"></script>
     <script src="./submission-status-ui.js?v=append-completion-radio-01"></script>
     <script src="./progress-song-end-analysis.js?v=chart-miniview-position-01"></script>
-    <script src="./progress-thumbnail-list.js?v=progress-layer-sequence-01"></script>
-    <script src="./chart-miniview.js?v=miniview-mine-support-02"></script>
+    <script src="./progress-thumbnail-list.js?v=post-start-20261230"></script>
+    <script src="./chart-miniview.js?v=post-start-20261230"></script>
     <script src="./branch-append-ui.js?v=recycle-ui-20261230"></script>
     <script src="./progress-image-preview.js?v=progress-layer-sequence-01"></script>
     <script src="./progress-image-formdata.js?v=ui-tree-overlay-01"></script>
@@ -553,10 +558,10 @@
     <script src="./tree-progress-polish.js?v=post-form-tree-12"></script>
     <script src="./favorites-list.js?v=completed-parent-access-01"></script>
     <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./post-form-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./post-form-ui.js?v=post-start-20261230"></script>
     <script src="./post-form-review-ui.js?v=recycle-ui-20261230"></script>
     <script src="./recent-ir.js?v=recent-20261230-1"></script>
-    <script src="./recent-posts.js?v=recent-20261230-1"></script>
+    <script src="./recent-posts.js?v=post-start-20261230"></script>
     <script src="./chart-detail-link.js?v=recycle-ui-20261230"></script>
   </body>
 </html>

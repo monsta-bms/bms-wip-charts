@@ -142,7 +142,7 @@ check("render lifecycle events remain", () => {
 
 check("modified scripts keep their order and reviewed cache keys", () => {
   const appIndex = indexHtml.indexOf("./app.js?v=recycle-ui-20261230");
-  const progressIndex = indexHtml.indexOf("./progress-thumbnail-list.js?v=progress-layer-sequence-01");
+  const progressIndex = indexHtml.indexOf("./progress-thumbnail-list.js?v=post-start-20261230");
   const pipelineIndex = indexHtml.indexOf("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01");
   const branchAppendIndex = indexHtml.indexOf("./branch-append-ui.js?v=recycle-ui-20261230");
   assert.ok(pipelineIndex >= 0 && pipelineIndex < appIndex);

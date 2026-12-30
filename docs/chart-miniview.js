@@ -18,6 +18,7 @@
   let rangePreviewCanvas = null;
   let rangePreviewLabel = null;
   let rangePreviewMeta = null;
+  let rangePreviewInfo = null;
   let activeRangeTarget = null;
   let activeRangeIndex = -1;
   let rangePreviewPinned = false;
@@ -704,6 +705,7 @@
         <strong class="chart-miniview-range-label"></strong>
         <span class="chart-miniview-range-meta"></span>
       </div>
+      <span class="chart-miniview-range-info" hidden></span>
       <canvas class="chart-miniview-range-canvas" aria-hidden="true"></canvas>
       <span class="chart-miniview-range-hint">クリックで固定・切替 / ←→で移動 / Escで閉じる</span>
     `;
@@ -711,6 +713,7 @@
     rangePreviewCanvas = rangePreview.querySelector("canvas");
     rangePreviewLabel = rangePreview.querySelector(".chart-miniview-range-label");
     rangePreviewMeta = rangePreview.querySelector(".chart-miniview-range-meta");
+    rangePreviewInfo = rangePreview.querySelector(".chart-miniview-range-info");
   }
 
   function getProgressBlockRanges(target) {
@@ -879,10 +882,11 @@
     const ranges = getProgressBlockRanges(target);
     const block = ranges[blockIndex];
     const isFormPreview = target === formMiniViewNavigator;
-    const row = isFormPreview ? null : target.closest(".version-row");
+    const row = isFormPreview ? null : target.closest(".version-row, .recent-summary");
+    const isRecent = row?.classList.contains("recent-summary") === true;
     const versionId = isFormPreview ? "" : target.dataset.versionId || "";
     const url = isFormPreview ? "" : row?.dataset.miniviewUrl || "";
-    if (!block || (isFormPreview ? !formMiniViewState.payload : (!row || row.hidden || !versionId || !url))) {
+    if (!block || (isFormPreview ? !formMiniViewState.payload : (!row || row.hidden || !versionId || (!isRecent && !url)))) {
       closeRangePreview(true);
       return;
     }
@@ -910,28 +914,49 @@
       target.style.setProperty("--form-preview-block-width", `${100 / ranges.length}%`);
     }
     target.setAttribute("aria-describedby", rangePreview.id);
-    target.setAttribute(
-      "aria-label",
-      `進捗ブロック ${blockIndex + 1}/${ranges.length}、小節 ${block.startMeasure}-${block.endMeasure} の譜面範囲をプレビュー`
-    );
+    const measure = block.startMeasure == null ? "" : block.startMeasure === block.endMeasure
+      ? "小節 " + block.startMeasure : `小節 ${block.startMeasure}-${block.endMeasure}`;
+    const sectionLabel = `${isRecent ? "区間" : "block"} ${blockIndex + 1}/${ranges.length}`;
+    const compact = isRecent && (!url || !Number.isFinite(block.startPosition)
+      || !Number.isFinite(block.endPosition) || block.endPosition <= block.startPosition);
+    const info = isRecent ? [
+      block.playNotes == null ? "" : block.playNotes + "ノーツ",
+      block.painted ? "作成済み" + (block.contributorLabel ? "（" + block.contributorLabel + "）" : "") : "未着手"
+    ].filter(Boolean).join("　") : "";
+    rangePreviewInfo.textContent = info;
+    rangePreviewInfo.hidden = !isRecent;
+    rangePreviewCanvas.hidden = compact || (isRecent && unchanged && rangePreview.dataset.state === "error");
+    if (targetChanged) {
+      rangePreview.querySelector(".chart-miniview-range-hint").textContent = window.matchMedia("(pointer: coarse)").matches
+        ? "タップで区間を選択・同じ位置をもう一度タップで閉じる"
+        : "クリックで固定・切替 / ←→で移動 / Escで閉じる";
+    }
+    target.setAttribute("aria-label", [
+      `進捗ブロック ${blockIndex + 1}/${ranges.length}`, measure, info, compact ? "" : "譜面範囲をプレビュー"
+    ].filter(Boolean).join("、"));
     rangePreview.hidden = false;
-    if (targetChanged || isFormPreview) {
-      positionRangePreview(target, isFormPreview);
+    if (targetChanged || isFormPreview || isRecent) {
+      positionRangePreview(target, isFormPreview || isRecent);
     }
     if (unchanged) {
+      return;
+    }
+    const requestId = ++rangePreviewRequestId;
+    if (compact) {
+      rangePreview.dataset.state = "summary";
+      rangePreviewLabel.textContent = measure || "進捗";
+      rangePreviewMeta.textContent = sectionLabel;
       return;
     }
     rangePreview.dataset.state = "loading";
 
     if (rangePreviewLabel) {
-      rangePreviewLabel.textContent = `小節 ${block.startMeasure}-${block.endMeasure}`;
+      rangePreviewLabel.textContent = measure || "進捗";
     }
     if (rangePreviewMeta) {
-      rangePreviewMeta.textContent = `block ${blockIndex + 1}/${ranges.length} · 読み込み中`;
+      rangePreviewMeta.textContent = `${sectionLabel} · 読み込み中`;
     }
     drawPlaceholder(rangePreviewCanvas);
-    const requestId = ++rangePreviewRequestId;
-
     try {
       const payload = isFormPreview
         ? formMiniViewState.payload
@@ -946,12 +971,13 @@
       drawPayload(rangePreviewCanvas, payload, true, viewRange);
       rangePreview.dataset.state = "ready";
       if (rangePreviewLabel) {
-        rangePreviewLabel.textContent = `小節 ${viewRange.startMeasure}-${viewRange.endMeasure}`;
+        rangePreviewLabel.textContent = viewRange.startMeasure === viewRange.endMeasure
+          ? `小節 ${viewRange.startMeasure}` : `小節 ${viewRange.startMeasure}-${viewRange.endMeasure}`;
       }
       if (rangePreviewMeta) {
         const bpmDisplay = collectBpmDisplayData(payload, viewRange.startPosition, viewRange.endPosition);
         const bpmText = bpmDisplay.currentBpm === null ? "" : ` · BPM ${formatBpm(bpmDisplay.currentBpm)}`;
-        rangePreviewMeta.textContent = `block ${blockIndex + 1}/${ranges.length} · 7key SP${bpmText}`;
+        rangePreviewMeta.textContent = `${sectionLabel} · 7key SP${bpmText}`;
       }
       if (!isFormPreview) {
         paintRowVersion(versionId, payload);
@@ -961,9 +987,15 @@
         return;
       }
       if (rangePreviewMeta) {
-        rangePreviewMeta.textContent = "ミニビュー非対応";
+        rangePreviewMeta.textContent = isRecent
+          ? `${sectionLabel} · ビュー取得失敗`
+          : "ミニビュー非対応";
       }
       rangePreview.dataset.state = "error";
+      if (isRecent) {
+        rangePreviewCanvas.hidden = true;
+        positionRangePreview(target, true);
+      }
     }
   }
 
@@ -1203,6 +1235,7 @@
   document.addEventListener("focusin", (event) => {
     const target = getBlockNavigator(event);
     if (!target) {
+      if (activeRangeTarget?.closest(".rc-entry")) closeRangePreview(true);
       return;
     }
     const ranges = getProgressBlockRanges(target);

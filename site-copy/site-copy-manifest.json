@@ -1395,7 +1395,7 @@
         "POST_FORM",
         "LIST"
       ],
-      "sourceValueSha256": "ef103b46b0599ad6a19780a7e158d64decb6f654b2cfa8522f09dc01c5c71edb"
+      "sourceValueSha256": "d7f80a4ebd8864ac9a2e0b936e2b7bda533263f50fda52ae13df5ca134aabf67"
     },
     {
       "id": "GUIDE_FEATURE_INDEX",
@@ -1425,7 +1425,7 @@
       "allowEmpty": false,
       "headingId": "progressTitle",
       "allowedLinks": [],
-      "sourceValueSha256": "ec880ae1624194151e85281ca6969596f439974678db1bbdff48d8a321766ab3"
+      "sourceValueSha256": "75de77e8a32a5545962aecb9f16bdb548c879718ced0f90b19d7e484dff0d72b"
     },
     {
       "id": "GUIDE_DIFFICULTY",
@@ -1464,7 +1464,7 @@
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",
       "allowEmpty": false,
-      "sourceValueSha256": "ebbcea05bd12f9466d488997dbea8c732147a0fe318e7b109f97640a62425449"
+      "sourceValueSha256": "2de49edb6339e6d7ced4600d995c8ef024d7b4766a52089dcd36687c6e2f12c8"
     },
     {
       "id": "CHANGELOG_20261114",

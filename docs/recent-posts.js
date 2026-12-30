@@ -143,7 +143,7 @@
     return window.BmsRecentIr?.links(item.chartId, item.version, item.model, item.label) || node("span", "", "—");
   }
 
-  function progress(item) {
+  function progress(item, interactive = false) {
     const meter = node("div", "rc-meter");
     const percent = node("div", "rc-percent");
     percent.append(node("strong", "", item.percent + "%"), node("span", "", item.state));
@@ -153,7 +153,21 @@
       canvas.title = "作成済み " + item.graph.used + " / " + item.graph.notes.length + " 区間";
       canvas.setAttribute("role", "img");
       canvas.setAttribute("aria-label", "ノーツ密度と作成範囲、" + canvas.title);
-      meter.append(canvas);
+      const blocks = interactive && window.getProgressThumbnailBlockRanges?.(item.version.id);
+      if (blocks && blocks.length === item.graph.notes.length) {
+        const graph = node("div", "rc-graph");
+        const preview = action("progress-thumbnail-block-navigator");
+        preview.dataset.progressBlockNavigator = "";
+        preview.dataset.versionId = item.version.id;
+        preview.dataset.selectedBlock = "0";
+        preview.setAttribute("aria-label", item.label + " の進捗、" + canvas.title + "。左右キーで区間を確認");
+        canvas.removeAttribute("title");
+        canvas.setAttribute("aria-hidden", "true");
+        graph.append(canvas, preview);
+        meter.append(graph);
+      } else {
+        meter.append(canvas);
+      }
     } else {
       const fallback = node("progress", "rc-fallback");
       fallback.max = 100;
@@ -213,16 +227,13 @@
       origin.append(icon("external"));
       links.append(origin);
     }
-    const full = link("", chartLink(item), "投稿詳細");
+    const full = link("", chartLink(item), "個別ページ");
     full.append(icon("external"));
     links.append(full);
-    const showVersions = action("rc-text", item.count > 1 ? "全" + item.count + "版を表示" : "版の情報を表示", () => {
+    const showVersions = action("rc-text", item.count > 1 ? "全" + item.count + "版を下に表示" : "詳細を下に表示", () => {
       dialog.close();
       expand(true);
-      const list = group.querySelector(".version-list");
-      list.tabIndex = -1;
-      list.focus({ preventScroll: true });
-      list.scrollIntoView({ block: "nearest" });
+      group.querySelector(".rc-title").focus({ preventScroll: true });
     });
     links.append(showVersions);
     const actions = node("div", "rc-dialog-actions");
@@ -255,31 +266,32 @@
   function makeRow(item, group) {
     const row = node("div", "recent-grid recent-summary");
     row.dataset.recentVersion = item.version.id;
+    if (item.row.dataset.miniviewUrl) row.dataset.miniviewUrl = item.row.dataset.miniviewUrl;
     const level = node("span", "rc-level", item.level);
     level.title = item.level;
     const song = node("div", "rc-song");
-    const title = link("rc-title", chartLink(item));
-    addTitle(title, item);
-    title.title = item.label + " の投稿詳細を開く";
-    const line = node("div", "rc-song-meta");
-    line.append(node("span", "rc-artist", item.artist));
-    const versions = action("rc-versions", "全" + item.count + "版", () => expand(!group.classList.contains("rc-expanded")));
-    versions.hidden = item.count < 2;
-    versions.setAttribute("aria-expanded", "false");
-    versions.title = "表示中 " + (item.version.displayVersion || "最新の版");
-    line.append(versions);
+    const list = group.querySelector(".version-list");
+    if (!list.id) list.id = "recent-versions-" + item.chartId;
+    const title = action("rc-title", "", () => expand(!group.classList.contains("rc-expanded")));
+    const label = node("span", "rc-title-text");
+    addTitle(label, item);
+    title.setAttribute("aria-controls", list.id);
+    const line = node("span", "rc-song-meta");
+    const versions = node("span", "rc-versions");
+    const count = item.count > 1 ? "（全" + item.count + "版）" : "";
+    line.append(node("span", "rc-artist", item.artist), versions);
+    title.append(label, line);
     function expand(open) {
       group.classList.toggle("rc-expanded", open);
-      versions.setAttribute("aria-expanded", String(open));
-      versions.textContent = open ? "閉じる" : "全" + item.count + "版";
-      versions.hidden = !open && item.count < 2;
+      title.setAttribute("aria-expanded", String(open));
+      title.setAttribute("aria-label", item.label + " の詳細を" + (open ? "閉じる" : "開く") + count);
+      versions.textContent = (open ? "閉じる" : "詳細") + count;
       if (open) {
         window.mountChartUi?.(null, group, { reason: "recent-expand", mountFavorites: false });
-      } else if (versions.hidden) {
-        more.focus({ preventScroll: true });
       }
     }
-    song.append(title, line);
+    expand(false);
+    song.append(title);
     const by = node("span", "rc-author");
     by.append(node("span", "rc-by", "差分 "), item.author);
     const date = node("div", "rc-date");
@@ -297,11 +309,11 @@
     const more = action("rc-more", "", () => details(item, group, expand));
     more.setAttribute("aria-haspopup", "dialog");
     more.title = "投稿者コメント・原曲・版の操作";
-    more.setAttribute("aria-label", item.label + " の詳細を表示");
+    more.setAttribute("aria-label", item.label + " の投稿者コメントとその他の操作");
     more.append(icon("more"));
     item.append = appendControl(item);
     actions.append(download(item), item.append, more);
-    row.append(level, song, ranking(item), by, progress(item), date, actions);
+    row.append(level, song, ranking(item), by, progress(item, true), date, actions);
     return row;
   }
 

@@ -390,7 +390,7 @@ function json(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-function createApiServer() {
+function createApiServer(homeCharts) {
   return http.createServer((request, response) => {
     if (request.method === "OPTIONS") {
       response.statusCode = 204;
@@ -473,8 +473,8 @@ function createApiServer() {
     if (request.method === "GET" && request.url.startsWith("/api/charts?")) {
       json(response, 200, {
         serverTime: "2026-07-25T03:00:00.000Z",
-        charts: [],
-        pagination: { page: 1, pageSize: 8, total: 0, hasNext: false }
+        charts: homeCharts,
+        pagination: { page: 1, pageSize: 10, total: homeCharts.length, hasNext: false }
       });
       return;
     }
@@ -1509,6 +1509,105 @@ async function captureProgressDragHintInteractions(cdp, sessionId) {
     }
   }
   return { helperStates, matrix };
+}
+
+async function checkRecentHome(cdp, sessionId, staticPort) {
+  const read = expression => evaluate(cdp, sessionId, expression);
+  const ready = (expression, label) => waitFor(cdp, sessionId, expression, label);
+  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
+  await ready('document.querySelectorAll(".recent-summary .rc-graph button").length === 2', "recent graphs");
+  const disclosure = await read(`(() => {
+    const title = document.querySelector(".rc-title");
+    const list = document.getElementById(title.getAttribute("aria-controls"));
+    const url = location.href;
+    const y = scrollY;
+    const closed = () => !list.getClientRects().length && title.getAttribute("aria-expanded") === "false";
+    const startsClosed = closed() && title.innerText.includes("詳細");
+    title.click();
+    const inline = title.getAttribute("aria-expanded") === "true"
+      && list.getBoundingClientRect().height > 0
+      && list.getBoundingClientRect().top >= title.getBoundingClientRect().bottom
+      && location.href === url && scrollY === y;
+    title.click();
+    return [startsClosed, inline, closed(), location.href === url, scrollY === y];
+  })()`);
+  assert.deepEqual(disclosure, [true, true, true, true, true], "recent title must toggle its own details in place");
+  await read('document.querySelector(".rc-graph button").focus()');
+  await ready('document.querySelector("#chartMiniViewRangePreview[data-state=ready]")', "recent mini-view");
+  const ranges = await read(`(() => {
+    const graph = document.querySelector(".rc-graph button");
+    const panel = document.querySelector("#chartMiniViewRangePreview");
+    const first = !panel.hidden && panel.querySelector("canvas").clientWidth > 0
+      && panel.innerText.includes("1ノーツ") && panel.innerText.includes("作成済み");
+    graph.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    const last = graph.dataset.selectedBlock === "3" && panel.innerText.includes("未着手");
+    graph.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const dismissed = panel.hidden;
+    document.querySelectorAll(".rc-graph button")[1].focus();
+    const summary = panel.dataset.state === "summary" && !panel.hidden && !panel.querySelector("canvas").clientWidth
+      && panel.innerText.includes("1ノーツ");
+    document.querySelector("#postQuickFile").focus();
+    return [first, last, dismissed, summary, panel.hidden];
+  })()`);
+  assert.deepEqual(ranges, [true, true, true, true, true], "graph preview, keyboard, summary and focus dismissal");
+  const quickStart = await read(`(() => {
+    const quick = document.querySelector("#postQuickFile");
+    const input = document.querySelector("#chartFile");
+    let clicks = 0;
+    input.addEventListener("click", event => { event.preventDefault(); clicks++; }, { once: true });
+    quick.click();
+    return [quick.clientWidth > 0, clicks, document.querySelector("#postFormBody").hidden, !input.files.length];
+  })()`);
+  assert.deepEqual(quickStart, [true, 1, true, true], "cancel must leave an empty launcher");
+  const rejected = await read(`(() => {
+    const input = document.querySelector("#chartFile");
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(2 * 1024 * 1024 + 1)], "too-large.bms"));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    const control = document.querySelector("#chartFileDropControl");
+    const state = [!input.files.length, control.dataset.state, control.innerText.includes("2MB"),
+      document.activeElement.id, !document.querySelector("#postFormBody").hidden];
+    document.querySelector("#postFormToggle").click();
+    return state;
+  })()`);
+  assert.deepEqual(rejected, [true, "error", true, "chartFileDropZone", true], "rejected file must allow immediate retry");
+  await ready('document.querySelector("#postQuickFile").clientWidth > 0', "empty launcher after rejection");
+  for (const method of ["picker", "drop"]) {
+    await read(`(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([${JSON.stringify(progressFormFixture)}], "quick.bms", { type: "text/plain" }));
+      if ("${method}" === "drop") {
+        document.querySelector(".post-form-launcher").dispatchEvent(new DragEvent("drop", {
+          bubbles: true, cancelable: true, dataTransfer: transfer
+        }));
+      } else {
+        const input = document.querySelector("#chartFile");
+        input.files = transfer.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    })()`);
+    await ready(`document.querySelector("#chartFileDropControl").dataset.state === "ready"
+      && !document.querySelector("#postFormBody").hidden && !document.querySelector(".progress-section").hidden`,
+      "recent post " + method);
+    const draft = await read(`(() => {
+      const toggle = document.querySelector("#postFormToggle");
+      const body = document.querySelector("#postFormBody");
+      const input = document.querySelector("#chartFile");
+      const file = input.files[0];
+      toggle.click();
+      const paused = body.hidden && !document.querySelector("#postQuickFile").clientWidth
+        && document.querySelector("#postFormDraftSummary").innerText.includes("quick.bms");
+      toggle.click();
+      const retained = !body.hidden && input.files[0] === file;
+      document.querySelector("#chartForm").reset();
+      window.BmsPostFormUi.markClean();
+      window.BmsPostFormUi.close();
+      return [paused, retained];
+    })()`);
+    assert.deepEqual(draft, [true, true], method + " draft must resume the same file");
+    await ready('!window.BmsPostFormUi.isDirty() && document.querySelector("#postQuickFile").clientWidth > 0', "launcher reset");
+  }
 }
 
 async function capturePostFormPointerUi(cdp, sessionId) {
@@ -3502,7 +3601,12 @@ function rowHeightDeltas(baseline, snapshot) {
 }
 
 async function run() {
-  const apiServer = createApiServer();
+  const homeCharts = [
+    { ...chartEntry, versions: [versions[0]] },
+    { ...chartEntry, chart: { id: "chart-summary", chartId: "chart-summary", name: "区間のみ" },
+      versions: [{ ...versions[0], id: "version-summary", versionId: "version-summary", miniView: { available: false } }] }
+  ];
+  const apiServer = createApiServer(homeCharts);
   const staticServer = createStaticServer();
   let chrome = null;
   let cdp = null;
@@ -3546,6 +3650,9 @@ async function run() {
       }
     });
 
+    await checkRecentHome(cdp, sessionId, staticPort);
+    homeCharts.length = 0;
+    console.log("css browser phase: recent inline details, range preview and quick upload complete");
     const detailUrl = `http://127.0.0.1:${staticPort}/index.html?chartId=chart-audit&versionId=version-active#list`;
     const navigationStart = process.hrtime.bigint();
     await cdp.send("Page.navigate", { url: detailUrl }, sessionId);

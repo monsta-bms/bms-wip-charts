@@ -504,6 +504,9 @@
       blockStates,
       blockRanges: blockStates.map((state) => ({
         index: state.index,
+        playNotes: Number.isInteger(state.block?.playNotes) ? state.block.playNotes : null,
+        painted: state.painted,
+        contributorLabel: state.contributorLabel,
         startMeasure: Number.isInteger(Number(state.block?.startMeasure)) ? Number(state.block.startMeasure) : null,
         endMeasure: Number.isInteger(Number(state.block?.endMeasure)) ? Number(state.block.endMeasure) : null,
         startPosition: state.block?.startPosition !== null

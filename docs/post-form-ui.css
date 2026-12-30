@@ -7,18 +7,15 @@
   scroll-margin-top: 4px;
 }
 
-/* The overview opens a new post. Keep a separate launcher only for a draft. */
-.submit-panel:has(.post-form-body[hidden]):not(.has-post-draft):not(.is-file-dragover) {
+/* Empty, draft and expanded forms share the same file input and drop handler. */
+.submit-panel:is(.is-form-open,.has-post-draft) .post-quick-start,
+.submit-panel:not(.is-form-open,.has-post-draft) .post-form-launcher-actions {
   display: none;
 }
 
 .recycle-overview.is-file-dragover {
   outline: 3px dashed var(--primary);
   outline-offset: -4px;
-}
-
-.recycle-overview.is-file-dragover .recycle-cta-primary {
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--primary);
 }
 
 .submit-panel.is-form-open {
@@ -61,6 +58,7 @@
 }
 
 .submit-panel.is-file-dragover .post-form-heading,
+.submit-panel.is-file-dragover .post-quick-start,
 .submit-panel.is-file-dragover .post-form-launcher-actions {
   visibility: hidden;
 }
@@ -128,7 +126,6 @@
   order: 2;
 }
 
-.submit-panel:not(.is-form-open) #submitTitle,
 .submit-panel:not(.is-form-open) #formModeBadge {
   clip: rect(0 0 0 0);
   clip-path: inset(50%);

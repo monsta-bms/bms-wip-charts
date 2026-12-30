@@ -5,6 +5,7 @@
   const form = document.querySelector("#chartForm");
   const body = document.querySelector("#postFormBody");
   const toggle = document.querySelector("#postFormToggle");
+  const quickFile = document.querySelector("#postQuickFile");
   const summary = document.querySelector("#postFormDraftSummary");
   const fileInput = document.querySelector("#chartFile");
   const difficultyInput = document.querySelector("#difficulty");
@@ -384,11 +385,20 @@
     if (focusToggle) {
       const target = panel.classList.contains("has-post-draft")
         ? toggle
-        : document.querySelector('[data-copy-key="home-action-post"]') || toggle;
+        : quickFile || document.querySelector('[data-copy-key="home-action-post"]') || toggle;
       target.focus();
     }
   }
 
+  // Open the same input as the expanded form. Cancelling the picker leaves the list in place.
+  quickFile?.addEventListener("click", () => {
+    if (sending || !body.hidden || isAppendMode()) return;
+    if (isDirty()) {
+      openAndReveal();
+      return;
+    }
+    fileInput?.click();
+  });
   fileDropZone?.addEventListener("click", () => fileInput?.click());
   fileChangeButton?.addEventListener("click", () => fileInput?.click());
   fileClearButton?.addEventListener("click", () => {
@@ -500,10 +510,13 @@
   });
 
   fileInput?.addEventListener("change", () => {
+    // The file validator may already have cleared a rejected file before this listener runs.
+    const fromQuickStart = body.hidden && !panel.classList.contains("has-post-draft");
     lastFormActionAt = fileInput.files?.length ? Date.now() : 0;
     manuallyCollapsed = false;
     setOpen(true);
     syncDeferredSections();
+    if (fromQuickStart) fileDropZone?.focus({ preventScroll: true });
     if (fileDropControl?.dataset.state === "error") {
       // The parser already supplied a user-safe error for this selection.
     } else if (fileInput.files?.[0]) {
@@ -599,6 +612,7 @@
     setSending: (active) => {
       sending = active;
       toggle.disabled = active;
+      if (quickFile) quickFile.disabled = active;
       // Leave the verification widget and its retry button interactive.
       form.querySelectorAll(".form-section:not(.review-section), .post-review button").forEach((node) => {
         node.inert = active;
