@@ -428,13 +428,25 @@
     }
   }
 
-  // The summary already identifies the file and owns IR, progress, DL and append.
-  // Keep only the extra information and the version-specific discussion below it.
-  function supplement(item) {
-    const body = node("div", "rc-supplement");
-    const lifecycle = Array.from(item.row.querySelectorAll(".version-withdrawal-detail,.version-withdrawal-help"),
-      el => el.textContent.trim()).filter(Boolean);
-    if (lifecycle.length) body.append(node("p", "rc-status-note", lifecycle.join("　")));
+  function chartStats(item) {
+    const stats = node("dl", "rc-stats");
+    stats.setAttribute("aria-label", "譜面情報");
+    function add(label, number, unit = "") {
+      const pair = node("div");
+      const value = node("dd");
+      value.append(node("strong", "", number), unit);
+      pair.append(node("dt", "", label), value);
+      stats.append(pair);
+    }
+    if (Number.isSafeInteger(item.version.playNotes) && item.version.playNotes >= 0) {
+      add("ノーツ数", item.version.playNotes.toLocaleString("ja-JP"));
+    }
+    if (item.graph) add("作成済み", item.graph.used + " / " + item.graph.notes.length, " 区間");
+    return stats;
+  }
+
+  function discussion(item) {
+    const notes = node("div", "rc-discussion");
     const authorComment = item.row.querySelector(".author-comment-preview-text")?.textContent
       ?? String(item.version.comment || "");
     if (authorComment.trim()) {
@@ -452,7 +464,7 @@
       readMore.setAttribute("aria-expanded", "false");
       caption.append(readMore);
       comment.append(caption, text);
-      body.append(comment);
+      notes.append(comment);
     }
     const reply = item.row.querySelector(".version-comment-latest-preview")?.cloneNode(true);
     if (reply) {
@@ -460,31 +472,20 @@
       if (text) {
         reply.classList.add("rc-comment-line");
         reply.replaceChildren(node("span", "rc-caption", "最新コメント"), text);
-        body.append(reply);
+        notes.append(reply);
       }
     }
-    const footer = node("div", "rc-extra");
-    const values = node("div", "rc-values");
-    if (Number.isSafeInteger(item.version.playNotes) && item.version.playNotes >= 0) {
-      const notes = node("span");
-      notes.append(node("strong", "", item.version.playNotes.toLocaleString("ja-JP")), " ノーツ");
-      values.append(notes);
-    }
-    if (item.graph) {
-      const sections = node("span");
-      sections.append("作成済み ", node("strong", "", item.graph.used + " / " + item.graph.notes.length), " 区間");
-      values.append(sections);
-    }
-    if (values.childElementCount) {
-      const stats = node("div", "rc-stats");
-      stats.append(node("span", "rc-caption", "譜面情報"), values);
-      footer.append(stats);
-    }
+    // Keep the hidden preview so the first posted comment can reveal this column.
+    notes.hidden = !notes.querySelector(".rc-comment-line:not([hidden])");
+    return notes;
+  }
+
+  function detailActions(item) {
     const tools = node("div", "rc-extra-actions");
     function addLink(href, text) {
       const target = link("", href, text);
       target.setAttribute("aria-label", item.label + " の" + text + "を開く（別タブ）");
-      target.append(icon("external"));
+      target.prepend(icon("external"));
       tools.append(target);
     }
     if (item.model.originLink.available) addLink(item.model.originLink.url, "原曲");
@@ -497,8 +498,17 @@
       if (label) label.textContent = "コメント";
       tools.append(comments);
     }
-    footer.append(tools);
-    body.append(footer);
+    return tools;
+  }
+
+  function supplement(item) {
+    const body = node("div", "rc-supplement");
+    const lifecycle = Array.from(item.row.querySelectorAll(".version-withdrawal-detail,.version-withdrawal-help"),
+      el => el.textContent.trim()).filter(Boolean);
+    if (lifecycle.length) body.append(node("p", "rc-status-note", lifecycle.join("　")));
+    const stats = chartStats(item);
+    if (stats.childElementCount) body.append(stats);
+    body.append(discussion(item), detailActions(item));
     return body;
   }
 

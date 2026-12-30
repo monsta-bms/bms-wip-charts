@@ -1,5 +1,14 @@
 # テスト手順
 
+## 2026-12-30　最近の投稿の三列詳細
+
+変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/recent/` の arrow-return-right.svg、chat.svg、star.svg、star-fill.svg、LICENSES.txt、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`scripts/test-css-ownership-static.js`、`scripts/test-css-browser-regression.js`、`project-docs/SPEC.md`、本書。
+
+1. `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-css-browser-regression.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` を実行する。ブラウザー試験はポート8788を使用する。
+2. 「更新版あり」で初版と更新版を開く。左の数値と枝線、中央の本文と最新コメント、右のリンクと操作が重ならないことを確認する。幅769px以下では上から数値・本文・操作の順に読み、横にはみ出さないことを確認する。
+3. 原曲リンクなし、コメントなし、返信だけ、長文、ノーツ数0、数値なしを試す。最新コメントから一覧を開き、個別ページとお気に入りの対象が正しい版であることを確認する。登録・解除はローカルの試験用プロファイルで行う。
+4. ライト系2テーマとダークで、長文を開閉しても枝線・進捗グラフ・DLの色と操作対象が変わらないことを確認する。公開後は閲覧と照合だけを行う。
+
 ## 2026-12-30　完成品のDLとコメント・譜面情報の区切り
 
 変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`。

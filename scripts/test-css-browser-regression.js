@@ -1536,8 +1536,14 @@ function recentHistoryFixtures() {
   base.latestComment = { body: "公開コメント".repeat(30), createdAt: child.createdAt };
   next.progress = 100;
   next.comment = "";
+  next.originUrl = "";
+  sibling.playNotes = 0;
+  sibling.comment = "";
+  sibling.latestComment = { body: "返信だけある版", createdAt: next.createdAt };
+  sibling.commentCount = 1;
   ancestor.isRejected = true;
   derived.downloadAvailable = false;
+  derived.progressMap = null;
   return [
     group("versions", [next, sibling, base, child]),
     group("no-base", [ancestor, derived]),
@@ -1563,7 +1569,7 @@ async function checkHomeUpdates(cdp, sessionId) {
     more.click();
     const collapsed = text.scrollHeight > text.clientHeight && more.getAttribute("aria-expanded") === "false";
     const summary = [shown(".chart-title-row, .version-list, .rc-finished, .rc-updates, .rc-joint"), shown(".rc-title"), shown(".rc-download"),
-      shown(".rc-graph"), shown(".version-management-button"), shown(".rc-extra .version-comment-button")];
+      shown(".rc-graph"), shown(".version-management-button"), shown(".rc-extra-actions .version-comment-button")];
     first.querySelector(".rc-title").click();
     document.querySelector("#recentUpdatedOnly").click();
     return [clipped, full, collapsed, summary];
@@ -1650,7 +1656,30 @@ async function checkHomeUpdates(cdp, sessionId) {
   assert.deepEqual(downloads, [[plain, plain], [filled, filled], [filled, filled], ["DL不可", "DL不可"]],
     "highlight only downloadable finished versions in summaries and dialogs");
 
-  for (const width of [320, 376, 390, 769, 770, 980, 1221, 1550]) {
+  const actionState = await read(`(() => {
+    const group = document.querySelector('.rc-entry[data-chart-id="versions"]');
+    const controls = group.querySelector(".rc-extra-actions");
+    const star = controls.querySelector(".favorite-version-button");
+    const icon = () => getComputedStyle(star, "::before").maskImage;
+    const resting = star.getAttribute("aria-pressed") === "false" && icon().includes("star.svg");
+    star.click();
+    const on = star.getAttribute("aria-pressed") === "true" && icon().includes("star-fill.svg");
+    star.click();
+    const links = [...controls.querySelectorAll("a")];
+    group.querySelector('[data-recent-version="sibling"] .rc-title').click();
+    const sibling = group.querySelector("#recent-note-sibling");
+    const orphan = document.querySelector('.rc-entry[data-chart-id="no-base"]');
+    const noStats = orphan.querySelector(".rc-supplement");
+    return [resting, on, star.getAttribute("aria-pressed"), links.map(a => a.innerText.trim()),
+      links.every(a => a.target === "_blank") && links[0].href === "https://example.com/original",
+      sibling.querySelector(".rc-stats strong").textContent, !sibling.querySelector(".rc-words"),
+      sibling.querySelector(".version-comment-latest-text").textContent,
+      !noStats.querySelector(".rc-stats") && !!noStats.querySelector(".rc-discussion")];
+  })()`);
+  assert.deepEqual(actionState, [true, true, "false", ["原曲", "個別ページ"], true, "0", true, "返信だけある版", true],
+    "version actions, favorite icon, zero notes, reply only and missing stats");
+
+  for (const width of [320, 376, 390, 579, 580, 769, 770, 979, 980, 1220, 1221, 1550]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width, height: 900, deviceScaleFactor: 1, mobile: false
     }, sessionId);
@@ -1666,15 +1695,25 @@ async function checkHomeUpdates(cdp, sessionId) {
       const info = group.querySelector(".rc-supplement");
       const [note, reply] = info.querySelectorAll(".rc-comment-line:not([hidden])");
       const stats = info.querySelector(".rc-stats");
+      const discussion = info.querySelector(".rc-discussion");
+      const actions = info.querySelector(".rc-extra-actions");
+      const [left, center, right] = [stats, discussion, actions].map(el => el.getBoundingClientRect());
       const noComment = document.getElementById(group.querySelector('[data-recent-version="next"] .rc-title').getAttribute("aria-controls"));
       return [
-        note.getBoundingClientRect().bottom < reply.getBoundingClientRect().top &&
-          reply.getBoundingClientRect().bottom < stats.getBoundingClientRect().top,
-        [note, reply].every(row => getComputedStyle(row).backgroundColor !== getComputedStyle(info).backgroundColor &&
-          parseFloat(getComputedStyle(row).borderLeftWidth) > 0 && row.scrollWidth <= row.clientWidth + 1),
-        stats.querySelector(".rc-caption").textContent === "譜面情報" &&
-          stats.querySelectorAll("strong").length === 2 && stats.scrollWidth <= stats.clientWidth + 1,
-        !noComment.querySelector(".rc-comment-line:not([hidden])") && !!noComment.querySelector(".rc-stats"),
+        innerWidth >= 770 ? left.right <= center.left && center.right <= right.left && right.top < center.bottom
+          : left.bottom <= center.top && center.bottom <= right.top,
+        note.getBoundingClientRect().bottom <= reply.getBoundingClientRect().top &&
+          parseFloat(getComputedStyle(reply).borderTopWidth) > 0,
+        getComputedStyle(discussion).backgroundColor !== getComputedStyle(info).backgroundColor &&
+          parseFloat(getComputedStyle(discussion).borderLeftWidth) > 0,
+        [...stats.querySelectorAll("dt")].map(el => el.textContent).join() === "ノーツ数,作成済み" &&
+          stats.querySelector("strong").textContent === "3,183",
+        !noComment.querySelector(".rc-discussion").offsetHeight && !!noComment.querySelector(".rc-stats") &&
+          noComment.querySelectorAll(".rc-extra-actions a").length === 1,
+        [...group.querySelectorAll(".rc-supplement, .rc-stats, .rc-comment-line, .rc-extra-actions, .rc-extra-actions > *")]
+          .every(el => el.scrollWidth <= el.clientWidth + 1),
+        [...actions.children].every((el, i) => !i || el.getBoundingClientRect().left >= el.previousElementSibling.getBoundingClientRect().right ||
+          el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom),
         first.right <= badge.left && first.bottom > badge.top && first.top < badge.bottom,
         child.left > root.left + 8,
         rows.every(row => row.scrollWidth <= row.clientWidth + 1),
@@ -1683,10 +1722,10 @@ async function checkHomeUpdates(cdp, sessionId) {
         innerWidth < 980 || rows.every(row => Math.abs(box(row, ".rc-graph").left - chart.left) < 1)
       ];
     })()`);
-    assert.deepEqual(checks, Array(10).fill(true), "comments, metadata, tree and update label layout at " + width);
+    assert.deepEqual(checks, Array(13).fill(true), "comments, metadata, tree and update label layout at " + width);
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
-  console.log("css browser phase: recent tree, completion flags, DL, comments, metadata and 8 responsive widths passed");
+  console.log("css browser phase: recent tree, completion flags, DL, comments, metadata, favorite, links and 12 responsive widths passed");
 }
 
 async function checkRecentHome(cdp, sessionId, staticPort) {
