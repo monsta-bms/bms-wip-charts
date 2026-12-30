@@ -24,23 +24,36 @@
       Array.isArray(value.blocks) && value.blocks.length && Array.isArray(value.layers) ? value : null;
   }
 
-  function density(map) {
+  function density(map, blocks) {
     if (!map) return null;
     const notes = map.blocks.map(block => Math.max(0, Number(block?.playNotes) || 0));
-    const ranges = [];
-    for (const layer of map.layers) {
-      if (!Array.isArray(layer?.ranges)) continue;
-      for (const span of layer.ranges) {
-        if (Array.isArray(span) && Number.isInteger(span[0]) && Number.isInteger(span[1])
-          && span[0] >= 0 && span[0] <= span[1] && span[1] < notes.length) ranges.push(span);
+    // The shared thumbnail has already resolved overlapping layers and contributor colors.
+    const fills = Array(notes.length).fill(null);
+    if (blocks?.length === notes.length) {
+      blocks.forEach((block, index) => {
+        if (block.painted) fills[index] = block.fill || "";
+      });
+    } else {
+      // Keep the single-color coverage fallback when no shared thumbnail was built.
+      for (const layer of map.layers) {
+        if (!Array.isArray(layer?.ranges)) continue;
+        for (const span of layer.ranges) {
+          if (Array.isArray(span) && Number.isInteger(span[0]) && Number.isInteger(span[1])
+            && span[0] >= 0 && span[0] <= span[1] && span[1] < notes.length) fills.fill("", span[0], span[1] + 1);
+        }
       }
     }
-    ranges.sort((a, b) => a[0] - b[0]);
-    let last = -1;
+    const ranges = [];
     let used = 0;
-    for (const [start, end] of ranges) {
-      used += Math.max(0, end - Math.max(last, start - 1));
-      last = Math.max(last, end);
+    for (let start = 0; start < fills.length; ) {
+      const fill = fills[start];
+      let end = start + 1;
+      while (end < fills.length && fills[end] === fill) end++;
+      if (fill !== null) {
+        ranges.push([start, end, fill]);
+        used += end - start;
+      }
+      start = end;
     }
     return { notes, ranges, used, peak: notes.reduce((a, b) => Math.max(a, b), 1) };
   }
@@ -129,11 +142,16 @@
     }
     ctx.fillStyle = styles.getPropertyValue("--rc-track").trim();
     ctx.fillRect(0, height - strip, width, strip);
-    ctx.fillStyle = styles.getPropertyValue("--rc-green").trim();
-    for (const [start, end] of data.ranges) {
+    // Tint bars and strip together at exact block boundaries, even inside a density bin.
+    const fallback = styles.getPropertyValue("--progress-fill-initial").trim() || styles.getPropertyValue("--rc-green").trim();
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    for (const [start, end, fill] of data.ranges) {
       const left = Math.round(start * width / total);
-      ctx.fillRect(left, height - strip, Math.round((end + 1) * width / total) - left, strip);
+      ctx.fillStyle = fill || fallback;
+      ctx.fillRect(left, 0, Math.round(end * width / total) - left, height);
     }
+    ctx.restore();
   }
 
   function node(tag, className, text) {
@@ -526,7 +544,7 @@
     const versionLabel = item => item.row.querySelector(".version-main-label")?.textContent.trim()
       || item.version.displayVersion;
     for (const item of ordered) {
-      item.graph = density(item.map);
+      item.graph = density(item.map, window.getProgressThumbnailBlockRanges?.(item.version.id));
       item.isChild = item !== first;
       item.latest = item === newest && changes.length > 1;
       if (!changes.length) continue;

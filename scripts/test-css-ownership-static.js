@@ -173,7 +173,7 @@ check("index stylesheet order remains stable", () => {
   const themeIndex = sources.index.indexOf("./theme.css?v=recycle-ui-20261230");
   const favoriteCssIndex = sources.index.indexOf("./favorites-list.css?v=version-comment-progress-01");
   const progressCssIndex = sources.index.indexOf("./progress-thumbnail-list.css?v=progress-style-r4b2f-01");
-  const progressScriptIndex = sources.index.indexOf("./progress-thumbnail-list.js?v=post-start-20261230");
+  const progressScriptIndex = sources.index.indexOf("./progress-thumbnail-list.js?v=progress-colors-20261230");
   const favoriteScriptIndex = sources.index.indexOf("./favorites-list.js?v=completed-parent-access-01");
   assert.ok(themeIndex >= 0 && themeIndex < favoriteCssIndex);
   assert.ok(favoriteCssIndex < progressCssIndex);
@@ -196,7 +196,7 @@ check("changed public UI, comment, and progress assets use their release cache k
   assert.match(sources.index, /\.\/chart-miniview\.js\?v=post-start-20261230-2/);
   assert.match(sources.index, /\.\/post-form-ui\.css\?v=post-start-20261230/);
   assert.match(sources.index, /\.\/progress-thumbnail-list\.css\?v=progress-style-r4b2f-01/);
-  assert.match(sources.index, /\.\/progress-thumbnail-list\.js\?v=post-start-20261230/);
+  assert.match(sources.index, /\.\/progress-thumbnail-list\.js\?v=progress-colors-20261230/);
   assert.equal((sources.index.match(/progress-style-r4b2f-01/g) || []).length, 1);
   assert.match(sources.index, /\.\/favorites-list\.css\?v=version-comment-progress-01/);
   assert.match(sources.index, /\.\/favorites-list\.js\?v=completed-parent-access-01/);
@@ -235,7 +235,7 @@ check("changed public UI, comment, and progress assets use their release cache k
   assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 18);
   assert.match(sources.index, /\.\/post-form-ui\.js\?v=post-start-20261230/);
   for (const file of ["recent-posts.css", "recent-posts.js"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=detail-columns-20261230"), file);
+    assert.ok(sources.index.includes("./" + file + "?v=progress-colors-20261230"), file);
   }
   assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 8);
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 1);
@@ -611,8 +611,8 @@ check("R4B2b does not use clipping or visual workarounds", () => {
 check("reviewed production JavaScript set includes recent posts, IR and ZIP resolution", () => {
   assert.equal(productionJsFiles.length, 38);
   assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
-  assert.equal(sha256(sources.progressThumbnail), "9f260e8d056bb489964c7dc6ba24e00478592c39d1ca3b3c833c9ac7a5afb0c8");
-  assert.equal(sha256(productionJsAggregate), "24e073d581a8fe5bfb6ccb58d115cba12d4204e9b39bc1c140226686fb9582b8");
+  assert.equal(sha256(sources.progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
+  assert.equal(sha256(productionJsAggregate), "1f852c4cf706f730448e961751759cf313d94b402a5e9677391c4da1f0fa1adf");
 });
 
 check("all known CSS issues are documented as resolved", () => {

@@ -81,7 +81,7 @@ check("model, link UI, and Action UI precede every index renderer consumer", () 
   const consumers = [
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
     "./app.js?v=recycle-ui-20261230",
-    "./progress-thumbnail-list.js?v=post-start-20261230",
+    "./progress-thumbnail-list.js?v=progress-colors-20261230",
     "./branch-append-ui.js?v=recycle-ui-20261230",
     "./branch-tree-list.js?v=recycle-ui-20261230",
     "./favorites-list.js?v=completed-parent-access-01",
@@ -304,7 +304,7 @@ check("HTML IDs remain unique", () => {
 });
 check("changed scripts use their reviewed release cache keys", () => {
   assert.ok(indexSources.includes("./app.js?v=recycle-ui-20261230"), "app.js cache key mismatch");
-  assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=post-start-20261230"), "progress-thumbnail-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=progress-colors-20261230"), "progress-thumbnail-list.js cache key mismatch");
   assert.ok(indexSources.includes("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"));
   assert.ok(indexSources.includes("./chart-detail-link.js?v=recycle-ui-20261230"));
   assert.ok(indexSources.includes("./version-comment-ui.js?v=recycle-ui-20261230"), "version-comment-ui.js cache key mismatch");
@@ -344,7 +344,7 @@ check("CSS files match the reviewed public UI state", () => {
 check("favorite and progress runtime styles are removed", () => {
   assert.doesNotMatch(favorites, /injectStyles|favoriteListStyles|createElement\(["']style["']\)|style\.textContent/);
   assert.doesNotMatch(progressThumbnail, /ensureProgressImageThumbnailStyle|progress-image-thumbnail-style|createElement\(["']style["']\)|style\.textContent|document\.head\.appendChild\(style\)/);
-  assert.equal(sha256(progressThumbnail), "9f260e8d056bb489964c7dc6ba24e00478592c39d1ca3b3c833c9ac7a5afb0c8");
+  assert.equal(sha256(progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
 });
 check("DOM traversals stay bounded with range editing and list restoration", () => {
   const limits = new Map([

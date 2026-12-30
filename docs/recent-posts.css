@@ -13,8 +13,8 @@ body.recent-home {
   --rc-disabled: #707274;
   --rc-green: #04583d;
   --rc-dl-fill: #086749;
-  --rc-bars: #808b88;
-  --rc-track: #dde2e1;
+  --rc-bars: var(--progress-unpainted-bar, #d3e5df);
+  --rc-track: var(--progress-unpainted-rail, #dceae5);
   --rc-rule: #dfe4e2;
   --rc-edge: #cdd4d1;
   --rc-head: #f5f7f6;
@@ -37,8 +37,6 @@ html[data-theme="dark"] body.recent-home {
   --rc-disabled: #9da6a3;
   --rc-green: #81dbb7;
   --rc-dl-fill: #107455;
-  --rc-bars: #9faeaa;
-  --rc-track: #505755;
   --rc-rule: #36403d;
   --rc-edge: #68716f;
   --rc-head: #2e3533;

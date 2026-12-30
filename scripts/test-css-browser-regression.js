@@ -1535,6 +1535,13 @@ function recentHistoryFixtures() {
   base.commentCount = 1;
   base.latestComment = { body: "公開コメント".repeat(30), createdAt: child.createdAt };
   next.progress = 100;
+  next.progressMap.progress = 100;
+  next.progressMap.blocks.forEach(block => { block.playNotes = 1; });
+  next.progressMap.layers.push(
+    { kind: "followup", versionId: "change", ranges: [[1, 1]] },
+    { kind: "followup", versionId: "next", ranges: [[2, 2]] },
+    { kind: "completion_fill", versionId: "next", color: "#8B6BD6", ranges: [[0, 3]] }
+  );
   next.comment = "";
   next.originUrl = "";
   sibling.playNotes = 0;
@@ -1549,6 +1556,48 @@ function recentHistoryFixtures() {
     group("no-base", [ancestor, derived]),
     group("removed", [])
   ];
+}
+
+async function checkRecentProgressColors(cdp, sessionId) {
+  for (const theme of themes) {
+    await setTheme(cdp, sessionId, theme);
+    const samples = await evaluate(cdp, sessionId, `(() => {
+      function colors(scope) {
+        const canvas = scope.querySelector("canvas.rc-density");
+        const { width, height } = canvas;
+        // Sample a copy so repeated assertions never switch the site's canvas to readback mode.
+        const copy = document.createElement("canvas");
+        copy.width = width;
+        copy.height = height;
+        const context = copy.getContext("2d", { willReadFrequently: true });
+        context.drawImage(canvas, 0, 0);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        const row = y => [1, 3, 5, 7].map(x => {
+          const i = (Math.floor(width * x / 8) + y * width) * 4;
+          return Array.from(pixels.slice(i, i + 4), n => n.toString(16).padStart(2, "0")).join("");
+        });
+        return [row(Math.floor(height / 2)), row(height - 1)];
+      }
+      const root = document.querySelector('[data-recent-version="original"]');
+      const updated = document.querySelector('[data-recent-version="next"]');
+      const style = getComputedStyle(root);
+      const empty = name => style.getPropertyValue("--progress-unpainted-" + name).trim().slice(1).toLowerCase() + "ff";
+      const result = { initial: colors(root), next: colors(updated), bar: empty("bar"), rail: empty("rail") };
+      updated.querySelector(".rc-more").click();
+      const dialog = document.querySelector("#recentDetails[open]");
+      result.detail = colors(dialog);
+      dialog.querySelector(".rc-close").click();
+      return result;
+    })()`);
+    const green = "2e8b57ff";
+    const mixed = [green, "e39d3cff", "4a90e2ff", "8b6bd6ff"];
+    assert.deepEqual(samples.initial, [[green, "00000000", "00000000", samples.bar], [green, green, samples.rail, samples.rail]],
+      "zero notes, painted and unpainted ranges in " + theme);
+    assert.deepEqual(samples.next, [mixed, mixed], "initial, two followups and completion in " + theme);
+    assert.deepEqual(samples.detail, samples.next, "enlarged and compact graphs in " + theme);
+  }
+  await setTheme(cdp, sessionId, "default");
+  console.log("css browser phase: recent progress bar and strip pixels for three themes, overlapping layers and enlarged view passed");
 }
 
 async function checkHomeUpdates(cdp, sessionId) {
@@ -1630,6 +1679,8 @@ async function checkHomeUpdates(cdp, sessionId) {
     ["更新版 3件", "original", ["07/01", "07/04 更新"], "同名の楽曲 [起点]", "最新の投稿", "更新版 1から", true], 4, "4曲", true,
     ["完成品あり", "完成品あり"], [true, true, true, true, true], [true, true, true, true, true, "true", true]],
     "root, update relationships, visible counts and per-version actions");
+
+  await checkRecentProgressColors(cdp, sessionId);
 
   const downloads = await read(`(() => {
     const orphan = document.querySelector('.rc-entry[data-chart-id="no-base"]');

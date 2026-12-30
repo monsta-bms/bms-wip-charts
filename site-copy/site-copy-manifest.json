@@ -1425,7 +1425,7 @@
       "allowEmpty": false,
       "headingId": "progressTitle",
       "allowedLinks": [],
-      "sourceValueSha256": "75de77e8a32a5545962aecb9f16bdb548c879718ced0f90b19d7e484dff0d72b"
+      "sourceValueSha256": "752e89fe77fa6b68956e00a7c73536c4e4c44d1bb750258932ad068722768515"
     },
     {
       "id": "GUIDE_DIFFICULTY",
@@ -1464,7 +1464,7 @@
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",
       "allowEmpty": false,
-      "sourceValueSha256": "5dca72365f3f7d14e23c1a938f51b774868b265f37dbcc282ee875d8f7ada483"
+      "sourceValueSha256": "8191305fc4930d977cb3feb15f54be3ef54d65961011ce82ad5767dbd2537ef4"
     },
     {
       "id": "CHANGELOG_20261114",

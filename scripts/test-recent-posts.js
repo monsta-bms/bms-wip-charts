@@ -124,9 +124,21 @@ test("disjoint, overlapping and invalid progress ranges", () => {
   assert.deepEqual(graph.notes, [0, 0, 4, 10, 3, 1]);
   assert.equal(graph.peak, 10);
   assert.equal(graph.used, 4);
+  assert.deepEqual(graph.ranges, [[0, 3, ""], [5, 6, ""]]);
+  assert.deepEqual(posts.density(data, [{ painted: true, fill: "#123456" }]), graph);
   assert.equal(posts.parseMap({ ...data, schemaVersion: 1 }), null);
   assert.equal(posts.parseMap({ ...data, blocks: [] }), null);
   assert.equal(posts.density(null), null);
+});
+
+test("shared layer colors keep exact boundaries, including gaps, empty measures and a repainted first block", () => {
+  const map = { blocks: [0, 2, 7, 0, 0, 4, 3].map(playNotes => ({ playNotes })), layers: [] };
+  const blocks = ["#E39D3C", "#2E8B57", "#2E8B57", null, "#2E8B57", "#4A90E2", "#4A90E2"]
+    .map(fill => ({ painted: !!fill, fill }));
+  const graph = posts.density(map, blocks);
+  assert.equal(graph.used, 6);
+  assert.equal(graph.peak, 7);
+  assert.deepEqual(graph.ranges, [[0, 1, "#E39D3C"], [1, 3, "#2E8B57"], [4, 5, "#2E8B57"], [5, 7, "#4A90E2"]]);
 });
 
 test("IR choices use defaults, swap duplicates and discard corrupt preferences", () => {

@@ -1,5 +1,13 @@
 # テスト手順
 
+## 2026-12-30　最近の投稿の進捗グラフの色分け
+
+変更対象は `docs/index.html`、`docs/progress-thumbnail-list.js`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`scripts/test-recent-posts.js`、`scripts/test-css-browser-regression.js`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-ownership-static.js`、`scripts/test-version-render-pipeline-static.js`、`project-docs/SPEC.md`、本書。
+
+1. `node scripts/test-recent-posts.js` で塗り直し、飛び地、ノーツのない区間、範囲外、共通の区間情報がない場合の集計を確認する。変更対象の残りの試験、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` も実行する。ブラウザー試験はポート8788を使用する。
+2. 「更新版あり」から曲を開き、各版と「…」の拡大表示で密度の棒と帯が同じ位置で切り替わることを確認する。3テーマで初版、複数の追記、完成時の補完が重なった場合の色を検査する。未着手部分の色はテーマに追随し、ノーツのない作成済み区間も帯に残ること。
+3. PC幅とスマホ幅で版を開閉し、進捗率と作成済み区間数が変わらないこと、区間を選ぶと小節や担当者を確認できることを確認する。更新版の「個別ページ」を開き、同じ版が選択されて色分けが対応することを確認する。
+
 ## 2026-12-30　最近の投稿の三列詳細
 
 変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/recent/` の arrow-return-right.svg、chat.svg、star.svg、star-fill.svg、LICENSES.txt、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`scripts/test-css-ownership-static.js`、`scripts/test-css-browser-regression.js`、`project-docs/SPEC.md`、本書。
