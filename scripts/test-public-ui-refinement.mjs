@@ -74,13 +74,14 @@ check("responsive menu closes above 1024px", () => assert.match(sources.header, 
 check("current navigation has color and underline", () => {
   assert.match(sources.headerCss, /\.site-navigation a\[aria-current\][^{]*\{[^}]*border-bottom-color: var\(--primary\);[^}]*color: var\(--primary\);/su);
 });
-check("home hero explains the service", () => {
-  assert.match(sources.index, /全差分作者が求めていた/u);
+check("recent charts lead the home page and explain the service", () => {
+  assert.match(sources.index, /<h1 id="listTitle">最近の投稿<\/h1>/u);
   assert.match(sources.index, /没譜面・未完成譜面の専用投稿サイト/u);
-  assert.match(sources.index, /追記機能・難易度表機能つき/u);
-  assert.doesNotMatch(sources.index, /未完成譜面・没譜面を共有する/u);
+  assert.match(sources.index, /未完成譜面・没譜面を共有するBMS差分投稿サイト/u);
+  assert.match(sources.index, /id="recentIrPicker"/u);
+  assert.match(sources.index, /id="recentDetails"/u);
 });
-check("hero keeps one primary action", () => assert.equal((sources.index.match(/recycle-cta-primary/gu) || []).length, 1));
+check("home keeps one primary action", () => assert.equal((sources.index.match(/class="recent-post-cta" href="\.\/index.html#post" data-copy-key="home-action-post"/gu) || []).length, 1));
 check("recent list load-more remains", () => assert.match(sources.index, /id="loadMoreChartsButton"/u));
 check("form exposes six accepted section headings", () => {
   for (const label of ["譜面ファイル", "楽曲情報", "差分情報", "進捗と投稿状態", "投稿後の管理", "内容確認"]) {

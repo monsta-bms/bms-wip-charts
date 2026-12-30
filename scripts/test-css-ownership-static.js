@@ -167,7 +167,8 @@ check("index stylesheet order remains stable", () => {
     "theme.css",
     "favorites-list.css",
     "progress-thumbnail-list.css",
-    "version-comment-ui.css"
+    "version-comment-ui.css",
+    "recent-posts.css"
   ]);
   const themeIndex = sources.index.indexOf("./theme.css?v=recycle-ui-20261230");
   const favoriteCssIndex = sources.index.indexOf("./favorites-list.css?v=version-comment-progress-01");
@@ -603,10 +604,11 @@ check("R4B2b does not use clipping or visual workarounds", () => {
   assert.doesNotMatch(mobileSource, /font-size\s*:|position\s*:\s*absolute|transform\s*:|margin-left\s*:\s*-|overflow\s*:\s*hidden|text-overflow\s*:|white-space\s*:\s*normal/);
 });
 
-check("reviewed production JavaScript set includes public review, comment, and progress helpers", () => {
-  assert.equal(productionJsFiles.length, 35);
+check("reviewed production JavaScript set includes recent posts, IR and ZIP resolution", () => {
+  assert.equal(productionJsFiles.length, 38);
+  assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
   assert.equal(sha256(sources.progressThumbnail), "53e6141b0a5903873e117c4928cc2cc99a6323157984f3a654f5ba4d46e23c72");
-  assert.equal(sha256(productionJsAggregate), "eae5e355f17363202e2403af5d233b564121ac5c5edf21b57ab24a5daea4a1d3");
+  assert.equal(sha256(productionJsAggregate), "cfcbdefaefc351905f9b7850e21b160a21025f52e93f2cb6b51e5e03464e4353");
 });
 
 check("all known CSS issues are documented as resolved", () => {

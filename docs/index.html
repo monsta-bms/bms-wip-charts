@@ -19,35 +19,15 @@
     <link rel="stylesheet" href="./favorites-list.css?v=version-comment-progress-01">
     <link rel="stylesheet" href="./progress-thumbnail-list.css?v=progress-style-r4b2f-01">
   <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./recent-posts.css?v=recent-20261230-1">
   </head>
-  <body id="top">
+  <body id="top" class="recent-home">
     <div class="page-shell">
       <header class="site-header" data-site-header data-current-page="home">
         <a class="site-brand-fallback" href="./index.html#top">リサイクルセンター</a>
       </header>
 
       <main>
-        <section class="recycle-overview" aria-labelledby="recycleOverviewTitle">
-          <div class="recycle-overview-copy">
-            <h1 id="recycleOverviewTitle">
-              全差分作者が求めていた
-              <span data-copy-key="home-overview-title-line-2">没譜面・未完成譜面の専用投稿サイト</span>
-            </h1>
-            <p class="recycle-overview-description" data-copy-key="home-overview-description">
-              追記機能・難易度表機能つき
-            </p>
-            <p class="recycle-overview-note">
-              <strong data-copy-key="home-overview-note-primary">アカウント登録は不要です。</strong>
-              <span data-copy-key="home-overview-note-secondary">音源ファイルはアップロードできません。</span>
-            </p>
-          </div>
-          <nav class="recycle-overview-actions" aria-label="主要な操作">
-            <a class="recycle-cta recycle-cta-primary" href="./index.html#post" data-copy-key="home-action-post">差分を投稿する</a>
-            <a class="recycle-cta" href="./list.html" data-copy-key="home-action-list">投稿一覧を見る</a>
-            <a class="recycle-cta recycle-cta-text" href="./guide.html" data-copy-key="home-action-guide">概要＆使い方</a>
-          </nav>
-        </section>
-
         <section class="notice post-error-summary" id="errorBox" role="alert" aria-live="assertive" tabindex="-1" hidden></section>
 
         <section class="panel submit-panel" id="post" aria-labelledby="submitTitle">
@@ -432,16 +412,38 @@
             <div class="selected-chart-card-slot" id="selectedChartCardSlot"></div>
           </section>
 
-          <div class="section-heading recent-chart-heading">
-            <h2 id="listTitle">最近の投稿</h2>
-            <a class="recent-chart-all-link" href="./list.html" data-copy-key="home-recent-all">すべての投稿を見る</a>
+          <div class="recycle-overview recent-intro">
+            <div class="section-heading recent-chart-heading">
+              <h1 id="listTitle">最近の投稿</h1>
+              <span id="recentCount"></span>
+            </div>
+            <a class="recent-chart-all-link" href="./list.html"><span data-copy-key="home-recent-all">すべての投稿を見る</span><img src="./recent/arrow.svg" width="21" height="21" alt=""></a>
+            <p class="recent-tagline" data-copy-key="home-overview-description">未完成譜面・没譜面を共有するBMS差分投稿サイト</p>
+            <div id="recentIrPicker" role="group" aria-label="IRリンク先" hidden></div>
           </div>
           <p id="chartListFeedback" role="status" aria-live="polite" hidden></p>
+          <div class="recent-grid recent-columns" id="recentColumns" aria-hidden="true" hidden>
+            <span>難易度</span><span>曲名・差分名</span><span>IR</span><span>差分作者</span>
+            <span>進捗</span><span>投稿日</span><span>操作</span>
+          </div>
           <div class="chart-list" id="chartList"></div>
           <div class="chart-list-pagination top-recent-pagination" id="chartListPagination" aria-live="polite" aria-busy="false">
             <button class="secondary" id="loadMoreChartsButton" type="button" disabled>読み込み中…</button>
           </div>
+          <dialog id="recentDetails" aria-labelledby="recentDetailTitle"></dialog>
         </section>
+        <footer class="recent-footer">
+          <div>
+            <h2 id="recycleOverviewTitle">リサイクルセンター <span data-copy-key="home-overview-title-line-2">没譜面・未完成譜面の専用投稿サイト</span></h2>
+            <p><strong data-copy-key="home-overview-note-primary">アカウント登録は不要です。</strong>
+              <span data-copy-key="home-overview-note-secondary">音源ファイルはアップロードできません。</span></p>
+          </div>
+          <nav aria-label="関連する操作">
+            <a class="recent-post-cta" href="./index.html#post" data-copy-key="home-action-post">差分を投稿</a>
+            <a href="./list.html" data-copy-key="home-action-list">投稿一覧を見る</a>
+            <a href="./guide.html" data-copy-key="home-action-guide">概要＆使い方</a>
+          </nav>
+        </footer>
       </main>
     </div>
 
@@ -553,6 +555,8 @@
     <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
     <script src="./post-form-ui.js?v=recycle-ui-20261230"></script>
     <script src="./post-form-review-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./recent-ir.js?v=recent-20261230-1"></script>
+    <script src="./recent-posts.js?v=recent-20261230-1"></script>
     <script src="./chart-detail-link.js?v=recycle-ui-20261230"></script>
   </body>
 </html>

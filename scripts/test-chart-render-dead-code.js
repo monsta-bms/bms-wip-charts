@@ -82,11 +82,12 @@ check("favorites remains the sole data stage", () => {
   assert.match(favorites, /name: "favorites-filter",\s*order: 100/);
 });
 
-check("tree, favorites, and thumbnails remain the only post-render stages", () => {
-  assert.equal(count(allDocsSource, /\.registerPostRenderStage\(\{/g), 3);
+check("recent summaries follow the tree, favorites, and thumbnails", () => {
+  assert.equal(count(allDocsSource, /\.registerPostRenderStage\(\{/g), 4);
   assert.equal(count(allDocsSource, /name: "tree",\s*order: 100/g), 1);
   assert.equal(count(allDocsSource, /name: "favorites",\s*order: 200/g), 1);
   assert.equal(count(allDocsSource, /name: "stored-progress-thumbnails",\s*order: 300/g), 1);
+  assert.equal(count(allDocsSource, /name: "recent-posts",\s*order: 350/g), 1);
 });
 
 check("common mount remains the sole mount stage", () => {

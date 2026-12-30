@@ -1691,7 +1691,12 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
     row.querySelector("dt")?.textContent === "進捗"
     && row.querySelector(".post-review-value")?.textContent === "${value}%")`, `append review reflects ${value}%`);
   await checkReviewProgress(75);
-  await waitFor(cdp, sessionId, `getComputedStyle(document.querySelector("#progressMapBlocks .is-current-painted"), "::after").backgroundColor === "rgb(227, 157, 60)"`, "append manual layer transition");
+  // Block 0 may have finished painting before the newly painted block 2 starts its transition.
+  const waitForPaint = (index, state) => waitFor(cdp, sessionId, `(() => {
+    const block = document.querySelectorAll("#progressMapBlocks .progress-map-block")[${index}];
+    return block?.classList.contains("${state}") && getComputedStyle(block, "::after").backgroundColor === "rgb(227, 157, 60)";
+  })()`, `append ${state} transition on block ${index}`);
+  await waitForPaint(2, "is-current-painted");
   const manual = await evaluate(cdp, sessionId, `(() => {
     const blocks = [...document.querySelectorAll("#progressMapBlocks .progress-map-block")];
     return {
@@ -1716,7 +1721,7 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
   await waitFor(cdp, sessionId, `document.querySelector("#progress")?.value === "100"
     && window.BmsAppendPolicy?.snapshot?.().isCompleted === true`, "append completion radio auto fill");
   await checkReviewProgress(100);
-  await waitFor(cdp, sessionId, `getComputedStyle(document.querySelector("#progressMapBlocks .is-completion-painted"), "::after").backgroundColor === "rgb(227, 157, 60)"`, "append completion layer transition");
+  await waitForPaint(3, "is-completion-painted");
   const completed = await evaluate(cdp, sessionId, `(() => {
     const blocks = [...document.querySelectorAll("#progressMapBlocks .progress-map-block")];
     return {
@@ -2902,8 +2907,9 @@ function assertPageInvariants(snapshot, consoleMessages) {
     assert.equal(detail.section.backgroundColor, expectedDetail.sectionBackground);
     assert.ok(detail.section.borderColor.includes(expectedDetail.sectionBorder), "selected detail section border changed");
     assert.equal(detail.section.visibleBackgroundColor, expectedDetail.sectionBackground);
+    const recentLink = entry.requestedTheme === "dark" ? "rgb(129, 219, 183)" : "rgb(4, 88, 61)";
     for (const state of ["headingIdle", "headingHover", "headingFocus", "recentIdle", "recentHover", "recentFocus"]) {
-      assert.equal(detail[state].color, expectedDetail.link, `${state} link color changed`);
+      assert.equal(detail[state].color, state.startsWith("recent") ? recentLink : expectedDetail.link, `${state} link color changed`);
       assert.ok(detail[state].contrastRatio >= 4.5, `${state} contrast ${detail[state].contrastRatio} is below 4.5`);
     }
     for (const state of ["headingHover", "headingFocus", "recentHover", "recentFocus"]) {
@@ -3173,6 +3179,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
         "tree",
         "favorites",
         "stored-progress-thumbnails",
+        "recent-posts",
         "common-mount"
       ],
       chartCount: 1,
@@ -3202,6 +3209,8 @@ function assertPageInvariants(snapshot, consoleMessages) {
       { name: "stored-progress-thumbnails", order: 300, required: true }
     );
     assert.equal(progressStates.pipeline.mount.filter((stage) => stage.name === "common-mount").length, 1);
+    assert.deepEqual(progressStates.pipeline.postRender.filter(stage => stage.name === "recent-posts"),
+      [{ name: "recent-posts", order: 350, required: false }]);
     for (const state of ["filterIdle", "filterHover", "filterFocus", "filterActive", "filterActiveHover", "filterActiveFocus", "starIdle", "starHover", "starFocus", "starFavorite", "starFavoriteHover", "starFavoriteFocus"]) {
       for (const side of ["left", "right"]) {
         assert.equal(favorite[state].viewportClip[side], 0, `${state} ${side} clip at ${entry.requestedTheme} ${entry.requestedWidth}px`);

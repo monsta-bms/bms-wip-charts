@@ -1,5 +1,18 @@
 # BMS WIP Charts 仕様書
 
+## 2026-12-30　ホームの「最近の投稿」とIRリンク
+
+この節をホームの従来の表示仕様より優先する。投稿一覧（list.html）、難易度表、投稿形式、API、DBの仕様は維持する。
+
+- ホームは上部に「差分を投稿」、最近の投稿の右側に「すべての投稿を見る」とIRの選択欄を置く。初回10件、以後10件ずつ読み込む。件数は現在表示中の投稿グループ数。曲名が同じ別投稿を統合しない。
+- 投稿ごとに操作を許可された最新の版を1行で表示する。作成時刻が同じなら版IDの降順を使う。曲名・アーティストは登録曲の情報を優先し、差分名は版情報から補う。難易度、曲名・差分名、IR、差分作者、進捗、投稿日、操作の順に並べる。日付は日本時間の月日とし、正確な日時も参照できる。狭い画面では複数段に組み替える。
+- 進捗には保存済み区間のノーツ密度と作成範囲の和集合を表示する。百分率は既存の版モデルの値を使う。区間データがないときは通常の進捗バーを使う。既存の版ツリーは保持し、「全○版」で開閉する。操作可能な版がない場合は従来の状態表示を残す。
+- 曲名から版指定の投稿詳細を別タブで開く。「…」から投稿者コメント、原曲、拡大した進捗、版の情報、コメント、お気に入り、削除確認に進める。1版でも「版の情報を表示」の後は「閉じる」で戻れる。一覧の置き換えで元の行がなくなった場合は詳細を閉じる。追加読み込みに失敗した場合は既存の行を残す。DL・追記・管理の可否は既存の版モデルに従う。
+- IRはBMS-IR、STELLAVERSE IR、Mocha、MinIR、rianIR、BMZ IR、Kaleid IRから異なる2つを選ぶ。初期値はBMS-IRとSTELLAVERSE IR。同じものを選ぶと左右を入れ替える。設定はこのサイトのブラウザ内に保存し、最近の投稿・「…」・開いた各版・版指定の投稿詳細で共有する。保存できない環境ではその画面内で切り替え、保存できない旨を表示する。
+- MinIRは譜面のSHA-256、他の6サイトは譜面のMD5を使う。必要な識別値がない場合はリンクを作らない。ZIPのMinIRはリンクを開いたときだけ公開状態・DL可否を再確認し、ZIPのサイズとSHA-256を照合する。既存のZIP読み取り処理で譜面を1件取り出し、端末内で計算した譜面のSHA-256でMinIRへ移動する。ZIP本体のハッシュを譜面の識別値として使わない。IRへ譜面ファイルを送信しない。
+
+変更対象は `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/recent-ir.js`、`docs/recent-minir.html`、`docs/recent-minir.js`、`docs/recent/` のアイコン・フォント・利用条件、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`。検査と手順は `scripts/test-recent-posts.js`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`、`scripts/test-public-ui-refinement.mjs`、本書、`project-docs/TEST.md`。
+
 ## 2026-12-30　投稿一覧・版の操作・難易度表
 
 以下は公開画面に関する過去のレイアウト・フォーム・登録URLの記述に優先する。データ形式、投稿上限、削除判定、公開APIの変更はない。

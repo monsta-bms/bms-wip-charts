@@ -1,0 +1,403 @@
+(function initializeRecentPosts(factory) {
+  "use strict";
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (typeof window !== "undefined") api.mount();
+})(function createRecentPosts() {
+  "use strict";
+
+  const dates = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+  });
+  const graphs = new WeakMap();
+
+  function parseMap(value) {
+    if (typeof value === "string") {
+      try {
+        value = JSON.parse(value);
+      } catch (error) {
+        console.warn("[recent-posts/progress] invalid progress data", { reason: error.name });
+        return null;
+      }
+    }
+    return value?.schemaVersion === 2 && value.blockMode === "standardized_measure" &&
+      Array.isArray(value.blocks) && value.blocks.length && Array.isArray(value.layers) ? value : null;
+  }
+
+  function density(map) {
+    if (!map) return null;
+    const notes = map.blocks.map(block => Math.max(0, Number(block?.playNotes) || 0));
+    const ranges = [];
+    for (const layer of map.layers) {
+      if (!Array.isArray(layer?.ranges)) continue;
+      for (const span of layer.ranges) {
+        if (Array.isArray(span) && Number.isInteger(span[0]) && Number.isInteger(span[1])
+          && span[0] >= 0 && span[0] <= span[1] && span[1] < notes.length) ranges.push(span);
+      }
+    }
+    ranges.sort((a, b) => a[0] - b[0]);
+    let last = -1;
+    let used = 0;
+    for (const [start, end] of ranges) {
+      used += Math.max(0, end - Math.max(last, start - 1));
+      last = Math.max(last, end);
+    }
+    return { notes, ranges, used, peak: notes.reduce((a, b) => Math.max(a, b), 1) };
+  }
+
+  function latest(items) {
+    return items.filter(item => item.model?.canShowActions === true)
+      .sort((a, b) => Number(b.date) - Number(a.date) || b.version.id.localeCompare(a.version.id))[0];
+  }
+
+  function dateLabel(date) {
+    return date ? dates.format(date) : "";
+  }
+
+  function description(entry, version) {
+    const song = String(entry.song?.title || version.title || "").trim() || "無題";
+    const rawName = String(version.chartName ?? entry.chart?.name ?? "").trim();
+    const name = rawName === "無し" ? "" : rawName;
+    const prefix = name && song.endsWith(name) ? song.slice(0, -name.length) : song;
+    const duplicate = prefix !== song && (/\s$/u.test(prefix) || /^[\[【［(（]/u.test(name));
+    const title = duplicate ? prefix.trimEnd() || song : song;
+    const artist = entry.song?.artist || version.artist || "アーティスト未入力";
+    const suffix = title === name ? "" : name;
+    return { title, artist, name: suffix, label: suffix ? title + " " + suffix : title };
+  }
+
+  function draw(canvas) {
+    const data = graphs.get(canvas);
+    if (!data || !canvas.clientWidth || !canvas.clientHeight) return;
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.width = Math.round(canvas.clientWidth * dpr);
+    const height = canvas.height = Math.round(canvas.clientHeight * dpr);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const styles = getComputedStyle(canvas);
+    const expanded = canvas.closest("dialog") !== null;
+    const strip = Math.round(height * (expanded ? 0.12 : 0.18));
+    const bottom = height - strip - Math.round(height * 0.11);
+    const total = data.notes.length;
+    const bins = Math.min(total, Math.max(1, Math.round(canvas.clientWidth / (expanded ? 3 : 5))));
+    const gap = Math.max(1, Math.round(dpr * (expanded ? 1.2 : 1.8)));
+    ctx.fillStyle = styles.getPropertyValue("--rc-bars").trim();
+    for (let i = 0; i < bins; ++i) {
+      let peak = 0;
+      const end = Math.floor((i + 1) * total / bins);
+      for (let j = Math.floor(i * total / bins); j < end; j++) peak = Math.max(peak, data.notes[j]);
+      if (!peak) continue;
+      const h = Math.max(1, Math.round(peak * bottom / data.peak));
+      const left = Math.round(i * width / bins);
+      ctx.fillRect(left, bottom - h, Math.max(1, Math.round((i + 1) * width / bins) - left - gap), h);
+    }
+    ctx.fillStyle = styles.getPropertyValue("--rc-track").trim();
+    ctx.fillRect(0, height - strip, width, strip);
+    ctx.fillStyle = styles.getPropertyValue("--rc-green").trim();
+    for (const [start, end] of data.ranges) {
+      const left = Math.round(start * width / total);
+      ctx.fillRect(left, height - strip, Math.round((end + 1) * width / total) - left, strip);
+    }
+  }
+
+  function node(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function action(className, text, onClick) {
+    const button = node("button", className, text);
+    button.type = "button";
+    if (onClick) button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function icon(file) {
+    const image = node("img", "rc-control-icon");
+    image.alt = "";
+    image.src = "./recent/" + file + ".svg";
+    return image;
+  }
+
+  function link(className, href, text) {
+    const a = node("a", className, text);
+    a.href = href;
+    a.rel = "noopener noreferrer";
+    a.target = "_blank";
+    return a;
+  }
+
+  function chartLink(item) {
+    return "./index.html?" + new URLSearchParams({ chartId: item.chartId, versionId: item.version.id }) + "#list";
+  }
+
+  function addTitle(target, item) {
+    const jp = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u.test(item.title);
+    target.append(node("span", jp ? "rc-jp" : "", item.title));
+    if (item.name) target.append(" ", node("span", "rc-name", item.name));
+  }
+
+  function ranking(item) {
+    return window.BmsRecentIr?.links(item.chartId, item.version, item.model, item.label) || node("span", "", "—");
+  }
+
+  function progress(item) {
+    const meter = node("div", "rc-meter");
+    const percent = node("div", "rc-percent");
+    percent.append(node("strong", "", item.percent + "%"), node("span", "", item.state));
+    if (item.graph) {
+      const canvas = node("canvas", "rc-density");
+      graphs.set(canvas, item.graph);
+      canvas.title = "作成済み " + item.graph.used + " / " + item.graph.notes.length + " 区間";
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", "ノーツ密度と作成範囲、" + canvas.title);
+      meter.append(canvas);
+    } else {
+      const fallback = node("progress", "rc-fallback");
+      fallback.max = 100;
+      fallback.value = item.percent;
+      fallback.setAttribute("aria-label", "作成済み");
+      meter.append(fallback);
+    }
+    meter.append(percent);
+    return meter;
+  }
+
+  function download(item) {
+    if (!item.model.download.available) return node("span", "rc-disabled", "DL不可");
+    const a = link("rc-download", item.model.download.url);
+    a.append(icon("download"), "DL");
+    a.title = window.BmsRecentIr?.isZip(item.version.file) ? "差分ZIPをダウンロード" : "差分をダウンロード";
+    a.setAttribute("aria-label", item.label + " の" + a.title);
+    return a;
+  }
+
+  function appendControl(item) {
+    const control = window.BmsVersionActionUi.createAppendControl(item.model, { chartId: item.chartId });
+    if (!control || control.disabled) {
+      const disabled = node("span", "rc-disabled", control?.textContent || "追記不可");
+      disabled.title = control?.title || disabled.textContent;
+      return disabled;
+    }
+    control.className = "rc-append append-version-button";
+    control.setAttribute("aria-label", item.label + " に追記する");
+    return control;
+  }
+
+  function details(item, group, expand) {
+    const dialog = document.getElementById("recentDetails");
+    const panel = node("div", "rc-panel");
+    const bar = node("div", "rc-dialog-top");
+    const close = action("rc-close", "", () => dialog.close());
+    close.setAttribute("aria-label", "閉じる");
+    close.append(icon("close"));
+    bar.append(node("span", "rc-level", item.level), node("span", "", dateLabel(item.date)),
+      node("span", "", item.version.displayVersion || ""), close);
+    const title = node("h2");
+    title.id = "recentDetailTitle";
+    addTitle(title, item);
+    const author = node("div", "rc-attribution");
+    const credit = node("p", "", "差分作者　");
+    credit.append(node("strong", "", item.author));
+    author.append(credit, ranking(item));
+    const analysis = node("div", "rc-analysis");
+    analysis.append(progress(item));
+    if (item.graph) analysis.append(node("p", "", analysis.querySelector("canvas").title));
+    panel.append(bar, title, node("p", "rc-artist", item.artist), author, analysis,
+      node("h3", "", "投稿者コメント"), node("p", "rc-comment", item.version.comment || "コメントはありません。"));
+    const links = node("div", "rc-detail-links");
+    if (item.model.originLink.available) {
+      const origin = link("", item.model.originLink.url, "原曲");
+      origin.append(icon("external"));
+      links.append(origin);
+    }
+    const full = link("", chartLink(item), "投稿詳細");
+    full.append(icon("external"));
+    links.append(full);
+    const showVersions = action("rc-text", item.count > 1 ? "全" + item.count + "版を表示" : "版の情報を表示", () => {
+      dialog.close();
+      expand(true);
+      const list = group.querySelector(".version-list");
+      list.tabIndex = -1;
+      list.focus({ preventScroll: true });
+      list.scrollIntoView({ block: "nearest" });
+    });
+    links.append(showVersions);
+    const actions = node("div", "rc-dialog-actions");
+    actions.append(download(item));
+    if (item.append.disabled || item.append.tagName !== "BUTTON") {
+      actions.append(item.append.cloneNode(true));
+    } else {
+      actions.append(action("rc-append", "追記", () => {
+        dialog.close();
+        item.append.focus({ preventScroll: true });
+        item.append.click();
+      }));
+    }
+    // These controls use the existing delegated listeners on #list and document.
+    for (const name of ["favorite-version-button", "version-comment-button", "version-management-button"]) {
+      const source = item.row.querySelector("." + name);
+      if (!source) continue;
+      const button = source.cloneNode(true);
+      button.removeAttribute("id");
+      button.classList.add("rc-tool");
+      actions.append(button);
+    }
+    panel.append(links, actions);
+    dialog.replaceChildren(panel);
+    dialog.showModal();
+    const canvas = panel.querySelector("canvas");
+    if (canvas) draw(canvas);
+  }
+
+  function makeRow(item, group) {
+    const row = node("div", "recent-grid recent-summary");
+    row.dataset.recentVersion = item.version.id;
+    const level = node("span", "rc-level", item.level);
+    level.title = item.level;
+    const song = node("div", "rc-song");
+    const title = link("rc-title", chartLink(item));
+    addTitle(title, item);
+    title.title = item.label + " の投稿詳細を開く";
+    const line = node("div", "rc-song-meta");
+    line.append(node("span", "rc-artist", item.artist));
+    const versions = action("rc-versions", "全" + item.count + "版", () => expand(!group.classList.contains("rc-expanded")));
+    versions.hidden = item.count < 2;
+    versions.setAttribute("aria-expanded", "false");
+    versions.title = "表示中 " + (item.version.displayVersion || "最新の版");
+    line.append(versions);
+    function expand(open) {
+      group.classList.toggle("rc-expanded", open);
+      versions.setAttribute("aria-expanded", String(open));
+      versions.textContent = open ? "閉じる" : "全" + item.count + "版";
+      versions.hidden = !open && item.count < 2;
+      if (open) {
+        window.mountChartUi?.(null, group, { reason: "recent-expand", mountFavorites: false });
+      } else if (versions.hidden) {
+        more.focus({ preventScroll: true });
+      }
+    }
+    song.append(title, line);
+    const by = node("span", "rc-author");
+    by.append(node("span", "rc-by", "差分 "), item.author);
+    const date = node("div", "rc-date");
+    const fullDate = dateLabel(item.date);
+    const time = node("time", "", fullDate ? fullDate.slice(5) : "—");
+    if (item.date) {
+      time.dateTime = item.date.toISOString();
+      time.title = formatAbsolutePostedAt(item.date);
+      time.setAttribute("aria-label", time.title);
+    }
+    date.append(time);
+    const badge = item.row.querySelector(".recent-activity-badge");
+    if (badge) date.append(badge.cloneNode(true));
+    const actions = node("div", "rc-actions");
+    const more = action("rc-more", "", () => details(item, group, expand));
+    more.setAttribute("aria-haspopup", "dialog");
+    more.title = "投稿者コメント・原曲・版の操作";
+    more.setAttribute("aria-label", item.label + " の詳細を表示");
+    more.append(icon("more"));
+    item.append = appendControl(item);
+    actions.append(download(item), item.append, more);
+    row.append(level, song, ranking(item), by, progress(item), date, actions);
+    return row;
+  }
+
+  function getItems(entry, group) {
+    const chartId = entry.chart.id;
+    const rows = new Map(Array.from(group.querySelectorAll(".version-row[data-version-id]"),
+      row => [row.dataset.versionId, row]));
+    return entry.versions.flatMap(version => {
+      const row = rows.get(version.id);
+      if (!row) return [];
+      const map = parseMap(version.progressMap);
+      const model = buildSharedVersionUiModel(version, {
+        hasProgressMap: Boolean(map),
+        isSupersededIntermediate: row.classList.contains("is-intermediate-history")
+      });
+      if (!model?.canShowActions) return [];
+      return [{
+        chartId, row, version, model, map, ...description(entry, version),
+        date: parseApiTimestamp(version.createdAt),
+        level: version.difficulty || "未入力", author: version.author || "未入力",
+        percent: Math.max(0, Math.min(100, Number(model.progress.value) || 0)),
+        state: model.lifecycle.state === "withdrawal_pending" ? "取り下げ申請中" :
+          version.isRejected ? "没譜面" : version.completed ? "完成" : "制作途中"
+      }];
+    });
+  }
+
+  function mount() {
+    const recent = document.getElementById("chartList");
+    const columns = document.getElementById("recentColumns");
+    const dialog = document.getElementById("recentDetails");
+    if (!recent || !columns || !dialog || !window.BmsChartRenderPipeline) return;
+    const header = document.querySelector(".site-header");
+    const cta = document.querySelector(".recent-post-cta");
+    if (header && cta) {
+      header.querySelector('[data-site-link="post"]')?.remove();
+      cta.dataset.siteLink = "post";
+      header.append(cta);
+      cta.addEventListener("click", () => header.querySelector('.site-menu-toggle[aria-expanded="true"]')?.click());
+    }
+    const picker = document.getElementById("recentIrPicker");
+    if (picker) window.BmsRecentIr?.mount(picker);
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("close", () => { if (!dialog.open) dialog.replaceChildren(); });
+
+    let pending = 0;
+    function redraw() {
+      if (!pending) pending = window.requestAnimationFrame(() => {
+        pending = 0;
+        document.querySelectorAll("canvas.rc-density").forEach(draw);
+      });
+    }
+    window.addEventListener("resize", redraw);
+    window.addEventListener("bms:themechange", redraw);
+    window.addEventListener("pageshow", redraw);
+    window.addEventListener("chart-list-load-settled", () => {
+      if (!recent.querySelector(".recent-summary")) {
+        if (dialog.open) dialog.close();
+        columns.hidden = true;
+        document.getElementById("recentCount").textContent = "";
+      }
+    });
+
+    window.BmsChartRenderPipeline.registerPostRenderStage({
+      name: "recent-posts", order: 350, required: false,
+      run(context) {
+        const home = context.target === recent && context.mode !== "detail";
+        if (!home && context.target.id !== "selectedChartCardSlot") return;
+        if (home && !context.append && dialog.open) dialog.close();
+        const entries = new Map(context.charts.map(entry => [entry.chart?.id, entry]));
+        for (const group of context.renderedNodes) {
+          const entry = entries.get(group.dataset?.chartId);
+          if (!entry || !group.matches(".chart-group")) continue;
+          const items = getItems(entry, group);
+          for (const item of items) {
+            const tag = item.row.querySelector(".version-label-stack");
+            if (tag && window.BmsRecentIr) tag.append(ranking(item));
+          }
+          const item = latest(items);
+          if (!home || !item) continue;
+          item.graph = density(item.map);
+          item.count = entry.versions.length;
+          const row = makeRow(item, group);
+          group.prepend(row);
+          group.classList.add("rc-entry");
+          group.setAttribute("aria-label", item.label);
+        }
+        if (home) {
+          columns.hidden = !recent.querySelector(".recent-summary");
+          const count = recent.querySelectorAll(":scope > .chart-group").length;
+          document.getElementById("recentCount").textContent = count ? count + "曲" : "";
+          redraw();
+        }
+      }
+    });
+  }
+
+  return { mount, parseMap, density, dateLabel, latest, description };
+});

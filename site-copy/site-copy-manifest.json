@@ -132,7 +132,7 @@
           "allowEmpty": false,
           "deploymentTarget": "PAGES",
           "blockId": "HOME_OVERVIEW",
-          "sourceValueSha256": "4d79437c121f2555e93b67a2a3c6d268c7a01fc604df911c91c5b1de05b36a87"
+          "sourceValueSha256": "3176e2b5813fb435b7c13ea4e5f9819c65981569c7fecaea0a67b2e2de9c6ded"
         },
         {
           "key": "TITLE_LINE_2",
@@ -160,7 +160,7 @@
           "allowEmpty": false,
           "deploymentTarget": "PAGES",
           "blockId": "HOME_OVERVIEW",
-          "sourceValueSha256": "4d4e2bd2df5558473c6588f17d06cf99a9e5821cdc13b2325d972e568febf49a"
+          "sourceValueSha256": "4d19d4a5caa532f1f791fcde386ff686a9b5502db61ff84306a6ce4bf162177b"
         },
         {
           "key": "NOTE_PRIMARY",
@@ -191,7 +191,7 @@
           "sourceValueSha256": "1a11cf60db32f27f909dd5e69ef9eb482fdff5f0502c7b47c6ec47bf0cc1cf05"
         }
       ],
-      "sourceValueSha256": "75d1e3c1d0e34000a8973bba910bac23f63c43ad1a15b8dc9a49f7c3474c6860"
+      "sourceValueSha256": "f70faccefb93da03a29c1e837f33919ee3979c9b9a30ba9de363de9ee8b4e011"
     },
     {
       "id": "HOME_ACTIONS",
@@ -209,7 +209,7 @@
           "allowEmpty": false,
           "deploymentTarget": "PAGES",
           "blockId": "HOME_ACTIONS",
-          "sourceValueSha256": "a8a0e04ef0fa28f12fb37263a294beba7460d1daaf66a0ac775aff40f84f4d93"
+          "sourceValueSha256": "983ecb0a24f5582280892f5361e2e726da74d5d747fb10f6c3f80b75e345fa6f"
         },
         {
           "key": "LIST",
@@ -240,7 +240,7 @@
           "sourceValueSha256": "c5c4aa21ef6f6e52cc5143f8717fdde2739ca7403d78c84d18766b984d3b2720"
         }
       ],
-      "sourceValueSha256": "bffa7393b0a37fcb1ba85576cf0a931561f7e448392d88003c0897c41a79691a"
+      "sourceValueSha256": "5e3dbfb10848d97e6bfeffbcca2130fdd0ac1c3c673b83e5d34a708b0bd9903a"
     },
     {
       "id": "POST_LAUNCHER",
@@ -1395,7 +1395,7 @@
         "POST_FORM",
         "LIST"
       ],
-      "sourceValueSha256": "4b0ec43530a5a2cff9f8021ed39ce3b4a0ced3f2ac1e05ef54c5a221b8e00d90"
+      "sourceValueSha256": "ef103b46b0599ad6a19780a7e158d64decb6f654b2cfa8522f09dc01c5c71edb"
     },
     {
       "id": "GUIDE_FEATURE_INDEX",
@@ -1464,7 +1464,7 @@
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",
       "allowEmpty": false,
-      "sourceValueSha256": "02fa2e426adf9b32a0c68abf59b29b18f718449c9f2fddf0a03750d846234ada"
+      "sourceValueSha256": "ebbcea05bd12f9466d488997dbea8c732147a0fe318e7b109f97640a62425449"
     },
     {
       "id": "CHANGELOG_20261114",
