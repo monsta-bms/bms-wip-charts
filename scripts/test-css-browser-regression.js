@@ -405,7 +405,8 @@ function createApiServer(homeCharts) {
       return;
     }
     if (request.method === "GET" && request.url === "/api/versions/version-active/mini-view") {
-      json(response, 200, { versionId: "version-active", miniView: mineMiniViewPayload });
+      const miniView = homeCharts.length ? { ...mineMiniViewPayload, endMeasure: 4, endPosition: 5 } : mineMiniViewPayload;
+      json(response, 200, { versionId: "version-active", miniView });
       return;
     }
     if (request.method === "GET" && request.url.startsWith("/api/versions/version-active/comments?")) {
@@ -1534,6 +1535,13 @@ async function checkRecentHome(cdp, sessionId, staticPort) {
   assert.deepEqual(disclosure, [true, true, true, true, true], "recent title must toggle its own details in place");
   await read('document.querySelector(".rc-graph button").focus()');
   await ready('document.querySelector("#chartMiniViewRangePreview[data-state=ready]")', "recent mini-view");
+  const measureLabel = 'document.querySelector("#chartMiniViewRangePreview .chart-miniview-range-label").innerText';
+  assert.equal(await read(measureLabel), "小節 1", "a block ending at the next bar line excludes that measure");
+  await read('document.querySelector(".rc-graph button").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))');
+  await ready('document.querySelector("#chartMiniViewRangePreview[data-state=ready]")', "next measure");
+  assert.equal(await read(measureLabel), "小節 2", "the next block starts exactly on the bar line");
+  await read('document.querySelector(".rc-graph button").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }))');
+  await ready('document.querySelector("#chartMiniViewRangePreview[data-state=ready]")', "first measure");
   const ranges = await read(`(() => {
     const graph = document.querySelector(".rc-graph button");
     const panel = document.querySelector("#chartMiniViewRangePreview");

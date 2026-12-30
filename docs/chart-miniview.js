@@ -735,9 +735,11 @@
     return Math.max(0, Math.min(ranges.length - 1, Math.floor(Math.max(0, Math.min(0.999999, ratio)) * ranges.length)));
   }
 
-  function measureForPosition(payload, position) {
+  function measureForPosition(payload, position, exclusiveEnd = false) {
     for (let measure = payload.startMeasure; measure <= payload.endMeasure; measure += 1) {
-      if (position >= payload.measureStarts[measure] - 1e-9 && position < payload.measureStarts[measure + 1] - 1e-9) {
+      // At a bar line the interval ending here belongs to the previous measure.
+      const boundary = payload.measureStarts[measure + 1];
+      if (exclusiveEnd ? position <= boundary + 1e-9 : position < boundary - 1e-9) {
         return measure;
       }
     }
@@ -755,11 +757,12 @@
     if (clippedEnd <= clippedStart) {
       return null;
     }
+    const startMeasure = measureForPosition(payload, clippedStart);
     return {
       startPosition: clippedStart,
       endPosition: clippedEnd,
-      startMeasure: measureForPosition(payload, clippedStart),
-      endMeasure: measureForPosition(payload, Math.max(clippedStart, clippedEnd - 1e-9))
+      startMeasure,
+      endMeasure: Math.max(startMeasure, measureForPosition(payload, clippedEnd, true))
     };
   }
 
