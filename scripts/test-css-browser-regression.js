@@ -472,10 +472,13 @@ function createApiServer(homeCharts) {
       return;
     }
     if (request.method === "GET" && request.url.startsWith("/api/charts?")) {
+      const page = Number(new URL(request.url, "http://localhost").searchParams.get("page")) || 1;
+      // The initial pair contains no updates. A filter must find the next page.
+      const charts = page === 1 ? homeCharts.slice(0, 2) : homeCharts.slice(2);
       json(response, 200, {
         serverTime: "2026-07-25T03:00:00.000Z",
-        charts: homeCharts,
-        pagination: { page: 1, pageSize: 10, total: homeCharts.length, hasNext: false }
+        charts,
+        pagination: { page, pageSize: 10, total: homeCharts.length, hasNext: page === 1 && homeCharts.length > 2 }
       });
       return;
     }
@@ -1512,6 +1515,81 @@ async function captureProgressDragHintInteractions(cdp, sessionId) {
   return { helperStates, matrix };
 }
 
+function recentHistoryFixtures() {
+  const group = (id, list) => ({
+    song: { id: "song-" + id, title: "同名の楽曲", artist: "作曲者" },
+    chart: { id, chartId: id, name: "[起点]" },
+    versions: list
+  });
+  const update = (id, parentVersionId, branchPath, chartName, day) => createVersion(id, {
+    parentVersionId, branchPath, chartName, md5: String(day).repeat(32),
+    createdAt: `2026-07-0${day}T01:00:00.000Z`, progressMap: createAppendCompletionParentMap()
+  });
+  const base = update("original", null, "root", "[起点]", 1);
+  const child = update("change", "original", "root/a", "[別の差分]", 2);
+  const sibling = update("sibling", "original", "root/b", "[分岐]", 3);
+  const next = update("next", "change", "root/a/a", "[さらに追記]", 4);
+  const ancestor = update("ancestor", "unavailable", "root/a", "[更新]", 5);
+  const derived = update("derived", "ancestor", "root/a/a", "[新しい版]", 6);
+  return [
+    group("versions", [next, sibling, base, child]),
+    group("no-base", [ancestor, derived]),
+    group("removed", [])
+  ];
+}
+
+async function checkHomeUpdates(cdp, sessionId) {
+  const read = expression => evaluate(cdp, sessionId, expression);
+  const initial = await read(`(() => {
+    const first = document.querySelector(".rc-entry");
+    first.querySelector(".rc-title").click();
+    const shown = selector => [...first.querySelectorAll(selector)].filter(el => el.getClientRects().length).length;
+    const text = first.querySelector(".rc-words");
+    const more = first.querySelector(".rc-read-more");
+    const clipped = !more.hidden && text.scrollHeight > text.clientHeight;
+    more.click();
+    const full = text.scrollHeight === text.clientHeight;
+    const summary = [shown(".chart-title-row, .version-list"), shown(".rc-title"), shown(".rc-download"),
+      shown(".rc-graph"), shown(".version-management-button"), shown(".rc-extra .version-comment-button")];
+    first.querySelector(".rc-title").click();
+    document.querySelector("#recentUpdatedOnly").click();
+    return [clipped, full, summary];
+  })()`);
+  assert.deepEqual(initial, [true, true, [0, 1, 1, 1, 0, 1]], "single chart supplementary content must not repeat the summary");
+  await waitFor(cdp, sessionId, 'document.querySelectorAll("#chartList > .rc-has-updates").length === 2', "filtered second page");
+  const result = await read(`(() => {
+    const current = () => [...document.querySelectorAll("#chartList > .chart-group")].filter(el => el.offsetHeight > 0);
+    const first = current().find(el => el.dataset.chartId === "versions");
+    const orphan = current().find(el => el.dataset.chartId === "no-base");
+    const count = document.querySelector("#recentCount");
+    const before = [current().length, count.textContent, document.querySelector("#chartListFeedback").getClientRects().length];
+    first.querySelector(".rc-title").click();
+    const rows = [...first.querySelectorAll(".recent-summary")];
+    const match = rows.every(row => {
+      const id = row.dataset.recentVersion;
+      const link = row.querySelector(".rc-download");
+      return row.querySelector(".rc-graph button")?.dataset.versionId === id
+        && row.querySelector(".rc-append")?.dataset.parentVersionId === id
+        && row.querySelectorAll(".rc-ir-links a").length === 2 && link?.href.endsWith("/" + id);
+    });
+    const nested = rows.find(row => row.dataset.recentVersion === "next");
+    nested.querySelector(".rc-title").click();
+    const detail = document.getElementById(nested.querySelector(".rc-title").getAttribute("aria-controls"));
+    const identity = [detail.querySelector(".version-comment-button").dataset.versionId,
+      detail.querySelector(".favorite-version-button").dataset.versionId,
+      new URL(detail.querySelector('a[href*="versionId="]').href).searchParams.get("versionId")];
+    const dates = [...rows[0].querySelectorAll(".rc-date time")].map(el => el.textContent);
+    const features = [first.querySelector(".rc-updates").textContent, rows[0].dataset.recentVersion, dates,
+      rows[0].querySelector(".rc-title-text").innerText, nested.querySelector(".rc-newest")?.innerText,
+      nested.querySelector(".rc-artist").textContent, orphan.querySelector(".rc-title").innerText.includes("更新版 1から")];
+    document.querySelector("#recentUpdatedOnly").click();
+    return [before, rows.length, match, identity, features, current().length, count.textContent, first.classList.contains("rc-expanded")];
+  })()`);
+  assert.deepEqual(result, [[2, "2曲", 0], 4, true, ["next", "next", "next"],
+    ["更新版 3件", "original", ["07/01", "07/04 更新"], "同名の楽曲 [起点]", "最新の投稿", "更新版 1から", true], 4, "4曲", true],
+    "root, update relationships, visible counts and per-version actions");
+}
+
 async function checkRecentHome(cdp, sessionId, staticPort) {
   const read = expression => evaluate(cdp, sessionId, expression);
   const ready = (expression, label) => waitFor(cdp, sessionId, expression, label);
@@ -1558,6 +1636,7 @@ async function checkRecentHome(cdp, sessionId, staticPort) {
     return [first, last, dismissed, summary, panel.hidden];
   })()`);
   assert.deepEqual(ranges, [true, true, true, true, true], "graph preview, keyboard, summary and focus dismissal");
+  await checkHomeUpdates(cdp, sessionId);
   const quickStart = await read(`(() => {
     const quick = document.querySelector("#postQuickFile");
     const input = document.querySelector("#chartFile");
@@ -3612,7 +3691,8 @@ async function run() {
   const homeCharts = [
     { ...chartEntry, versions: [versions[0]] },
     { ...chartEntry, chart: { id: "chart-summary", chartId: "chart-summary", name: "区間のみ" },
-      versions: [{ ...versions[0], id: "version-summary", versionId: "version-summary", miniView: { available: false } }] }
+      versions: [{ ...versions[0], id: "version-summary", versionId: "version-summary", miniView: { available: false } }] },
+    ...recentHistoryFixtures()
   ];
   const apiServer = createApiServer(homeCharts);
   const staticServer = createStaticServer();

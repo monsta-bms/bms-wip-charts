@@ -1,5 +1,5 @@
-/* Only the home page loads this stylesheet. Forms and expanded version trees
-   continue to use the shared component and theme rules. */
+/* Home summaries and their inline details. The linked full-page version tree
+   continues to use the shared component and theme rules. */
 @font-face {
   font-family: "RC Noto";
   font-weight: 100 900;
@@ -189,8 +189,8 @@ html[data-theme="dark"] body.recent-home {
 .recent-home #list { margin: 0; }
 .recent-home #list .recent-intro {
   display: grid;
-  grid-template-columns: minmax(0,1fr) max-content;
-  grid-template-areas: "title all" "tagline picker";
+  grid-template-columns: max-content minmax(0,1fr) max-content;
+  grid-template-areas: "title filter all" "tagline tagline picker";
   gap: 0 1em;
   align-items: center;
   margin: 0;
@@ -211,6 +211,30 @@ html[data-theme="dark"] body.recent-home {
 }
 .recent-home #listTitle { color: var(--rc-ink); font-size: 27px; font-weight: 650; line-height: 1.3; margin: 0; }
 #recentCount { color: var(--rc-muted); font-size: 15px; font-weight: 450; }
+.recent-home .rc-update-filter {
+  grid-area: filter;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 8px;
+  margin: 0;
+  font: 500 14px/1.4 var(--rc-font);
+  color: var(--rc-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.recent-home .rc-update-filter input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--rc-green);
+  cursor: pointer;
+}
+.recent-home .rc-update-filter:has(:checked) { color: var(--rc-green); }
+.recent-home #recentUpdateNotice { padding: 1em 0; color: var(--rc-muted); font-size: 15px; }
 .recent-home .recent-intro .recent-chart-all-link {
   grid-area: all;
   align-self: start;
@@ -292,15 +316,8 @@ html[data-theme="dark"] body.recent-home {
 .recent-home .version-label-stack .rc-ir-links { --rc-icon: 20px; margin-top: 4px; gap: 6px; }
 .recent-home .version-label-stack .rc-ir-links > * { width: 34px; height: 34px; }
 
-/* Summary rows share a column template. Narrow screens reflow the same DOM. */
-.recent-home #chartListFeedback.is-count {
-  position: absolute;
-  margin: 0;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-}
+/* Only #recentCount announces the filtered total. Keep failures in #chartListFeedback. */
+.recent-home #chartListFeedback.is-count { display: none; }
 .recent-home #chartList { display: block; }
 .recent-home #chartList > .rc-entry {
   background: var(--rc-bg);
@@ -313,8 +330,12 @@ html[data-theme="dark"] body.recent-home {
   min-width: 0;
   overflow: visible;
 }
-#chartList > .rc-entry:not(.rc-expanded) > :is(.chart-title-row,.version-list) { display: none; }
-#chartList > .rc-entry.rc-expanded { margin-bottom: 12px; }
+#chartList > .rc-entry > :is(.chart-title-row,.version-list),
+#chartList > .chart-group:is(.rc-filtered-out,.rc-empty),
+#chartList.rc-filtered > .appended-batch-boundary,
+.recent-home .rc-update-filter[hidden],
+.recent-home .rc-inline[hidden] { display: none; }
+#chartList > .rc-entry.rc-expanded { border-bottom-color: var(--rc-edge); }
 /* Keep the previous absolute overlay out of the next scrollWidth measurement. */
 .recent-home .version-list > :is(.version-tree-overlay,.version-tree-overlay-controls) {
   max-width: 100%;
@@ -338,7 +359,7 @@ html[data-theme="dark"] body.recent-home {
 .recent-columns > :nth-child(3) { text-align: center; padding-inline: 0 .9em; }
 .recent-columns > :last-child { padding-left: .7em; }
 .recent-summary { min-height: 72px; padding-block: 10px; }
-.recent-summary:focus-within, .rc-expanded .recent-summary { background: var(--rc-hover); }
+.recent-summary:focus-within, .rc-expanded > .recent-summary { background: var(--rc-hover); }
 .recent-home .rc-level {
   color: var(--rc-green);
   font: 630 21px/1.2 var(--rc-font);
@@ -369,7 +390,8 @@ html[data-theme="dark"] body.recent-home {
 .rc-title-text { display: block; }
 .rc-jp { font-feature-settings: "palt"; letter-spacing: -.018em; }
 .rc-name { font-weight: 470; font-size: .95em; letter-spacing: -.01em; }
-.rc-song-meta { display: flex; gap: 2px 12px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+.rc-song-meta { display: flex; gap: 3px 10px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+.rc-song-meta .rc-artist { min-width: 0; }
 .rc-artist { color: var(--rc-muted); font: 400 14px/1.38 var(--rc-font); }
 .recent-summary > .rc-author { font-size: 15px; letter-spacing: -.012em; padding-left: 14px; }
 .rc-by { display: none; }
@@ -397,6 +419,7 @@ html[data-theme="dark"] body.recent-home {
 .rc-percent span { margin-top: .2em; color: var(--rc-muted); font-size: 13px; font-weight: 400; }
 .rc-date { display: grid; justify-items: start; padding-left: .86em; }
 .rc-date time { color: var(--rc-muted); font-weight: 400; font-size: 14px; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+.rc-date time.rc-last-update { color: var(--rc-green); font-size: 12px; white-space: nowrap; margin-top: 3px; }
 .rc-actions {
   display: grid;
   grid-template-columns: 68px minmax(max-content,1fr) 44px;
@@ -449,6 +472,132 @@ html[data-theme="dark"] body.recent-home {
   transform: translateY(-1px) rotate(45deg);
 }
 .rc-title[aria-expanded=true] .rc-versions::after { transform: translateY(2px) rotate(225deg); }
+.rc-versions { padding-right: 1em; }
+.rc-title[aria-expanded=true] .rc-versions { padding-right: 0; }
+.rc-edition {
+  display: block;
+  font: 500 13px/1.4 var(--rc-font);
+  color: var(--rc-muted);
+  margin-top: 3px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.rc-updates,.rc-newest {
+  color: var(--rc-green);
+  font: 600 13px/1.5 var(--rc-font);
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.rc-updates {
+  border-radius: 3px;
+  padding: 1px 7px;
+  background: color-mix(in srgb, var(--rc-green) 10%, var(--rc-bg));
+}
+.rc-inline { font: 400 15px/1.65 var(--rc-font); color: var(--rc-ink); }
+.rc-entry.rc-expanded { --rc-indent: calc(7.75% + .97 * var(--rc-size)); }
+.rc-supplement {
+  padding: 3px 20px 9px var(--rc-indent);
+  background: var(--rc-hover);
+  text-align: left;
+}
+.rc-entry.rc-expanded > .recent-summary,.rc-entry.rc-expanded > .rc-inline > .rc-supplement {
+  box-shadow: inset 3px 0 var(--rc-green);
+}
+.recent-home .rc-supplement .rc-comment-line {
+  display: grid;
+  grid-template-columns: 7.4em minmax(0,1fr);
+  gap: 0;
+  align-items: baseline;
+  background: none;
+  text-align: left;
+  padding: 3px 0;
+  margin: 0;
+  border: 0;
+  color: var(--rc-ink);
+  font: inherit;
+  white-space: normal;
+  line-height: 1.65;
+}
+.recent-home .rc-supplement .rc-comment-line[hidden] { display: none; }
+.rc-supplement .rc-comment-line p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  max-width: 56em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rc-words:not(.is-reading) {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.recent-home .rc-caption .rc-read-more {
+  display: block;
+  color: var(--rc-green);
+  font: 550 14px/1.4 var(--rc-font);
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  padding: 0;
+  min-height: 36px;
+  width: fit-content;
+  cursor: pointer;
+}
+.recent-home .rc-caption .rc-read-more[hidden] { display: none; }
+.rc-caption { color: var(--rc-muted); font-size: 14px; font-weight: 500; }
+.rc-supplement .version-comment-latest-text {
+  color: var(--rc-green);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.rc-extra,.rc-stats,.rc-extra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 3px 20px;
+}
+.rc-extra { justify-content: space-between; margin-top: 4px; }
+.rc-stats { color: var(--rc-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.rc-extra-actions { margin-left: auto; gap: 0 22px; }
+.recent-home .rc-extra-actions :is(a,button) {
+  display: inline-flex;
+  gap: 5px;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  width: auto;
+  height: auto;
+  min-height: 38px;
+  margin: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--rc-green);
+  font: 500 14px/1.5 var(--rc-font);
+  text-decoration: none;
+  cursor: pointer;
+}
+.recent-home .rc-extra-actions .favorite-version-button { font-size: 19px; }
+.rc-extra-actions .favorite-version-button::after { content: "お気に入り"; font-size: 14px; }
+.rc-extra-actions .version-comment-count { font-size: 14px; padding: 0 4px; border-radius: 4px; min-width: 1.5em; }
+.rc-extra-actions img { height: 13px; width: 13px; }
+.rc-supplement :is(button,a):hover { text-decoration: underline; text-underline-offset: .22em; }
+.rc-supplement :is(button,a):focus-visible { outline: 2px solid var(--rc-green); outline-offset: 2px; }
+.rc-branch {
+  border-top: 1px solid var(--rc-rule);
+  box-shadow: inset 3px 0 var(--rc-edge);
+  margin: 0;
+}
+.rc-branch > .recent-summary { min-height: 68px; padding-block: 9px; }
+.recent-home .rc-branch .recent-summary .rc-level { font-size: 18px; padding-left: 12px; }
+.recent-home .rc-branch .recent-summary button.rc-title { font-size: 16px; font-weight: 550; }
+.rc-branch.rc-expanded > .recent-summary,.rc-branch .rc-supplement { box-shadow: inset 3px 0 var(--rc-green); }
+.rc-unavailable { margin: 0; padding: .6em 12px .6em var(--rc-indent); color: var(--rc-muted); font-size: 14px; }
+.rc-supplement .rc-status-note { margin: 0 0 6px; color: var(--rc-ink); font-weight: 550; }
 .rc-disabled { color: var(--rc-disabled); font-size: 14px; font-weight: 450; white-space: nowrap; }
 .recent-home .recent-summary .rc-more,.recent-home #recentDetails .rc-close { width: 44px; height: 44px; font-size: 18px; }
 .rc-more img,.rc-close img { filter: brightness(.15); }
@@ -504,6 +653,9 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 }
 
 @media (max-width: 1220px) {
+  .rc-entry.rc-expanded { --rc-indent: calc(7.75% + 7px); }
+  .rc-extra-actions { column-gap: 15px; }
+  .rc-edition { font-size: 12px; }
   .recent-home .site-header[data-site-header] { gap: 1.6vw; }
   .recent-home .site-header .site-navigation-list { gap: 1.8vw; }
   .recent-home .site-header .site-brand { font-size: 21px; gap: 10px; }
@@ -565,7 +717,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-home .theme-control-field { justify-content: space-between; color:white; }
   .recent-home .theme-control-select { min-height: 44px; }
   .recent-home #list .recent-intro {
-    grid-template-areas: "title all" "tagline tagline" "picker picker";
+    grid-template-areas: "title filter all" "tagline tagline tagline" "picker picker picker";
     padding: 18px 0 14px;
     gap: 6px 0;
   }
@@ -582,6 +734,13 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-home :is(.recent-grid) { font-size: 13px; }
 }
 @media (max-width:979px) {
+  .rc-entry.rc-expanded { --rc-indent: 88px; }
+  .rc-extra-actions { margin-left: 0; }
+  .rc-branch > .recent-summary { padding-left: 8px; }
+  .rc-entry.rc-expanded > .recent-summary,.rc-entry.rc-expanded > .rc-inline > .rc-supplement { box-shadow: none; }
+  .recent-home .rc-branch .recent-summary .rc-level { padding-left: 0; }
+  .rc-supplement { padding: 2px 16px 10px; }
+  .recent-home .rc-extra-actions :is(a,button) { min-height: 44px; }
   #recentColumns { display: none; }
   .recent-home #chartList { border-top: 1px solid var(--rc-edge); }
   .recent-summary {
@@ -640,6 +799,24 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .rc-actions { grid-template-columns: 78px 94px 44px; }
 }
 @media (max-width:579px) {
+  .recent-home #list .recent-intro {
+    grid-template-columns: minmax(0,1fr) max-content;
+    grid-template-areas: "title all" "tagline tagline" "filter picker" "options options";
+  }
+  .recent-home .rc-update-filter { padding-left: 0; min-height: 44px; font-size: 15px; }
+  #recentIrPicker { display: contents; }
+  .rc-ir-label { display: none; }
+  .recent-home #recentIrPicker .rc-ir-toggle { grid-area: picker; justify-self: end; }
+  #recentIrOptions.expanded { grid-area: options; }
+  .rc-edition { font-size: 12px; }
+  .rc-supplement { padding: 0 12px 8px; }
+  .recent-home .rc-supplement .rc-comment-line { grid-template-columns: 1fr; gap: 2px; }
+  .rc-caption { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .rc-extra { gap: 3px; margin-top: 5px; }
+  .rc-stats { gap: 4px 14px; font-size: 13px; }
+  .rc-extra-actions { width: 100%; justify-content: start; column-gap: 16px; }
+  .rc-extra-actions:has(a:nth-child(2)) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); justify-items: start; }
+  .rc-branch,.rc-branch.rc-expanded > .recent-summary,.rc-branch .rc-supplement { box-shadow: none; }
   body.recent-home { --rc-gap: 14px; --rc-icon: 21px; }
   .recent-home #post:not(.is-form-open,.has-post-draft) .post-form-launcher { grid-template-columns: 1fr auto; gap: 5px; }
   .recent-home #postQuickFile { grid-area: 1/2; min-height: 40px; }
@@ -692,7 +869,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-home .site-header .site-brand { font-size: 16px; gap: 4px; }
   .recent-home .site-header .recent-post-cta { min-width: 79px; font-size: 13px; }
   .recent-home #list .recent-intro {
-    grid-template-areas: "title title" "tagline tagline" "all toggle" "options options";
+    grid-template-areas: "title filter" "tagline tagline" "all toggle" "options options";
     grid-template-columns: 1fr max-content;
     gap: 6px 4px;
     padding-bottom: 8px;

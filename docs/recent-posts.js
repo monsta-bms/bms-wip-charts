@@ -50,6 +50,18 @@
       .sort((a, b) => Number(b.date) - Number(a.date) || b.version.id.localeCompare(a.version.id))[0];
   }
 
+  // A group is identified by its original chart. A later upload can be a sibling,
+  // not a replacement for either the root or the other branches.
+  function versionPlan(items) {
+    const visible = items.filter(item => item.model?.canShowActions === true);
+    const root = visible.find(({ version }) => !version.parentVersionId && version.branchPath === "root")
+      || visible.find(({ version }) => !version.parentVersionId && !version.branchPath?.includes("/"));
+    const changes = visible.filter(item => item !== root);
+    const newest = latest(changes);
+    const first = root || newest;
+    return { first, root, newest, changes, rest: visible.filter(item => item !== first) };
+  }
+
   function dateLabel(date) {
     return date ? dates.format(date) : "";
   }
@@ -200,7 +212,7 @@
     return control;
   }
 
-  function details(item, group, expand) {
+  function details(item, titleButton, expand) {
     const dialog = document.getElementById("recentDetails");
     const panel = node("div", "rc-panel");
     const bar = node("div", "rc-dialog-top");
@@ -230,12 +242,13 @@
     const full = link("", chartLink(item), "個別ページ");
     full.append(icon("external"));
     links.append(full);
-    const showVersions = action("rc-text", item.count > 1 ? "全" + item.count + "版を下に表示" : "詳細を下に表示", () => {
-      dialog.close();
-      expand(true);
-      group.querySelector(".rc-title").focus({ preventScroll: true });
-    });
-    links.append(showVersions);
+    if (titleButton.getAttribute("aria-expanded") === "false") {
+      links.append(action("rc-text", item.updateCount ? "更新版を下に表示" : "詳細を下に表示", () => {
+        dialog.close();
+        expand(true);
+        titleButton.focus({ preventScroll: true });
+      }));
+    }
     const actions = node("div", "rc-dialog-actions");
     actions.append(download(item));
     if (item.append.disabled || item.append.tagName !== "BUTTON") {
@@ -263,31 +276,40 @@
     if (canvas) draw(canvas);
   }
 
-  function makeRow(item, group) {
+  function makeRow(item, group, panel, onOpen) {
     const row = node("div", "recent-grid recent-summary");
     row.dataset.recentVersion = item.version.id;
     if (item.row.dataset.miniviewUrl) row.dataset.miniviewUrl = item.row.dataset.miniviewUrl;
     const level = node("span", "rc-level", item.level);
     level.title = item.level;
+    if (item.edition) level.append(node("span", "rc-edition", item.edition));
     const song = node("div", "rc-song");
-    const list = group.querySelector(".version-list");
-    if (!list.id) list.id = "recent-versions-" + item.chartId;
     const title = action("rc-title", "", () => expand(!group.classList.contains("rc-expanded")));
     const label = node("span", "rc-title-text");
-    addTitle(label, item);
-    title.setAttribute("aria-controls", list.id);
+    if (item.isChild) label.textContent = item.name || "差分名なし";
+    else addTitle(label, item);
+    title.setAttribute("aria-controls", panel.id);
     const line = node("span", "rc-song-meta");
     const versions = node("span", "rc-versions");
-    const count = item.count > 1 ? "（全" + item.count + "版）" : "";
-    line.append(node("span", "rc-artist", item.artist), versions);
+    const count = item.updateCount ? "更新版 " + item.updateCount + "件" : "";
+    if (!item.isChild) line.append(node("span", "rc-artist", item.artist));
+    if (item.source) line.append(node("span", "rc-artist", item.source));
+    if (count) line.append(node("span", "rc-updates", count));
+    if (item.latest) line.append(node("span", "rc-newest", "最新の投稿"));
+    line.append(versions);
     title.append(label, line);
     function expand(open) {
       group.classList.toggle("rc-expanded", open);
       title.setAttribute("aria-expanded", String(open));
-      title.setAttribute("aria-label", item.label + " の詳細を" + (open ? "閉じる" : "開く") + count);
-      versions.textContent = (open ? "閉じる" : "詳細") + count;
+      const info = [count, item.source, item.latest && "最新の投稿"].filter(Boolean).join("、");
+      title.setAttribute("aria-label", item.label + " の詳細を" + (open ? "閉じる" : "開く") + (info ? "（" + info + "）" : ""));
+      versions.textContent = open ? "閉じる" : "詳細";
+      panel.hidden = !open;
       if (open) {
-        window.mountChartUi?.(null, group, { reason: "recent-expand", mountFavorites: false });
+        if (!panel.firstChild) onOpen();
+        window.BmsRecentActivity?.refresh(panel);
+        fitComments(panel);
+        panel.querySelectorAll("canvas.rc-density").forEach(draw);
       }
     }
     expand(false);
@@ -304,9 +326,15 @@
     }
     date.append(time);
     const badge = item.row.querySelector(".recent-activity-badge");
-    if (badge) date.append(badge.cloneNode(true));
+    if (item.updatedAt) {
+      const updated = node("time", "rc-last-update", dateLabel(item.updatedAt).slice(5) + " 更新");
+      updated.dateTime = item.updatedAt.toISOString();
+      updated.title = "最新の更新版の投稿日時 " + formatAbsolutePostedAt(item.updatedAt);
+      updated.setAttribute("aria-label", updated.title);
+      date.append(updated);
+    } else if (badge) date.append(badge.cloneNode(true));
     const actions = node("div", "rc-actions");
-    const more = action("rc-more", "", () => details(item, group, expand));
+    const more = action("rc-more", "", () => details(item, title, expand));
     more.setAttribute("aria-haspopup", "dialog");
     more.title = "投稿者コメント・原曲・版の操作";
     more.setAttribute("aria-label", item.label + " の投稿者コメントとその他の操作");
@@ -341,6 +369,126 @@
     });
   }
 
+  function fitComments(root) {
+    for (const control of root.querySelectorAll(".rc-read-more[aria-expanded=false]")) {
+      const text = control.parentElement.nextElementSibling;
+      if (text.clientHeight) control.hidden = text.scrollHeight <= text.clientHeight + 1;
+    }
+  }
+
+  // The summary already identifies the file and owns IR, progress, DL and append.
+  // Keep only the extra information and the version-specific discussion below it.
+  function supplement(item) {
+    const body = node("div", "rc-supplement");
+    const lifecycle = Array.from(item.row.querySelectorAll(".version-withdrawal-detail,.version-withdrawal-help"),
+      el => el.textContent.trim()).filter(Boolean);
+    if (lifecycle.length) body.append(node("p", "rc-status-note", lifecycle.join("　")));
+    const authorComment = item.row.querySelector(".author-comment-preview-text")?.textContent
+      ?? String(item.version.comment || "");
+    if (authorComment.trim()) {
+      const comment = node("div", "rc-comment-line");
+      const caption = node("div", "rc-caption", "投稿者コメント");
+      const text = node("p", "rc-words", authorComment.trim());
+      text.id = "recent-comment-" + item.version.id;
+      const readMore = action("rc-read-more", "続きを読む", () => {
+        const open = text.classList.toggle("is-reading");
+        readMore.setAttribute("aria-expanded", String(open));
+        readMore.textContent = open ? "短く表示" : "続きを読む";
+      });
+      readMore.hidden = true;
+      readMore.setAttribute("aria-controls", text.id);
+      readMore.setAttribute("aria-expanded", "false");
+      caption.append(readMore);
+      comment.append(caption, text);
+      body.append(comment);
+    }
+    const reply = item.row.querySelector(".version-comment-latest-preview")?.cloneNode(true);
+    if (reply) {
+      const text = reply.querySelector(".version-comment-latest-text");
+      if (text) {
+        reply.classList.add("rc-comment-line");
+        reply.replaceChildren(node("span", "rc-caption", "最新コメント"), text);
+        body.append(reply);
+      }
+    }
+    const footer = node("div", "rc-extra");
+    const stats = node("div", "rc-stats");
+    if (Number.isSafeInteger(item.version.playNotes) && item.version.playNotes >= 0) {
+      stats.append(node("span", "", item.version.playNotes.toLocaleString("ja-JP") + " ノーツ"));
+    }
+    if (item.graph) stats.append(node("span", "", "作成済み " + item.graph.used + " / " + item.graph.notes.length + " 区間"));
+    if (stats.childElementCount) footer.append(stats);
+    const tools = node("div", "rc-extra-actions");
+    function addLink(href, text) {
+      const target = link("", href, text);
+      target.setAttribute("aria-label", item.label + " の" + text + "を開く（別タブ）");
+      target.append(icon("external"));
+      tools.append(target);
+    }
+    if (item.model.originLink.available) addLink(item.model.originLink.url, "原曲");
+    addLink(chartLink(item), "個別ページ");
+    const favorite = item.row.querySelector(".favorite-version-button")?.cloneNode(true);
+    if (favorite) tools.append(favorite);
+    const comments = item.row.querySelector(".version-comment-button")?.cloneNode(true);
+    if (comments) {
+      const label = comments.querySelector(".version-comment-button-label");
+      if (label) label.textContent = "コメント";
+      tools.append(comments);
+    }
+    footer.append(tools);
+    body.append(footer);
+    return body;
+  }
+
+  function renderHomeEntry(entry, group, items) {
+    // Preserve the tree's sibling order and branch labels even if the API returns rows out of order.
+    const byId = new Map(items.map(item => [item.version.id, item]));
+    const ordered = Array.from(group.querySelectorAll(".version-row[data-version-id]"),
+      row => byId.get(row.dataset.versionId)).filter(Boolean);
+    const { first, root, newest, changes, rest } = versionPlan(ordered);
+    if (!first) {
+      group.classList.add("rc-empty");
+      return;
+    }
+    const versionLabel = item => item.row.querySelector(".version-main-label")?.textContent.trim()
+      || item.version.displayVersion;
+    for (const item of ordered) {
+      item.graph = density(item.map);
+      item.isChild = item !== first;
+      item.latest = item === newest && changes.length > 1;
+      if (!changes.length) continue;
+      item.edition = item === root ? "初版" : "更新版 " + versionLabel(item);
+      item.label += "（" + item.edition + "）";
+      if (item !== root) {
+        const parent = byId.get(item.version.parentVersionId);
+        item.source = parent ? (parent === root ? "初版" : "更新版 " + versionLabel(parent)) + "から" : "元の版は非公開";
+      }
+    }
+    first.updateCount = changes.length;
+    if (root && newest) first.updatedAt = newest.date;
+    const panel = node("div", "rc-inline");
+    panel.id = "recent-versions-" + first.chartId;
+    const row = makeRow(first, group, panel, () => {
+      panel.append(supplement(first));
+      if (ordered.length < entry.versions.length || !root) {
+        panel.append(node("p", "rc-unavailable", root ? "現在表示できない版があります。" : "初版は現在表示できないため、公開中の更新版を表示しています。"));
+      }
+      for (const item of rest) {
+        const branch = node("div", "rc-branch");
+        branch.setAttribute("role", "group");
+        branch.setAttribute("aria-label", item.label);
+        const note = node("div", "rc-inline");
+        note.id = "recent-note-" + item.version.id;
+        branch.append(makeRow(item, branch, note, () => note.append(supplement(item))), note);
+        panel.append(branch);
+      }
+    });
+    group.prepend(row, panel);
+    group.classList.add("rc-entry");
+    group.classList.toggle("rc-has-updates", changes.length > 0);
+    group.setAttribute("aria-label", first.label);
+  }
+
   function mount() {
     const recent = document.getElementById("chartList");
     const columns = document.getElementById("recentColumns");
@@ -363,17 +511,69 @@
     function redraw() {
       if (!pending) pending = window.requestAnimationFrame(() => {
         pending = 0;
+        fitComments(recent);
         document.querySelectorAll("canvas.rc-density").forEach(draw);
       });
     }
     window.addEventListener("resize", redraw);
     window.addEventListener("bms:themechange", redraw);
     window.addEventListener("pageshow", redraw);
+    const filter = document.getElementById("recentUpdatedOnly");
+    const notice = document.getElementById("recentUpdateNotice");
+    const counter = document.getElementById("recentCount");
+    let hasNext = false;
+    let searching = false;
+    function showMatches() {
+      const only = filter?.checked === true;
+      const groups = recent.querySelectorAll(":scope > .rc-entry");
+      let count = 0;
+      recent.classList.toggle("rc-filtered", only);
+      for (const group of groups) {
+        const matches = !only || group.classList.contains("rc-has-updates");
+        group.classList.toggle("rc-filtered-out", !matches);
+        if (matches) count++;
+      }
+      if (filter) filter.parentElement.hidden = !groups.length && !only;
+      if (notice) {
+        const unavailable = !groups.length && recent.querySelector(".rc-empty");
+        notice.hidden = !unavailable && (!only || count > 0 || !groups.length);
+        notice.textContent = notice.hidden ? "" : unavailable ? "このページに表示できる譜面はありません。"
+          : searching ? "更新版のある曲を探しています…"
+          : hasNext ? "ここまでに更新版のある曲はありません。続きを読み込むと、さらに探せます。"
+          : "更新版のある曲はありません。";
+      }
+      columns.hidden = !count || !recent.querySelector(".recent-summary");
+      const countText = groups.length ? count + "曲" : "";
+      if (counter.textContent !== countText) counter.textContent = countText;
+      redraw();
+      return count;
+    }
+    filter?.addEventListener("change", async () => {
+      let count = showMatches();
+      if (!filter.checked || searching || !hasNext || count >= 10) return;
+      // Scan only a small batch on explicit request. Keep the site's ordinary
+      // load-more / retry button and all previously loaded entries intact.
+      searching = true;
+      try {
+        showMatches();
+        for (let page = 0; page < 3 && filter.checked && hasNext && count < 10; page++) {
+          const result = await window.loadCharts({ append: true });
+          if (!result) break;
+          hasNext = result.pagination?.hasNext === true;
+          count = showMatches();
+        }
+      } finally {
+        searching = false;
+        showMatches();
+      }
+    });
     window.addEventListener("chart-list-load-settled", () => {
       if (!recent.querySelector(".recent-summary")) {
         if (dialog.open) dialog.close();
         columns.hidden = true;
-        document.getElementById("recentCount").textContent = "";
+        counter.textContent = "";
+        if (notice && !recent.querySelector(".rc-empty")) notice.hidden = true;
+        if (filter) filter.parentElement.hidden = !filter.checked;
       }
     });
 
@@ -388,28 +588,22 @@
           const entry = entries.get(group.dataset?.chartId);
           if (!entry || !group.matches(".chart-group")) continue;
           const items = getItems(entry, group);
-          for (const item of items) {
-            const tag = item.row.querySelector(".version-label-stack");
-            if (tag && window.BmsRecentIr) tag.append(ranking(item));
+          if (home) {
+            renderHomeEntry(entry, group, items);
+          } else {
+            for (const item of items) {
+              const tag = item.row.querySelector(".version-label-stack");
+              if (tag && window.BmsRecentIr) tag.append(ranking(item));
+            }
           }
-          const item = latest(items);
-          if (!home || !item) continue;
-          item.graph = density(item.map);
-          item.count = entry.versions.length;
-          const row = makeRow(item, group);
-          group.prepend(row);
-          group.classList.add("rc-entry");
-          group.setAttribute("aria-label", item.label);
         }
         if (home) {
-          columns.hidden = !recent.querySelector(".recent-summary");
-          const count = recent.querySelectorAll(":scope > .chart-group").length;
-          document.getElementById("recentCount").textContent = count ? count + "曲" : "";
-          redraw();
+          hasNext = context.data.pagination?.hasNext === true;
+          showMatches();
         }
       }
     });
   }
 
-  return { mount, parseMap, density, dateLabel, latest, description };
+  return { mount, parseMap, density, dateLabel, latest, versionPlan, description };
 });

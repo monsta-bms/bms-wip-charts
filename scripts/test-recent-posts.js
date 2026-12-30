@@ -67,6 +67,29 @@ test("latest visible version, stable ties and Japanese calendar date", () => {
   assert.equal(posts.dateLabel(null), "");
 });
 
+test("home heading stays with the source chart while sibling and nested updates keep their identities", () => {
+  const make = (id, parentVersionId, branchPath, date, visible = true) =>
+    ({ version: { id, parentVersionId, branchPath }, date, model: { canShowActions: visible } });
+  const base = make("base", null, "root", 1);
+  const branch = make("a", "base", "root/a", 2);
+  const next = make("b", "base", "root/b", 3);
+  const child = make("nested", "a", "root/a/a", 4);
+  const hidden = make("private", "base", "root/c", 5, false);
+  const plan = posts.versionPlan([branch, base, child, next, hidden]);
+  assert.equal(plan.first, base);
+  assert.equal(plan.root, base);
+  assert.deepEqual(plan.rest, [branch, child, next]);
+  assert.deepEqual(plan.changes, plan.rest);
+  assert.equal(plan.newest, child);
+  assert.equal(posts.versionPlan([base, hidden]).changes.length, 0);
+  const orphan = posts.versionPlan([hidden, child, next]);
+  assert.equal(orphan.root, undefined);
+  assert.equal(orphan.first, child);
+  assert.deepEqual(orphan.rest, [next]);
+  assert.deepEqual(orphan.changes, [child, next]);
+  assert.equal(posts.versionPlan([hidden]).first, undefined);
+});
+
 test("disjoint, overlapping and invalid progress ranges", () => {
   const data = { schemaVersion: 2, blockMode: "standardized_measure",
     blocks: [0, -1, 4, 10, 3, 1].map(playNotes => ({ playNotes })),
