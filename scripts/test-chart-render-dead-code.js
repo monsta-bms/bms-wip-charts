@@ -141,7 +141,7 @@ check("render lifecycle events remain", () => {
 });
 
 check("modified scripts keep their order and reviewed cache keys", () => {
-  const appIndex = indexHtml.indexOf("./app.js?v=recycle-ui-20261230");
+  const appIndex = indexHtml.indexOf("./app.js?v=recent-30-20261231");
   const progressIndex = indexHtml.indexOf("./progress-thumbnail-list.js?v=progress-colors-20261230");
   const pipelineIndex = indexHtml.indexOf("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01");
   const branchAppendIndex = indexHtml.indexOf("./branch-append-ui.js?v=recycle-ui-20261230");

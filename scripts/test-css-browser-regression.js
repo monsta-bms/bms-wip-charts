@@ -390,7 +390,7 @@ function json(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-function createApiServer(homeCharts) {
+function createApiServer(homeCharts, homeRequests) {
   return http.createServer((request, response) => {
     if (request.method === "OPTIONS") {
       response.statusCode = 204;
@@ -476,13 +476,16 @@ function createApiServer(homeCharts) {
       return;
     }
     if (request.method === "GET" && request.url.startsWith("/api/charts?")) {
-      const page = Number(new URL(request.url, "http://localhost").searchParams.get("page")) || 1;
-      // The initial pair contains no updates. A filter must find the next page.
-      const charts = page === 1 ? homeCharts.slice(0, 2) : homeCharts.slice(2);
+      const params = new URL(request.url, "http://localhost").searchParams;
+      const page = Number(params.get("page")) || 1;
+      const pageSize = Number(params.get("pageSize")) || 100;
+      homeRequests.push([page, pageSize]);
+      const available = homeCharts.filter(entry => entry.chart.id !== params.get("excludeChartId"));
+      const charts = available.slice((page - 1) * pageSize, page * pageSize);
       json(response, 200, {
         serverTime: "2026-07-25T03:00:00.000Z",
         charts,
-        pagination: { page, pageSize: 10, total: homeCharts.length, hasNext: page === 1 && homeCharts.length > 2 }
+        pagination: { page, pageSize, total: available.length, hasNext: page * pageSize < available.length }
       });
       return;
     }
@@ -1587,6 +1590,17 @@ async function checkRecentProgressColors(cdp, sessionId) {
       const style = getComputedStyle(root);
       const empty = name => style.getPropertyValue("--progress-unpainted-" + name).trim().slice(1).toLowerCase() + "ff";
       const result = { initial: colors(root), next: colors(updated), bar: empty("bar"), rail: empty("rail") };
+      const info = root.nextElementSibling.querySelector(".rc-supplement");
+      const firstChange = root.nextElementSibling.querySelector(".rc-branch > .recent-summary");
+      const discussion = getComputedStyle(info.querySelector(".rc-discussion"));
+      result.surfaces = {
+        canvas: getComputedStyle(document.body).backgroundColor,
+        open: getComputedStyle(info).backgroundColor,
+        comment: discussion.backgroundColor,
+        text: getComputedStyle(info.querySelector(".rc-words")).color,
+        seam: getComputedStyle(firstChange).boxShadow,
+        separator: getComputedStyle(firstChange, "::before").borderTopWidth
+      };
       updated.querySelector(".rc-more").click();
       const dialog = document.querySelector("#recentDetails[open]");
       result.detail = colors(dialog);
@@ -1599,6 +1613,18 @@ async function checkRecentProgressColors(cdp, sessionId) {
       "zero notes, painted and unpainted ranges in " + theme);
     assert.deepEqual(samples.next, [mixed, mixed], "initial, two followups and completion in " + theme);
     assert.deepEqual(samples.detail, samples.next, "enlarged and compact graphs in " + theme);
+    const surface = samples.surfaces;
+    assert.ok(surface.seam.includes(theme === "dark" ? surface.canvas : surface.open),
+      "the space above an update must blend into the preceding detail in " + theme);
+    assert.equal(surface.separator, "2px");
+    assert.ok(colorContrastRatio(surface.text, surface.comment) >= 4.5, "legible comments in " + theme);
+    if (theme === "default") {
+      assert.equal(surface.canvas, "rgb(239, 242, 244)");
+      assert.equal(surface.comment, surface.canvas);
+      assert.notEqual(surface.open, surface.canvas);
+    } else if (theme === "white") {
+      assert.equal(surface.canvas, "rgb(255, 255, 255)");
+    }
   }
   await setTheme(cdp, sessionId, "default");
   console.log("css browser phase: recent progress bar and strip pixels for three themes, overlapping layers and enlarged view passed");
@@ -1628,7 +1654,7 @@ async function checkHomeUpdates(cdp, sessionId) {
     return [clipped, full, collapsed, summary];
   })()`);
   assert.deepEqual(initial, [true, true, true, [0, 1, 1, 1, 0, 1]], "single chart supplementary content must not repeat the summary");
-  await waitFor(cdp, sessionId, 'document.querySelectorAll("#chartList > .rc-has-updates").length === 2', "filtered second page");
+  await waitFor(cdp, sessionId, 'document.querySelectorAll("#chartList > .rc-has-updates").length === 2', "filtered groups");
   const result = await read(`(() => {
     const current = () => [...document.querySelectorAll("#chartList > .chart-group")].filter(el => el.offsetHeight > 0);
     const first = current().find(el => el.dataset.chartId === "versions");
@@ -1885,7 +1911,10 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
           visible(".rc-selected").length, visible(".rc-graph").length, copy.offsetHeight > 0,
           controls.every(el => el.scrollHeight <= el.clientHeight + 1),
           parseFloat(separator.borderTopWidth) >= 2, parseFloat(separator.top) >= 6,
-          getComputedStyle(current).boxShadow.includes("4px"), getComputedStyle(other).color === getComputedStyle(current).color,
+          getComputedStyle(current).boxShadow.includes("4px") &&
+            getComputedStyle(current).boxShadow.includes(getComputedStyle(${JSON.stringify(theme)} === "dark"
+              ? document.body : slot.querySelector(".rc-supplement")).backgroundColor),
+          getComputedStyle(other).color === getComputedStyle(current).color,
           getComputedStyle(current).backgroundColor !== getComputedStyle(current.nextElementSibling.firstElementChild).backgroundColor,
           visible(".recent-summary > .rc-joint").every(joint => joint.getBoundingClientRect().right < joint.parentElement.querySelector(".rc-grade").getBoundingClientRect().left)];
       })()`);
@@ -1965,11 +1994,51 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
   console.log("css browser phase: selected layout 21 conditions, append return, selection refresh, 3 direct link viewports and deleted link notice passed");
 }
 
+async function checkRecentBatches(cdp, sessionId, staticPort, requests) {
+  const read = expression => evaluate(cdp, sessionId, expression);
+  const waitCount = (loaded, count) => waitFor(cdp, sessionId, `
+    document.querySelectorAll("#chartList > .rc-entry").length === ${loaded}
+    && document.getElementById("recentCount").textContent === "${count}曲"
+    && document.getElementById("chartListPagination").getAttribute("aria-busy") === "false"
+  `, "loaded " + loaded + " groups, showing " + count);
+  const inspect = async (loaded, visible) => {
+    await waitCount(loaded, visible);
+    const actual = await read(`(() => {
+      const groups = [...document.querySelectorAll("#chartList > .rc-entry")];
+      const more = document.getElementById("loadMoreChartsButton");
+      return [groups.every((g, i) => g.dataset.chartId === "batch-" + i),
+        groups.filter(group => group.offsetHeight > 0).length,
+        more.textContent, more.disabled, groups[0].querySelector(".rc-title").getAttribute("aria-expanded")];
+    })()`);
+    assert.deepEqual(actual, [true, visible, loaded < 65 ? "さらに30件読み込む" : "すべて表示しました",
+      loaded === 65, loaded > 30 ? "true" : "false"], "page order, count and disclosure preservation");
+  };
+  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/` }, sessionId);
+  await inspect(30, 30);
+  await read('document.querySelector("#chartList .rc-title").click()');
+  // A second click during an in-flight request must not duplicate the batch.
+  const more = 'document.getElementById("loadMoreChartsButton").click()';
+  await read(more + ";" + more);
+  await inspect(60, 60);
+  await read(more);
+  await inspect(65, 65);
+  assert.deepEqual(requests, [[1, 30], [2, 30], [3, 30]]);
+  await read("window.loadCharts().then(() => true)");
+  await inspect(30, 30);
+  await read('document.querySelector("#chartList .rc-title").click();document.getElementById("recentUpdatedOnly").click()');
+  // 15 matches on page 1 must fetch page 2, then stop at 30 matches.
+  await inspect(60, 30);
+  await read('document.getElementById("recentUpdatedOnly").click()');
+  await inspect(60, 60);
+  assert.deepEqual(requests.slice(3), [[1, 30], [2, 30]]);
+  console.log("css browser phase: 30 + 30 + 5 unique groups, load button, duplicate click, update filter and open state passed");
+}
+
 async function checkRecentHome(cdp, sessionId, staticPort) {
   const read = expression => evaluate(cdp, sessionId, expression);
   const ready = (expression, label) => waitFor(cdp, sessionId, expression, label);
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
-  await ready('document.querySelectorAll(".recent-summary .rc-graph button").length === 2', "recent graphs");
+  await ready('document.querySelectorAll("#chartList > .rc-entry:nth-child(-n+2) .recent-summary .rc-graph button").length === 2', "recent graphs");
   const disclosure = await read(`(() => {
     const title = document.querySelector(".rc-title");
     const list = document.getElementById(title.getAttribute("aria-controls"));
@@ -3116,14 +3185,17 @@ function captureExpression(pageKind) {
 }
 
 async function setTheme(cdp, sessionId, theme) {
-  await evaluate(cdp, sessionId, `(() => {
+  await evaluate(cdp, sessionId, `(async () => {
     const select = document.querySelector('select[aria-label="表示テーマ"]');
     if (!select) throw new Error("theme select missing");
     select.value = ${JSON.stringify(theme)};
     select.dispatchEvent(new Event("change", { bubbles: true }));
+    // Wait for the canvas redraw and the real background transition, if enabled.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.all(document.body.getAnimations().filter(a => a.transitionProperty === "background-color")
+      .map(a => a.finished));
     return document.documentElement.dataset.theme;
   })()`);
-  await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 async function captureMineMiniViewRegression(cdp, sessionId) {
@@ -4063,13 +4135,23 @@ function rowHeightDeltas(baseline, snapshot) {
 }
 
 async function run() {
-  const homeCharts = [
+  const interactionCharts = [
     { ...chartEntry, versions: [versions[0]] },
     { ...chartEntry, chart: { id: "chart-summary", chartId: "chart-summary", name: "区間のみ" },
       versions: [{ ...versions[0], id: "version-summary", versionId: "version-summary", miniView: { available: false } }] },
     ...recentHistoryFixtures()
   ];
-  const apiServer = createApiServer(homeCharts);
+  const homeRequests = [];
+  const homeCharts = Array.from({ length: 65 }, (_, i) => {
+    const id = "batch-" + i;
+    const root = createVersion(id + "-base", { parentVersionId: null, branchPath: "root", progressMap: null });
+    const versions = [root];
+    if (i % 2 === 0) versions.push(createVersion(id + "-update", {
+      parentVersionId: root.id, branchPath: "root/a", progressMap: null
+    }));
+    return { song: { id: "song-" + id, title: "読み込み試験", artist: "作曲者" }, chart: { id, name: id }, versions };
+  });
+  const apiServer = createApiServer(homeCharts, homeRequests);
   const staticServer = createStaticServer();
   let chrome = null;
   let cdp = null;
@@ -4113,6 +4195,8 @@ async function run() {
       }
     });
 
+    await checkRecentBatches(cdp, sessionId, staticPort, homeRequests);
+    homeCharts.splice(0, homeCharts.length, ...interactionCharts);
     await checkRecentHome(cdp, sessionId, staticPort);
     await checkUnifiedDetail(cdp, sessionId, staticPort);
     homeCharts.length = 0;

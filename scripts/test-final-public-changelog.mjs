@@ -53,7 +53,7 @@ for (const phrase of ["正式公開を開始しました", "公開終了の予�
 }
 
 assert.equal(articles[0].id, "CHANGELOG_20261231", "最新entryを先頭へ掲載すること");
-for (const phrase of ["個別ページ", "リンクをコピー", "選択中", "更新版", "ダークモード"]) {
+for (const phrase of ["個別ページ", "リンクをコピー", "選択中", "更新版", "ダークモード", "30件ずつ", "薄いグレー"]) {
   assert.ok(articles[0].html.includes(phrase), `2026-12-31 entryに「${phrase}」を掲載すること`);
 }
 assert.equal(articles[1].id, "CHANGELOG_20261230");

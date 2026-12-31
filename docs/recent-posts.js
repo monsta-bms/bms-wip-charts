@@ -738,6 +738,7 @@
     const notice = document.getElementById("recentUpdateNotice");
     const counter = document.getElementById("recentCount");
     let hasNext = false;
+    let batchSize = 0;
     let searching = false;
     function showMatches() {
       const only = filter?.checked === true;
@@ -766,13 +767,13 @@
     }
     filter?.addEventListener("change", async () => {
       let count = showMatches();
-      if (!filter.checked || searching || !hasNext || count >= 10) return;
+      if (!filter.checked || searching || !hasNext || count >= batchSize) return;
       // Scan only a small batch on explicit request. Keep the site's ordinary
       // load-more / retry button and all previously loaded entries intact.
       searching = true;
       try {
         showMatches();
-        for (let page = 0; page < 3 && filter.checked && hasNext && count < 10; page++) {
+        for (let page = 0; page < 3 && filter.checked && hasNext && count < batchSize; page++) {
           const result = await window.loadCharts({ append: true });
           if (!result) break;
           hasNext = result.pagination?.hasNext === true;
@@ -825,6 +826,7 @@
         }
         if (home) {
           hasNext = context.data.pagination?.hasNext === true;
+          batchSize = Number(context.data.pagination?.pageSize) || context.charts.length;
           showMatches();
         }
       }

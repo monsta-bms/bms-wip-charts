@@ -1,5 +1,13 @@
 # テスト手順
 
+## 2026-12-31　背景の明るさと最近の投稿の30件読み込み
+
+変更対象は `docs/app.js`、`docs/changelog.html`、`docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`project-docs/SPEC.md`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`、`scripts/test-version-render-pipeline-static.js`、`site-copy/site-copy-manifest.json`、本書。
+
+1. `node scripts/test-css-browser-regression.js` を実行する。模擬APIで65件を用意し、初回30件、追加後60件、末尾65件と表示されること。30件ごとの通信、ボタンの文言、連打時の重複防止、展開の維持、更新版だけを絞り込んだ場合の取得と解除を確認する。
+2. 初版と更新版の詳細を開き、ホームと個別ページの両方で確認する。明るいテーマでは版の境目に白い帯がなく、コメントの細い罫線と版を分ける太い罫線が区別できること。3テーマの切り替え、選択行の左線、区間色、狭い画面での折り返しも確認する。
+3. 上記に加えて関連する静的試験、版の表示と進捗、公開履歴・編集用データの試験を実行する。公開後は本番の件数と「最近の投稿」の表示、版の重複、更新した配信ファイルの一致を確認する。実際の投稿が30件以下なら追加読み込みは模擬APIで試験する。
+
 ## 2026-12-31　個別ページの共通表示、版の共有、更新版の区切りとダークモード
 
 共有URLの初期表示は390×844、1520×960、1200×390で確認する。初版を含めて収まる場合は見出し、収まらない場合は曲名付きの指定版が固定ヘッダー下に表示されること。320×720では削除済みの版から別の更新版へ移るときに案内が見え、ツリーを閉じても説明が消えないこと。

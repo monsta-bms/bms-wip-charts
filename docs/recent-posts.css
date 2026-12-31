@@ -19,6 +19,7 @@ body.recent-home {
   --rc-head: #f5f7f6;
   --rc-hover: #f4f8f6;
   --rc-bg: #fff;
+  --rc-break-bg: var(--rc-hover);
   --rc-header: #343737;
   --rc-separator: #80a397;
   --rc-update-head: #e6f0eb;
@@ -34,6 +35,21 @@ body.recent-home {
   --site-header-offset: 64px;
   background: var(--rc-bg);
 }
+/* The light themes share the same version boundary. Keep the white canvas
+   opt-in and let the default reading surface stay a low-chroma cool grey. */
+html:is([data-theme="default"],:not([data-theme])) body.recent-home {
+  --rc-bg: #eff2f4;
+  --rc-hover: #e7ecee;
+  --rc-head: #e1e7ea;
+  --rc-update-head: #d8e7e3;
+  --rc-rule: #cfd8da;
+  --rc-edge: #bdcacc;
+  --rc-separator: #73958a;
+  --rc-wire: #7a9c94;
+  --rc-disabled: var(--rc-muted);
+  --progress-unpainted-bar: #b5ccc6;
+  --progress-unpainted-rail: #c2d6d1;
+}
 html[data-theme="dark"] body.recent-home {
   --rc-ink: var(--text);
   --rc-muted: var(--muted);
@@ -45,6 +61,7 @@ html[data-theme="dark"] body.recent-home {
   --rc-head: var(--surface);
   --rc-hover: var(--surface-raised);
   --rc-bg: var(--bg);
+  --rc-break-bg: var(--rc-bg);
   --rc-header: #1b2027;
   --rc-wire: #658d81;
   --rc-separator: #73978b;
@@ -240,7 +257,7 @@ html[data-theme="dark"] body.recent-home {
 .recent-home #selectedChartCardSlot .recent-summary.is-detail-target {
   /* The document already reserves the fixed header through scroll-padding. */
   scroll-margin-top: 0;
-  box-shadow: inset 0 var(--rc-break, 0px) var(--rc-bg), inset 4px 0 var(--rc-green);
+  box-shadow: inset 0 var(--rc-break, 0px) var(--rc-break-bg), inset 4px 0 var(--rc-green);
   outline: none;
 }
 #selectedChartCardSlot .rc-extra-actions .favorite-version-button { color: var(--rc-green); }
@@ -358,7 +375,7 @@ html[data-theme="dark"] body.recent-home {
   display: grid;
   place-items: center;
   color: #161819;
-  background: white;
+  background: var(--rc-bg);
   font: bold 14px var(--rc-font);
 }
 .rc-logo img { width: 100%; height: 100%; display: block; object-fit: contain; }
@@ -375,7 +392,7 @@ html[data-theme="dark"] body.recent-home {
   place-items: center;
   border: 1px solid var(--rc-edge);
   border-radius: 5px;
-  background: white;
+  background: var(--rc-bg);
   box-shadow: none;
 }
 .rc-ir-unavailable { color: var(--rc-muted); background: transparent; }
@@ -860,7 +877,7 @@ html[data-theme="dark"] .rc-logo-stellaverse img { filter: brightness(1.25) drop
 .rc-branch.rc-expanded > .recent-summary {
   --rc-break: 8px;
   padding-top: calc(10px + var(--rc-break));
-  box-shadow: inset 0 var(--rc-break) var(--rc-bg);
+  box-shadow: inset 0 var(--rc-break) var(--rc-break-bg);
 }
 :is(.rc-supplement,.rc-unavailable,.rc-inline:not([hidden]),.rc-branch.rc-expanded) + .rc-branch > .recent-summary::before,
 .rc-branch.rc-expanded > .recent-summary::before {

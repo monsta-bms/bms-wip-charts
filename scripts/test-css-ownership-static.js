@@ -218,7 +218,7 @@ check("changed public UI, comment, and progress assets use their release cache k
   assert.doesNotMatch(sources.listHtml, /progress-style-r4b2f-01|detail-theme-r4b2e-01|favorite-theme-r4b2d-01|css-cleanup-r4b2a-01/);
   assert.equal((sources.index.match(/version-comment-progress-01/g) || []).length, 2);
   assert.equal((sources.index.match(/completed-parent-access-01/g) || []).length, 1);
-  assert.match(sources.index, /\.\/app\.js\?v=recycle-ui-20261230/);
+  assert.match(sources.index, /\.\/app\.js\?v=recent-30-20261231/);
   assert.match(sources.index, /\.\/submission-status-ui\.js\?v=append-completion-radio-01/);
   assert.match(sources.index, /\.\/branch-append-ui\.js\?v=recycle-ui-20261230/);
   assert.equal((sources.listHtml.match(/version-comment-progress-01/g) || []).length, 0);
@@ -232,10 +232,10 @@ check("changed public UI, comment, and progress assets use their release cache k
   for (const file of ["post-form-review-ui.js", "post-form-error-ui.js", "chart-metadata-extract.js", "zip-bms-reader.js", "tree-progress-polish.css"]) {
     assert.ok(sources.index.includes("./" + file + "?v=recycle-ui-20261230"), file);
   }
-  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 16);
+  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 15);
   assert.match(sources.index, /\.\/post-form-ui\.js\?v=post-start-20261230/);
   for (const file of ["recent-posts.css", "recent-posts.js"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=version-view-20261231"), file);
+    assert.ok(sources.index.includes("./" + file + "?v=recent-30-20261231"), file);
   }
   assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 7);
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 1);
@@ -612,7 +612,7 @@ check("reviewed production JavaScript set includes recent posts, IR and ZIP reso
   assert.equal(productionJsFiles.length, 38);
   assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
   assert.equal(sha256(sources.progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
-  assert.equal(sha256(productionJsAggregate), "8175f365e30e386ef96206a2a2741b96044ece8a382256253045ed2c780322db");
+  assert.equal(sha256(productionJsAggregate), "367c1845db5be3b2d92be46656a6f597a085070c4245e37f76dfe861a57b6aaf");
 });
 
 check("all known CSS issues are documented as resolved", () => {

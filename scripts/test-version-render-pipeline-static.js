@@ -59,7 +59,7 @@ check("model, link, action, pipeline, and app load in contract order", () => {
     "./version-link-ui.js?v=public-ui-refinement-01",
     "./version-action-ui.js?v=recycle-ui-20261230",
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
-    "./app.js?v=recycle-ui-20261230"
+    "./app.js?v=recent-30-20261231"
   ].map((src) => indexSources.indexOf(src));
   assert.ok(ordered.every((index) => index >= 0));
   assert.deepEqual(ordered, [...ordered].sort((left, right) => left - right));
@@ -80,7 +80,7 @@ check("model, link UI, and Action UI precede every index renderer consumer", () 
   const actionIndex = indexSources.indexOf("./version-action-ui.js?v=recycle-ui-20261230");
   const consumers = [
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
-    "./app.js?v=recycle-ui-20261230",
+    "./app.js?v=recent-30-20261231",
     "./progress-thumbnail-list.js?v=progress-colors-20261230",
     "./branch-append-ui.js?v=recycle-ui-20261230",
     "./branch-tree-list.js?v=recycle-ui-20261230",
@@ -303,7 +303,7 @@ check("HTML IDs remain unique", () => {
   assert.deepEqual(duplicateIds(listHtml), []);
 });
 check("changed scripts use their reviewed release cache keys", () => {
-  assert.ok(indexSources.includes("./app.js?v=recycle-ui-20261230"), "app.js cache key mismatch");
+  assert.ok(indexSources.includes("./app.js?v=recent-30-20261231"), "app.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=progress-colors-20261230"), "progress-thumbnail-list.js cache key mismatch");
   assert.ok(indexSources.includes("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"));
   assert.ok(indexSources.includes("./chart-detail-link.js?v=version-view-20261231"));

@@ -82,7 +82,7 @@ const postStateUi = {
   appendCompletedChoiceInitialized: false
 };
 
-const recentChartCount = 10;
+const recentChartCount = 30;
 const maxDifficultyNumber = 25;
 const densityCanvasHeight = 120;
 const defaultBpm = 130;
