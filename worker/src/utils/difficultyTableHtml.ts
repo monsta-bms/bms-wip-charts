@@ -46,51 +46,51 @@ const COPY_SCRIPT_HASH = "sha256-7WD5piA/9yyF5ky3Hd3/93sCRgqBpJl/Ma4iiP9Y0zM=";
 const PAGE_STYLE = `
 :root {
   color-scheme: light;
-  --page-bg: #f4f5f5;
-  --header-bg: #e2e7e5;
-  --surface: #ffffff;
-  --table-head: #f2f4f4;
-  --row: #ffffff;
-  --row-alt: #f6f7f7;
-  --row-hover: #eef2f1;
-  --text: #111820;
-  --muted: #47525a;
-  --border: #d3d7d9;
-  --link: #075fd8;
-  --link-hover: #0049a8;
-  --focus: #0b6bce;
-  --level-bg: #293330;
+  --page-bg: #eff2f4;
+  --header-bg: #343737;
+  --surface: #f6f8f9;
+  --table-head: #e7ecee;
+  --row: var(--page-bg);
+  --row-alt: #eaeeef;
+  --row-hover: #e0eae7;
+  --text: #292d2d;
+  --muted: #5c6564;
+  --border: #cfd8da;
+  --edge: #bdcacc;
+  --link: #04583d;
+  --link-hover: #064b36;
+  --focus: var(--link);
+  --level-bg: #d8e7e3;
+  --action: #086749;
+  --gutter: clamp(22px, 3vw, 48px);
 }
 html[data-theme="white"] {
-  --page-bg: #ffffff;
-  --header-bg: #f1f4f3;
-  --table-head: #f7f8f8;
+  --page-bg: #fff;
+  --surface: #fff;
+  --table-head: #f5f7f6;
   --row-alt: #f8f9f9;
-  --row-hover: #f0f3f2;
-  --text: #0e151b;
-  --muted: #4b565d;
-  --border: #d9dcde;
-  --link: #005cc7;
-  --link-hover: #00428f;
-  --focus: #0069d9;
-  --level-bg: #39423f;
+  --row-hover: #eef5f2;
+  --border: #dfe4e2;
+  --edge: #cdd4d1;
+  --level-bg: #e6f0eb;
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --page-bg: #121619;
-  --header-bg: #1d2426;
-  --surface: #191f22;
-  --table-head: #20272a;
-  --row: #191f22;
-  --row-alt: #1d2427;
-  --row-hover: #252e32;
-  --text: #eef2f4;
-  --muted: #b5bec3;
-  --border: #3e474c;
-  --link: #8fc3ff;
-  --link-hover: #c2ddff;
-  --focus: #75baff;
-  --level-bg: #303b38;
+  --page-bg: #14171c;
+  --header-bg: #1b2027;
+  --surface: #12151a;
+  --table-head: #1b1f25;
+  --row: #14171c;
+  --row-alt: #191e24;
+  --row-hover: #20252d;
+  --text: #e9ecf1;
+  --muted: #b4bdc9;
+  --border: #343b44;
+  --edge: #47525e;
+  --link: #7dcfb0;
+  --link-hover: #9be2c8;
+  --level-bg: #2b343e;
+  --action: #097354;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { min-width: 0; background: var(--page-bg); }
@@ -100,10 +100,10 @@ body {
   min-height: 100vh;
   background: var(--page-bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  line-height: 1.45;
+  font-family: "Noto Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  line-height: 1.5;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: clamp(15px, 1.05vw, 16px);
 }
 a { color: var(--link); text-underline-offset: .18em; }
 a:hover { color: var(--link-hover); }
@@ -122,99 +122,183 @@ a:focus-visible, summary:focus-visible, input:focus-visible, button:focus-visibl
   transform: translateY(-180%);
 }
 .skip-link:focus { transform: none; }
-.page-header { background: var(--header-bg); border-bottom: 1px solid var(--border); }
+.page-header { position: sticky; top: 0; z-index: 5; background: var(--header-bg); }
 .page-header-inner, .page-main, .page-footer {
-  width: min(100%, 1500px);
-  margin: 0 auto;
-  padding-inline: clamp(.75rem, 2.4vw, 2rem);
+  width: min(1500px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
 }
-.page-header-inner { display: grid; gap: .4rem; padding-block: .7rem; }
-h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
-.switches { margin-top: .45rem; }
-.header-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .45rem; }
-.switch-group { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-.switch-label { margin-right: .25rem; color: var(--muted); font-size: .8rem; font-weight: 700; }
-.switch-link {
+.page-header-inner {
+  position: relative;
+  min-height: 56px;
+  padding: 0 .5em .22em;
+  display: flex;
+  align-items: center;
+  gap: clamp(20px,2vw,38px);
+  font-size: clamp(13px, 1.076vw, 17px);
+}
+.page-header a, .page-header button {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: .3rem .5rem;
-  border-bottom: 2px solid transparent;
-  font-size: .9rem;
-  font-weight: 600;
-}
-.home-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: .35rem .65rem;
-  border: 1px solid var(--border);
-  border-radius: .35rem;
-  background: var(--surface);
-  font-size: .84rem;
-  font-weight: 750;
-}
-.switch-link[aria-current] {
-  border-bottom-color: currentColor;
-  color: var(--text);
+  color: white;
   text-decoration: none;
+  font-size: 15px;
+  font-weight: 550;
+  white-space: nowrap;
+  min-height: 44px;
 }
-.page-main { padding-block: .75rem 1.5rem; }
-.intro {
-  margin-bottom: .8rem;
-  padding: .6rem .75rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
+.page-header :is(a,button):focus-visible { outline-color: white; }
+.page-header .home-link {
+  margin-right: auto;
+  gap: .56em;
+  min-height: 44px;
+  font-size: clamp(21px,1.58vw,24px);
+  letter-spacing: -.035em;
+  line-height: 1.25;
+  font-weight: 650;
 }
-.intro h2 { margin: 0 0 .3rem; font-size: 1.15rem; }
-.intro p { margin: 0; color: var(--muted); }
-.stats { display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin-top: .4rem; font-size: .9rem; }
-.stats strong { color: var(--text); }
+.home-link svg { width: 1.68em; height: .98em; transform: scaleX(1.3); }
+.switches { display: flex; gap: clamp(14px,2.25vw,42px); align-items: center; }
+.switches a:hover, .theme-options a:hover { text-decoration: underline; text-underline-offset: .3em; }
+.page-header a[aria-current] { color: #b4e7d3; box-shadow: inset 0 -2px #99d9bf; }
+.page-header .post-link {
+  justify-content: center;
+  background: #086a4a;
+  min-width: 112px;
+  min-height: 38px;
+  border-radius: 6px;
+  font-weight: 590;
+}
+.page-header .post-link:hover { background: #087c56; }
+.page-header button {
+  cursor: pointer;
+  justify-content: center;
+  font-family: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: 36px;
+}
+.page-header button:hover { background: #ffffff14; }
+.theme-options { display: flex; gap: 16px; align-items: center; }
+.mobile-panel {
+  inset: 56px max(var(--gutter), (100% - 1500px) / 2) auto auto;
+  margin: 0;
+  border: 0;
+  padding: 6px 18px 14px;
+  background: var(--header-bg);
+  box-shadow: 0 8px 16px #0002;
+  max-height: calc(100dvh - 70px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mobile-panel .switches, .page-header .mobile-menu { display: none; }
+@media (max-width: 1220px) {
+  .page-header-inner { gap: 1.6vw; }
+  .switches { gap: 1.8vw; }
+}
+@media (max-width: 1024px) {
+  :root { --gutter: 20px; }
+  .page-header-inner { min-height: 62px; padding: 0; gap: 12px; }
+  .page-header-inner > .switches, .page-header .theme-menu { display: none; }
+  .page-header .mobile-menu { display: inline-flex; font-size: 24px; width: 44px; }
+  .mobile-panel { top: 62px; width: min(340px,100% - 2 * var(--gutter)); }
+  .mobile-panel .switches { display: grid; grid-template-columns: repeat(2,1fr); gap: 0 16px; }
+  .mobile-panel .switches a { border-top: 1px solid #53585a; justify-content: center; min-height: 48px; }
+  .mobile-panel .theme-options {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0 0;
+    border-top: 1px solid #53585a;
+  }
+}
+/* In older browsers keep the links inline so the table needs no menu script. */
+@supports not selector(:popover-open) {
+  .page-header { position: static; }
+  .page-header-inner { flex-wrap: wrap; }
+  .page-header .theme-menu, .page-header .mobile-menu { display: none; }
+  .page-header .mobile-panel { width: 100%; padding: 0; max-height: none; box-shadow: none; }
+  .theme-options { justify-content: end; }
+}
+@media (max-width: 769px) {
+  :root { --gutter: 16px; }
+  .page-header .home-link { font-size: 20px; gap: 9px; }
+  .page-header .post-link { min-width: 100px; }
+}
+@media (max-width: 579px) {
+  :root { --gutter: 14px; }
+  .page-header-inner { min-height: 56px; gap: 4px; }
+  .page-header .home-link { font-size: clamp(16px,4.9vw,21px); gap: 6px; }
+  .home-link svg { width: 1.35em; }
+  .page-header .post-link { font-size: 14px; min-width: 88px; min-height: 40px; }
+  .page-header .mobile-menu { width: 36px; }
+  .mobile-panel { top: 56px; }
+}
+@media (max-width: 375px) {
+  :root { --gutter: 10px; }
+  .page-header-inner { gap: 2px; }
+  .page-header .home-link { font-size: clamp(15px,4.3vw,16px); gap: 4px; }
+  .page-header .post-link { min-width: 73px; font-size: 13px; }
+}
+.page-main { padding-block: 24px; scroll-margin-top: 68px; }
+.intro { margin-bottom: 24px; }
+.intro p { margin: .6rem 0 .9rem; color: var(--muted); line-height: 1.7; font-size: .94rem; }
+h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight: 650; }
+.intro-title, .stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.stats { color: var(--muted); font-size: .9rem; }
+.stats strong { color: var(--text); font-weight: 600; }
 .table-import {
   display: flex;
-  gap: .35rem .65rem;
+  gap: .45rem .85rem;
   flex-wrap: wrap;
   align-items: center;
-  margin-top: .5rem;
-  font-size: .9rem;
+  padding: .75rem 1rem;
+  font-size: .94rem;
+  background: var(--table-head);
+  border-block: 1px solid var(--edge);
 }
-.table-import label { font-weight: 700; }
+.table-import label { font-weight: 600; }
 .table-import input, .table-import button {
   font: inherit;
   color: var(--text);
-  background: var(--row-alt);
-  border: 1px solid var(--border);
-  border-radius: .25rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
   min-width: 0;
   min-height: 44px;
-  padding: .45rem .6rem;
+  padding: .45rem .7rem;
 }
-.table-import input { flex: 1 1 24rem; }
+.table-import input { flex: 1 1 18rem; }
 .table-import button {
-  color: var(--link);
-  border-color: currentColor;
-  background: var(--surface);
+  color: white;
+  border-color: var(--action);
+  background: var(--action);
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
-.table-import button:hover { background: var(--row-hover); color: var(--link-hover); }
+.table-import button:hover, .cell-download .action-link:hover { background: #075b42; }
 .table-import [role="status"]:not(:empty) { flex-basis: 100%; }
 .table-import [role="status"]:empty { display: none; }
 @media (max-width: 760px) {
+  .page-main { padding-top: 18px; }
+  .table-import { padding: .6rem; gap: .5rem; }
   .table-import input { order: 1; flex-basis: 100%; }
-  .table-import button { margin-left: auto; }
+  .table-import button { margin-left: auto; font-size: .875rem; }
   .table-import [role="status"] { order: 2; }
 }
-.level-section { margin-top: .9rem; scroll-margin-top: .75rem; }
+.level-section { margin-top: 1.3rem; scroll-margin-top: 76px; }
 .level-heading {
   margin: 0;
   padding: .35rem .65rem;
   background: var(--level-bg);
-  color: #ffffff;
+  border-block: 1px solid var(--edge);
+  color: var(--link);
   font-size: 1rem;
-  line-height: 1.35;
+  line-height: 1.5;
+  font-weight: 650;
+  scroll-margin-top: 76px;
 }
-.table-shell { min-width: 0; border: 1px solid var(--border); border-top: 0; background: var(--surface); }
+.table-shell { min-width: 0; border-bottom: 1px solid var(--edge); }
 .difficulty-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .difficulty-table caption {
   position: absolute !important;
@@ -232,19 +316,20 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
   padding: .4375rem .5625rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
   overflow-wrap: anywhere;
   word-break: normal;
 }
 .difficulty-table tbody tr:last-child td { border-bottom: 0; }
-.difficulty-table th { padding-block: .5rem; background: var(--table-head); font-size: .875rem; font-weight: 650; }
+.difficulty-table th { padding-block: .5rem; background: var(--table-head); color: var(--muted); font-size: .875rem; font-weight: 550; }
 .difficulty-table th:nth-last-child(-n+2) { text-align: center; }
 .difficulty-table tbody .chart-row:nth-child(odd) { background: var(--row); }
 .difficulty-table tbody .chart-row:nth-child(even) { background: var(--row-alt); }
 @media (hover: hover) { .difficulty-table tbody .chart-row:hover { background: var(--row-hover); } }
-.cell-difficulty { font-weight: 800; white-space: nowrap; }
-.title-link { font-weight: 500; text-decoration: underline; }
-.cell-authors { color: var(--muted); }
+.cell-difficulty { color: var(--link); font-weight: 650; white-space: nowrap; }
+.title-link { color: var(--text); font-weight: 650; text-decoration: underline; text-decoration-color: var(--edge); }
+.title-link:hover { text-decoration-color: currentColor; }
+.cell-artist { color: var(--muted); }
 .comment-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; }
 .original-difficulty { color: var(--muted); font-size: .875rem; white-space: nowrap; }
 .row-comment { display: inline-block; }
@@ -256,8 +341,8 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
   min-height: 40px;
   padding: .25rem .5rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  border-radius: 5px;
+  background: transparent;
   color: var(--link);
   cursor: pointer;
   font-size: 1.05rem;
@@ -287,10 +372,18 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
   padding: .25rem .5rem;
   border: 0;
   background: none;
-  font-size: .85rem;
-  font-weight: 700;
+  font-size: .9rem;
+  font-weight: 600;
 }
 .action-link:hover { text-decoration-thickness: 2px; }
+.cell-download .action-link {
+  background: var(--action);
+  color: white;
+  min-width: 54px;
+  min-height: 36px;
+  text-decoration: none;
+  border-radius: 6px;
+}
 .missing { color: var(--muted); }
 .mobile-label { display: none; color: var(--muted); font-size: .75rem; font-weight: 800; }
 .empty-state, .error-state {
@@ -310,7 +403,7 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
   col.col-authors { width: 15%; }
   col.col-comment { width: 16%; }
   col.col-origin, col.col-download { width: 4.5rem; }
-  .cell-origin, .cell-download { padding-inline: .25rem; text-align: center; }
+  .difficulty-table :is(.cell-origin, .cell-download) { padding-inline: .25rem; text-align: center; }
   .difficulty-table th:nth-last-child(-n+2) { white-space: nowrap; padding-inline: .25rem; }
 }
 @media (max-width: 959px) {
@@ -352,20 +445,22 @@ h1 { margin: 0; font-size: clamp(1.4rem, 2.8vw, 2rem); line-height: 1.2; }
   .cell-download { grid-area: download; }
   .mobile-label { display: block; margin-bottom: .1rem; }
   .switch-link, .action-link, .row-comment summary { min-width: 44px; min-height: 44px; }
+  .cell-download .action-link, .cell-origin .action-link { width: 100%; min-height: 44px; }
+  .cell-origin .action-link { border: 1px solid var(--edge); border-radius: 6px; }
 }
 @media (max-width: 599px) {
-  .page-header-inner, .page-main, .page-footer { padding-inline: .65rem; }
   .difficulty-table tr {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "difficulty difficulty"
-      "title title"
-      "artist artist"
-      "authors authors"
-      "comment comment"
-      "origin download";
+    grid-template-columns: minmax(5.2rem, .7fr) minmax(0, 1.3fr);
+    gap: .65rem .6rem;
+    padding: .8rem .35rem;
   }
-  .cell-origin, .cell-download { display: flex !important; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; }
+  .cell-title .mobile-label, .cell-difficulty .mobile-label { display: none; }
+  .cell-title { font-size: 1rem; }
+  .difficulty-table .cell-comment { display: flex; align-items: baseline; gap: .75rem; }
+  .cell-comment .mobile-label { flex: none; }
+  .comment-summary { min-width: 0; }
+  .row-comment { max-width: 100%; }
+  .cell-origin .mobile-label, .cell-download .mobile-label { display: inline; margin-right: .35rem; }
 }`;
 
 export function getDifficultyTableHtmlTheme(request: Request): DifficultyTableHtmlTheme {
@@ -449,11 +544,8 @@ function levelSectionId(level: string): string {
   return /^\d+$/u.test(level) ? `level-${level}-heading` : "level-other-heading";
 }
 
-function renderHomeLink(): string {
-  return `<a class="home-link" href="${PUBLIC_SITE_HOME_URL}">← リサイクルセンターへ戻る</a>`;
-}
-
-function renderSwitches(table: DifficultyTableHtmlDefinition, theme: DifficultyTableHtmlTheme): string {
+// The table must stay usable without site JavaScript, including on a 503 page.
+function renderPageHeader(table: DifficultyTableHtmlDefinition, theme: DifficultyTableHtmlTheme): string {
   const tableLink = (id: DifficultyTableHtmlDefinition["id"], label: string) => {
     const current = id === table.id ? ' aria-current="page"' : "";
     return `<a class="switch-link" href="/difficulty-tables/${id}?theme=${theme}"${current}>${label}</a>`;
@@ -462,21 +554,32 @@ function renderSwitches(table: DifficultyTableHtmlDefinition, theme: DifficultyT
     const current = value === theme ? ' aria-current="page"' : "";
     return `<a class="switch-link" href="/difficulty-tables/${table.id}?theme=${value}"${current}>${label}</a>`;
   };
-  return `<div class="header-navigation">
-      <div class="switches">
-      <nav class="switch-group" aria-label="難易度表の切替">
-        <span class="switch-label">難易度表</span>
+  const navigation = `<nav class="switches" aria-label="共通ナビゲーション">
         ${tableLink("rc-star", "RC★")}
         ${tableLink("rc-double-star", "RC★★")}
-      </nav>
-      </div>
-      <nav class="switch-group" aria-label="テーマの切替">
-        <span class="switch-label">テーマ</span>
+        <a href="${PUBLIC_SITE_HOME_URL}guide.html">使い方</a>
+        <a href="${PUBLIC_SITE_HOME_URL}list.html">投稿一覧</a>
+        <a href="${PUBLIC_SITE_HOME_URL}changelog.html">更新履歴</a>
+        <a href="${PUBLIC_SITE_HOME_URL}links.html">他サイト</a>
+      </nav>`;
+  const themes = `<nav class="theme-options" aria-label="テーマの切替">
         ${themeLink("white", "ホワイト")}
         ${themeLink("default", "デフォルト")}
         ${themeLink("dark", "ダーク")}
-      </nav>
-    </div>`;
+      </nav>`;
+  return `<header class="page-header">
+    <div class="page-header-inner">
+      <a class="home-link" aria-label="リサイクルセンターへ戻る" href="${PUBLIC_SITE_HOME_URL}">
+        <svg aria-hidden="true" viewBox="0 0 32 26" fill="currentColor"><path d="M0 21h4v5H0zm7-5h4v10H7zm7-5h4v15h-4zm7-5h4v20h-4zm7-6h4v26h-4z"/></svg>リサイクルセンター</a>
+      ${navigation}
+      <button type="button" class="theme-menu" popovertarget="table-menu" aria-label="テーマの切替" title="テーマの切替">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1a11 11 0 0 0 0 22z" fill="currentColor"/></svg>
+      </button>
+      <a class="post-link" href="${PUBLIC_SITE_HOME_URL}index.html#post">差分を投稿</a>
+      <button type="button" class="mobile-menu" popovertarget="table-menu" aria-label="メニュー">☰</button>
+      <div class="mobile-panel" id="table-menu" popover="auto">${navigation}${themes}</div>
+    </div>
+  </header>`;
 }
 
 function renderMissing(): string {
@@ -499,7 +602,7 @@ function renderModelRow(model: DifficultyTableViewModel, request: Request): stri
     ? `<a class="action-link" href="${escapeHtml(downloadUrl)}" aria-label="${escapeHtml(`${displayTitle}の譜面ファイルをダウンロード`)}">DL</a>`
     : renderMissing();
   const commentDetails = model.postComment
-    ? `<details class="row-comment"><summary aria-label="コメント" title="コメントを表示">💬</summary><div class="comment-body">${escapeHtml(model.postComment)}</div></details>`
+    ? `<details class="row-comment"><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4.8 17A9 9 0 0 1 2 10.8C2 6 6.5 2.5 12 2.5s10 3.5 10 8.3-4.5 8.4-10 8.4a12 12 0 0 1-3-.4L3 22z"/></svg></summary><div class="comment-body">${escapeHtml(model.postComment)}</div></details>`
     : "";
   return `<tr class="chart-row" role="row">
           <td role="cell" class="cell-difficulty" data-label="難易度"><span class="mobile-label" aria-hidden="true">難易度</span>${escapeHtml(model.levelLabel)}</td>
@@ -572,24 +675,20 @@ export function buildDifficultyTableHtml(input: DifficultyTableHtmlInput): strin
   });
   const content = sections.length > 0
     ? sections.join("\n    ")
-    : `<div class="empty-state"><p>現在、この難易度に掲載されている譜面はありません。</p><p>${renderHomeLink()} <a class="home-link" href="${PUBLIC_SITE_HOME_URL}list.html">投稿一覧を見る</a></p></div>`;
+    : `<div class="empty-state"><p>現在、この難易度に掲載されている譜面はありません。</p><p><a href="${PUBLIC_SITE_HOME_URL}list.html">投稿一覧を見る</a></p></div>`;
   return `<!doctype html>
 <html lang="ja" data-theme="${input.theme}">
 ${renderHead(input.request, input.table, input.theme)}
 <body>
   <a class="skip-link" href="#main-content">本文へ移動</a>
-  <header class="page-header">
-    <div class="page-header-inner">
-      ${renderHomeLink()}
-      <h1>${escapeHtml(input.table.name)}</h1>
-      ${renderSwitches(input.table, input.theme)}
-    </div>
-  </header>
+  ${renderPageHeader(input.table, input.theme)}
   <main class="page-main" id="main-content">
     <section class="intro" aria-labelledby="table-description-heading">
-      <h2 id="table-description-heading">この難易度表について</h2>
+      <div class="intro-title">
+        <h1 id="table-description-heading">${escapeHtml(input.table.symbol)} 難易度表</h1>
+        <div class="stats" aria-label="掲載状況"><strong>全${input.models.length}譜面</strong><span>最終更新：${formatJstTimestamp(latestUpdatedAt)}</span></div>
+      </div>
       <p>完成版と完成済み没譜面を掲載しています。曲名はBMS-IR、原曲は本体・原曲配布先、DLは差分ファイル、コメントは投稿者コメントです。</p>
-      <div class="stats" aria-label="掲載状況"><strong>全${input.models.length}譜面</strong><span>最終更新：${formatJstTimestamp(latestUpdatedAt)}</span></div>
       <div class="table-import">
         <label for="table-import-url">${escapeHtml(input.table.symbol)} 登録URL</label>
         <input id="table-import-url" type="text" readonly value="${escapeHtml(absoluteUrl(input.request, `/difficulty-tables/${input.table.id}`))}">
@@ -615,8 +714,8 @@ export function buildDifficultyTableErrorHtml(
 <html lang="ja" data-theme="${theme}">
 ${renderHead(request, table, theme)}
 <body>
+  ${renderPageHeader(table, theme)}
   <main class="page-main" id="main-content">
-    <p>${renderHomeLink()}</p>
     <div class="error-state" role="alert">
       <h1>難易度表を読み込めませんでした。</h1>
       <p>時間を置いて、<a href="${escapeHtml(request.url)}">このページを再読み込み</a>してください。</p>

@@ -44,15 +44,15 @@ check("RC links remain separate in the public header", () => {
 });
 check("header uses the accepted guide and post labels", () => {
   assert.match(sources.header, /label: "\\u4f7f\\u3044\\u65b9"/u);
-  assert.match(sources.header, /label: "\\u6295\\u7a3f\\u3059\\u308b"/u);
+  assert.match(sources.header, /label: "\\u5dee\\u5206\\u3092\\u6295\\u7a3f"/u);
 });
 check("public pages share the related-sites link and navigation assets", () => {
   const directory = read("docs/links.html");
   assert.match(sources.header, /key: "links", label: "\\u4ed6\\u30b5\\u30a4\\u30c8", href: pageUrl\("links\.html"\)/u);
   assert.match(directory, /data-site-header data-current-page="links"/u);
   for (const html of [sources.index, sources.listHtml, sources.guide, sources.changelog, directory]) {
-    assert.ok(html.includes("./site-header.js?v=related-sites-01"));
-    assert.ok(html.includes("./site-header.css?v=related-sites-01"));
+    assert.ok(html.includes("./site-header.js?v=unified-pages-20261231"));
+    assert.ok(html.includes("./site-header.css?v=unified-pages-20261231"));
     assert.ok(html.includes("./theme-controller.js"));
   }
 });
@@ -72,7 +72,7 @@ check("related sites have named and described direct links", () => {
 check("theme control is labeled テーマ", () => assert.match(sources.theme, /labelText\.textContent = "テーマ"/u));
 check("responsive menu closes above 1024px", () => assert.match(sources.header, /window\.innerWidth > 1024/u));
 check("current navigation has color and underline", () => {
-  assert.match(sources.headerCss, /\.site-navigation a\[aria-current\][^{]*\{[^}]*border-bottom-color: var\(--primary\);[^}]*color: var\(--primary\);/su);
+  assert.match(sources.headerCss, /\.site-navigation a\[aria-current\][^{]*\{[^}]*color: #b4e7d3;[^}]*box-shadow: inset 0 -2px #99d9bf;/su);
 });
 check("recent charts lead the home page and explain the service", () => {
   assert.match(sources.index, /<h1 id="listTitle">最近の投稿<\/h1>/u);
@@ -272,24 +272,24 @@ check("comment and action assets share a release cache key", () => {
   assert.match(sources.index, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
   assert.match(sources.index, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
   for (const asset of ["style.css", "list.css", "version-comment-ui.css"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "unified-pages-20261231" : "recycle-ui-20261230"}`, "u"));
   }
   assert.match(sources.listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
   assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
   assert.match(sources.index, /\.\/list-ui-refresh\.css\?v=recycle-ui-20261230/u);
-  assert.match(sources.listHtml, /\.\/list\.js\?v=recycle-ui-20261230/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=unified-pages-20261231/u);
 });
 check("guide and changelog share the widened content measure", () => assert.match(sources.headerCss, /\.content-page \{\s*max-width: min\(100%, 114ch\);/u));
-check("RC header has top, title, switch and theme", () => {
+check("RC header precedes the table title and includes home, navigation and theme", () => {
   const template = sources.rc.slice(sources.rc.indexOf('<header class="page-header">'), sources.rc.indexOf('</header>') + 9);
-  assert.ok(template.indexOf("renderHomeLink") < template.indexOf("<h1"));
-  assert.ok(template.indexOf("<h1") < template.indexOf("renderSwitches"));
+  assert.match(template, /class="home-link"[\s\S]*\$\{navigation\}[\s\S]*\$\{themes\}/u);
+  assert.match(sources.rc, /renderPageHeader\(input.table, input.theme\)[\s\S]*?<h1 id="table-description-heading">/u);
   assert.match(sources.rc, /aria-label="テーマの切替"/u);
 });
 check("RC uses accepted intro and action labels", () => {
   assert.match(sources.rc, /完成版と完成済み没譜面を掲載しています。/u);
   assert.match(sources.rc, />原曲<\/a>/u);
-  assert.match(sources.rc, /<summary aria-label="コメント" title="コメントを表示">💬<\/summary>/u);
+  assert.match(sources.rc, /<summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
 });
 check("RC comment icon exposes hover focus and active states", () => {
   assert.match(sources.rc, /\.row-comment summary:hover/u);

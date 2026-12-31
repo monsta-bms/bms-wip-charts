@@ -427,6 +427,8 @@
     const uiModel = buildSharedVersionUiModel(item, { hasProgressMap: true });
     const progress = uiModel?.progress?.value ?? 0;
     const completedProgressTone = uiModel?.progress?.completedTone === true;
+    const finished = uiModel?.canShowActions === true &&
+      (uiModel.progress.state === "rejected_completed" || progress === 100);
     const linkUi = window.BmsVersionLinkUi;
     const canBuildLinks = typeof linkUi?.createOriginLink === "function"
       && typeof linkUi?.createDownloadControl === "function"
@@ -480,7 +482,7 @@
     detailUrl.hash = "list";
 
     return `
-      <article class="compact-version-row${hasComment ? " has-comment" : ""}" data-version-id="${escapeHtml(item.versionId || "")}">
+      <article class="compact-version-row${hasComment ? " has-comment" : ""}" data-finished="${finished}" data-version-id="${escapeHtml(item.versionId || "")}">
         <div class="compact-date-cell">
           <time class="compact-date" datetime="${escapeHtml(displayedAt.datetime)}" title="${escapeHtml(displayedAt.full)}">${escapeHtml(displayedAt.short)}</time>
           ${relativeTimeBadge}

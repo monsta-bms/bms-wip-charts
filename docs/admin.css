@@ -12,7 +12,6 @@
 
 body {
   margin: 0;
-  min-width: 320px;
 }
 
 button,
@@ -781,7 +780,7 @@ html[data-theme="dark"] .admin-version-status-preview {
   border-color: #9b4054;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
   .admin-list-header,
   .admin-withdrawal-list-header,
   .admin-cleanup-list-header,
@@ -884,4 +883,70 @@ html[data-theme="dark"] .admin-version-status-preview {
   .admin-dialog-summary {
     grid-template-columns: 1fr;
   }
+}
+
+/* Keep administration separate from public navigation, with the same reading surface. */
+body .admin-shell {
+  max-width: none;
+  padding: 0 0 36px;
+  overflow-wrap: anywhere;
+}
+.admin-shell > :not(.admin-header) { width: var(--rc-width); margin-inline: auto; }
+.admin-shell .admin-header {
+  padding: 7px calc((100% - var(--rc-width)) / 2);
+  min-height: 56px;
+  background: var(--rc-header);
+  gap: 14px;
+  color: white;
+}
+.admin-header > div:first-child { display: flex; gap: 16px; align-items: center; }
+.admin-header .admin-kicker {
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  font-weight: 650;
+  font-size: clamp(18px,1.58vw,24px);
+}
+.admin-header .admin-kicker::before {
+  content: "";
+  width: 1.6em;
+  height: 1em;
+  background: url("./recent/mark.svg") center/contain no-repeat;
+  filter: brightness(0) invert(1);
+}
+.admin-header h1 { font-size: 1.1rem; margin: 0; border-left: 1px solid #899592; padding-left: 16px; }
+.admin-header :is(.theme-control-field,.admin-environment) { color: white; }
+.admin-header .admin-environment { background: transparent; border: 0; }
+.admin-header .theme-control { padding: 0; border: 0; }
+.admin-shell :is(.admin-auth,.admin-queue) {
+  border: 0;
+  border-top: 1px solid var(--rc-edge);
+  box-shadow: none;
+  border-radius: 0;
+  background: var(--rc-bg);
+}
+.admin-shell .admin-auth { background: var(--rc-hover); border-bottom: 1px solid var(--rc-edge); }
+.admin-shell :is(.admin-auth h2,.admin-queue h2) { font-size: 1.1rem; font-weight: 650; }
+.admin-shell :is(.admin-auth,.admin-queue) p { font-size: .875rem; }
+.admin-shell .admin-queue-header { flex-wrap: wrap; }
+.admin-shell .admin-queue-header > div { min-width: 0; }
+.admin-shell :is(.admin-withdrawal-list-header,.admin-list-header,.admin-ban-log-header,.admin-cleanup-list-header,.admin-ban-list-header) {
+  color: var(--rc-muted);
+  background: var(--rc-head);
+  border-color: var(--rc-edge);
+}
+@media (max-width: 860px) {
+  .admin-header .admin-environment, .admin-header .theme-control-label { display: none; }
+  .admin-header .theme-control-select { min-width: 0; min-height: 44px; }
+  .admin-shell .admin-auth { align-items: stretch; flex-direction: column; gap: 12px; }
+  .admin-auth-form { min-width: 0; }
+}
+@media (max-width: 620px) {
+  .admin-header > div:first-child { flex-direction: column; align-items: start; gap: 0; }
+  .admin-header .admin-kicker { font-size: .83rem; gap: 6px; }
+  .admin-header .admin-kicker::before { display: none; }
+  .admin-header h1 { padding-left: 0; border: 0; }
+  .admin-header .theme-control-select { max-width: 38vw; }
+  .admin-shell .admin-pagination { flex-wrap: wrap; }
 }

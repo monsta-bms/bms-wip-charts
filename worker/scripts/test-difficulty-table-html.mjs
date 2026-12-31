@@ -490,7 +490,8 @@ async function runTests(fixtures) {
 
   await check("19 page title uses the table name", () => {
     assert.match(starBody, /<title>リサイクルセンター RC★<\/title>/u);
-    assert.match(starBody, /<h1>リサイクルセンター RC★<\/h1>/u);
+    assert.match(starBody, /<h1 id="table-description-heading">RC★ 難易度表<\/h1>/u);
+    assert.match(doubleBody, /<h1 id="table-description-heading">RC★★ 難易度表<\/h1>/u);
   });
   await check("20 explanation defines published states and link roles", () => {
     for (const value of ["完成版", "完成済み没譜面", "BMS-IR", "原曲", "差分ファイル", "投稿者コメント"]) {
@@ -518,7 +519,7 @@ async function runTests(fixtures) {
   });
   await check("RC double-star has one public-site home link", () => {
     assert.equal(countMatches(doubleBody, /class="home-link"/gu), 1);
-    assert.ok(doubleBody.includes("← リサイクルセンターへ戻る"));
+    assert.ok(doubleBody.includes('aria-label="リサイクルセンターへ戻る"'));
   });
   await check("public-site home link stays in the same tab", () => {
     const homeLink = starBody.match(/<a class="home-link"[^>]+>/u)?.[0] ?? "";
@@ -527,8 +528,26 @@ async function runTests(fixtures) {
   });
   await check("public-site home link has a 44px target before the switches", () => {
     assert.match(starBody, /\.home-link \{[\s\S]*min-height: 44px;/u);
-    assert.ok(starBody.indexOf("← リサイクルセンターへ戻る") < starBody.indexOf("<h1>リサイクルセンター RC★</h1>"));
+    assert.ok(starBody.indexOf('aria-label="リサイクルセンターへ戻る"') < starBody.indexOf('<h1 id="table-description-heading">'));
     assert.match(starBody, /class="switches"/u);
+  });
+  await check("both table headers offer the same navigation and posting action without extra scripts", () => {
+    for (const html of [starBody, doubleBody]) {
+      const header = html.match(/<header class="page-header">([\s\S]*?)<\/header>/u)?.[1];
+      assert.ok(header);
+      assert.equal(countMatches(header, /class="post-link"/gu), 1);
+      assert.ok(header.includes('index.html#post">差分を投稿</a>'));
+      const menus = [...header.matchAll(/<nav class="switches"[^>]*>([\s\S]*?)<\/nav>/gu)];
+      assert.equal(menus.length, 2);
+      assert.equal(menus[0][1], menus[1][1]);
+      for (const name of ["guide", "list", "changelog", "links"]) {
+        assert.ok(menus[0][1].includes(`href="https://monsta-bms.github.io/bms-wip-charts/${name}.html"`));
+      }
+      assert.equal(countMatches(header, /popovertarget="table-menu"/gu), 2);
+      assert.equal(countMatches(header, /id="table-menu" popover="auto"/gu), 1);
+      assert.ok(html.includes("@supports not selector(:popover-open)"));
+      assert.ok(!header.includes("<script"));
+    }
   });
   await check("25 level sections follow header level order", () => {
     const level1 = starBody.indexOf('id="level-1-heading"');
@@ -630,10 +649,10 @@ async function runTests(fixtures) {
     assert.ok(!fallbackRow.includes("<details"));
   });
   await check("45 post comment adds native details", () => {
-    assert.match(starBody, /<details class="row-comment"><summary aria-label="コメント" title="コメントを表示">💬<\/summary>/u);
+    assert.match(starBody, /<details class="row-comment"><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
   });
   await check("46 details uses native keyboard-operable summary without inline handlers", () => {
-    assert.match(starBody, /<details[^>]*><summary aria-label="コメント" title="コメントを表示">💬<\/summary>/u);
+    assert.match(starBody, /<details[^>]*><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
     assert.ok(!starBody.includes("onclick="));
   });
   await check("47 comment newlines are preserved structurally", () => {
@@ -675,7 +694,8 @@ async function runTests(fixtures) {
   await check("58 title attributes remain fixed and cannot be injected", () => {
     const titles = [...starBody.matchAll(/\stitle="([^"]*)"/gu)].map((match) => match[1]);
     assert.ok(titles.length > 0);
-    assert.ok(titles.every((value) => ["BMS-IRで譜面情報を開く", "コメントを表示"].includes(value)));
+    assert.ok(titles.every((value) => ["BMS-IRで譜面情報を開く", "コメントを表示", "テーマの切替"].includes(value)));
+    assert.equal(titles.filter((value) => value === "テーマの切替").length, 1);
     assert.ok(titles.includes("コメントを表示"));
   });
   await check("59 only the fixed copy script runs and the registration URL always identifies the current table", async () => {
@@ -754,13 +774,16 @@ async function runTests(fixtures) {
     assert.match(starBody, /padding: \.4375rem \.5625rem;/u);
     assert.match(starBody, /\.level-heading \{[\s\S]*padding: \.35rem \.65rem;[\s\S]*font-size: 1rem;/u);
   });
-  await check("68 原曲 and DL are lightweight action links with no button box", () => {
+  await check("68 原曲 stays a text link and completed downloads use the shared fill", () => {
     assert.ok(starBody.includes('class="action-link"'));
     assert.ok(!starBody.includes('class="compact-link"'));
     assert.match(starBody, /\.action-link \{[\s\S]*border: 0;[\s\S]*background: none;/u);
+    assert.match(starBody, /\.cell-download \.action-link \{\s*background: var\(--action\);\s*color: white;/u);
+    assert.ok(starBody.includes("--action: #086749;"));
+    assert.ok(starBody.includes("--action: #097354;"));
   });
   await check("69 compact comment summary keeps native details and an accessible icon", () => {
-    assert.match(starBody, /<div class="comment-summary"><span class="original-difficulty">元: ★2<\/span><details class="row-comment"><summary aria-label="コメント" title="コメントを表示">💬<\/summary>/u);
+    assert.match(starBody, /<div class="comment-summary"><span class="original-difficulty">元: ★2<\/span><details class="row-comment"><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
     assert.match(starBody, /\.row-comment summary[\s\S]*min-width: 40px;[\s\S]*min-height: 40px;/u);
     assert.match(starBody, /\.comment-body \{[\s\S]*background: transparent;/u);
   });
@@ -769,12 +792,14 @@ async function runTests(fixtures) {
     assert.match(starBody, /\.switch-link, \.action-link, \.row-comment summary \{ min-width: 44px; min-height: 44px; \}/u);
   });
   await check("71 default, white, and dark define distinct zebra palettes", () => {
+    assert.ok(starBody.includes("--page-bg: #eff2f4;"));
+    assert.ok(starBody.includes("--header-bg: #343737;"));
     assert.equal(countMatches(starBody, /--row:/gu), 2);
     for (const token of ["--row-alt", "--row-hover", "--table-head"]) {
       assert.equal(countMatches(starBody, new RegExp(`${token}:`, "gu")), 3);
     }
     assert.match(starBody, /html\[data-theme="white"\][\s\S]*--row-alt: #f8f9f9;/u);
-    assert.match(starBody, /html\[data-theme="dark"\][\s\S]*--row: #191f22;/u);
+    assert.match(starBody, /html\[data-theme="dark"\][\s\S]*--row: #14171c;/u);
   });
   await check("72 action labels fit on one line and appear once per mobile control", () => {
     assert.match(starBody, /col\.col-artist \{ width: 18%; \}/u);

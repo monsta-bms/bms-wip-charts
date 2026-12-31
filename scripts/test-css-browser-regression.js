@@ -2302,9 +2302,18 @@ async function captureAppendDropFileRevealRegression(cdp, sessionId) {
   await waitFor(cdp, sessionId, `!document.querySelector(".submit-panel").getAnimations({ subtree: true })
     .some((animation) => animation.playState === "running" && animation.effect.getTiming().iterations !== Infinity)`, "append form settled");
   for (const index of [0, 2]) {
+    // Opening the form also scrolls the document, outside getAnimations().
+    // Let the browser commit the new scroll position before measuring a click.
+    await evaluate(cdp, sessionId, `document.querySelectorAll("#progressMapBlocks .progress-map-block")[${index}]
+      .scrollIntoView({ block: "center", behavior: "instant" })`);
+    await waitFor(cdp, sessionId, `(async () => {
+      const block = document.querySelectorAll("#progressMapBlocks .progress-map-block")[${index}];
+      const top = block.getBoundingClientRect().top;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return block.isConnected && top === block.getBoundingClientRect().top;
+    })()`, `append block ${index + 1} stationary`);
     const point = await evaluate(cdp, sessionId, `(() => {
       const block = document.querySelectorAll("#progressMapBlocks .progress-map-block")[${index}];
-      block.scrollIntoView({ block: "center", behavior: "instant" });
       const rect = block.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
       const y = rect.top + rect.height / 2;
@@ -3251,6 +3260,89 @@ async function captureMineMiniViewRegression(cdp, sessionId) {
   assert.ok(rowState.minePixels > 0, "mine color must be painted on the range preview canvas");
   await evaluate(cdp, sessionId, `document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
   return rowState;
+}
+
+async function checkSupportingPages(cdp, sessionId, staticPort) {
+  const read = expression => evaluate(cdp, sessionId, expression);
+  const palettes = {
+    white: ["rgb(255, 255, 255)", "rgb(52, 55, 55)"],
+    default: ["rgb(239, 242, 244)", "rgb(52, 55, 55)"],
+    dark: ["rgb(20, 23, 28)", "rgb(27, 32, 39)"]
+  };
+  const pages = ["list", "guide", "changelog", "links", "admin", "recent-minir"];
+  const sizes = [320, 390, 760, 820, 821, 960, 1024, 1025, 1180, 1366, 1920];
+  for (const theme of themes) {
+    for (const page of pages) {
+      const url = `http://127.0.0.1:${staticPort}/${page}.html`;
+      await cdp.send("Page.navigate", { url }, sessionId);
+      await waitFor(cdp, sessionId, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`, page);
+      if (page === "list") {
+        await waitFor(cdp, sessionId, 'document.querySelector(".compact-version-row")', "list rows");
+        await setTheme(cdp, sessionId, theme);
+        assert.deepEqual(await read(`["version-depth-1", "version-depth-2", "version-depth-3"]
+          .map(id => document.querySelector('.compact-version-row[data-version-id="' + id + '"]').dataset.finished)`),
+        ["false", "true", "true"]);
+      }
+      const publicNav = page !== "admin" && page !== "recent-minir";
+      const info = await read(`(async () => {
+        await document.fonts.ready;
+        const header = document.querySelector("header");
+        const post = header.querySelector("[data-site-link=post]");
+        const theme = document.documentElement.dataset.theme;
+        const current = header.querySelector("a[aria-current=page]");
+        return {
+          theme,
+          colors: [getComputedStyle(document.body).backgroundColor, getComputedStyle(header).backgroundColor],
+          current: current?.dataset.siteLink,
+          actions: document.querySelectorAll("[data-site-link=post]").length,
+          form: post?.href.endsWith("index.html#post") && post.textContent.trim() === "差分を投稿",
+          tableTheme: [...document.querySelectorAll('a[href*="/difficulty-tables/"]')].every(link =>
+            new URL(link.href).searchParams.get("theme") === theme),
+          kicker: header.querySelector(".admin-kicker") && getComputedStyle(header.querySelector(".admin-kicker")).color,
+          minir: document.querySelector("#minirStatus")?.textContent
+        };
+      })()`);
+      assert.equal(info.theme, theme, page);
+      assert.deepEqual(info.colors, palettes[theme], `${page} ${theme}`);
+      assert.equal(info.actions, publicNav ? 1 : 0, page);
+      if (publicNav) {
+        assert.equal(info.current, page);
+        assert.equal(info.form && info.tableTheme, true, page);
+      }
+      if (page === "admin") assert.equal(info.kicker, "rgb(255, 255, 255)");
+      if (page === "recent-minir") assert.match(info.minir, /リンクを確認できません/u);
+      for (const width of sizes) {
+        await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId);
+        const problems = await read(`(async () => {
+          await new Promise(requestAnimationFrame);
+          const issues = [];
+          const root = document.documentElement;
+          if (root.scrollWidth > root.clientWidth) issues.push("overflow " + root.scrollWidth + "/" + root.clientWidth);
+          const header = document.querySelector("header");
+          const menu = header.querySelector(".site-menu-toggle");
+          if (menu) {
+            const mobile = innerWidth <= 1024;
+            if (Boolean(menu.offsetWidth) !== mobile) issues.push("menu breakpoint");
+            const brand = header.querySelector(".site-brand").getBoundingClientRect();
+            const cta = header.querySelector(".recent-post-cta").getBoundingClientRect();
+            if (brand.right > cta.left || cta.right > root.clientWidth) issues.push("brand or CTA");
+            const nav = header.querySelector(".site-navigation");
+            if (mobile) menu.click();
+            const box = nav.getBoundingClientRect();
+            if (!box.width || box.left < 0 || box.right > root.clientWidth ||
+                (!mobile && (box.left < brand.right || box.right > cta.left))) issues.push("navigation");
+            if (mobile) {
+              document.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true}));
+              if (nav.offsetWidth || document.activeElement !== menu) issues.push("escape");
+            }
+          }
+          return issues;
+        })()`);
+        assert.deepEqual(problems, [], `${page} ${theme} ${width}px: ${problems}`);
+      }
+    }
+  }
+  console.log(`css browser phase: supporting pages passed (${pages.length} pages x ${themes.length} themes x ${sizes.length} widths)`);
 }
 
 async function captureMatrix(cdp, sessionId, pageKind) {
@@ -4244,6 +4336,7 @@ async function run() {
     console.log("css browser phase: compact fixture ready");
     const compactNavigationMs = Number(process.hrtime.bigint() - compactNavigationStart) / 1e6;
     const compact = await captureMatrix(cdp, sessionId, "compact");
+    await checkSupportingPages(cdp, sessionId, staticPort);
 
     const snapshot = {
       format: "bms-css-r4b2a-v1",

@@ -144,10 +144,10 @@ check("管理画面390px対応", () => assert.match(files.adminCss, /@media \(ma
 check("RCトップURLを一度だけ定義", () => {
   assert.equal((files.difficultyHtml.match(/https:\/\/monsta-bms\.github\.io\/bms-wip-charts\//gu) || []).length, 1);
 });
-check("RCトップリンクを共通helperで生成", () => assert.match(files.difficultyHtml, /function renderHomeLink/u));
+check("RCトップリンクを共通ヘッダーで生成", () => assert.match(files.difficultyHtml, /function renderPageHeader[\s\S]*class="home-link" aria-label="リサイクルセンターへ戻る"/u));
 check("RCトップリンクは同じtab", () => assert.doesNotMatch(files.difficultyHtml, /class="home-link"[^>]*target=/u));
 check("RCトップリンクは44px", () => assert.match(files.difficultyHtml, /\.home-link[\s\S]*min-height: 44px/u));
-check("error HTMLにもトップリンク", () => assert.match(files.difficultyHtml, /buildDifficultyTableErrorHtml[\s\S]*renderHomeLink/u));
+check("error HTMLにもトップリンク", () => assert.match(files.difficultyHtml, /buildDifficultyTableErrorHtml[\s\S]*renderPageHeader\(table, theme\)/u));
 
 check("ガイドに4ルールを追記", () => {
   for (const text of ["初回投稿では", "通常の完成版は追記投稿から", "追記受付が必須", "追記受付をON／OFFから選べます"]) {

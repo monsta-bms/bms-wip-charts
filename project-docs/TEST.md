@@ -1,5 +1,23 @@
 # テスト手順
 
+## 2026-12-31　共通ナビゲーションと各ページの表示
+
+変更ファイル
+
+- `docs/admin.css`、`docs/admin.html`、`docs/changelog.html`、`docs/guide.html`、`docs/index.html`、`docs/links.html`、`docs/list.css`、`docs/list.html`、`docs/list.js`、`docs/recent-minir.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/site-header.css`、`docs/site-header.js`、`docs/theme.css`
+- `worker/scripts/test-difficulty-table-html.mjs`、`worker/src/utils/difficultyTableHtml.ts`
+- `scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-public-ui-refinement.mjs`、`scripts/test-public-ui-touchup.js`、`scripts/test-submission-status-admin-correction.js`、`scripts/test-version-render-pipeline-static.js`、`scripts/test-version-row-layout-patch.js`
+- `site-copy/site-copy-manifest.json`
+- `project-docs/SPEC.md`、`project-docs/TEST.md`
+
+確認手順
+
+1. ルートで `node scripts/test-css-browser-regression.js` を実行。ホームの30件読み込み、個別ページ・投稿一覧・投稿フォームに加え、一覧、使い方、更新履歴、他サイト、未認証の管理画面、MinIRの引数なし画面を3テーマ・11幅で検査する。ヘッダーと背景色、テーマの引き継ぎ、投稿ボタンの一意性、メニューの開閉、横スクロール、完成品DLの条件を確認する。
+2. `node scripts/test-css-ownership-static.js`、`node scripts/test-public-ui-refinement.mjs`、`node scripts/test-public-ui-touchup.js`、`node scripts/test-version-render-pipeline-static.js`、`node scripts/test-version-row-layout-patch.js`、`node scripts/test-submission-status-admin-correction.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs`、`node scripts/test-recent-posts.js` を実行。文言編集用の見出しとラベル、配信ファイルの参照、操作の並びを確認する。
+3. `worker` で `npm run typecheck`、`node scripts/test-difficulty-table-html.mjs`、`node scripts/test-difficulty-table-view-model.mjs` を実行。両表のリンク、コピー成功と失敗、メタ情報、取込データの一致、エラー画面、表示のエスケープを確認する。
+4. PCとスマホ幅で投稿一覧を検索し、ページ送り、フォームへの移動、使い方の目次、現在ページの下線、更新履歴と他サイトの表示を確認する。難易度表ではメニュー外のクリック、Esc、両表間の切り替え、テーマとコメントの開閉、登録URL、原曲・DLの行を確認する。実投稿・削除・管理認証操作は不要。
+5. 公開後はサイトの配信内容と検証済みファイル、難易度表の登録URLと取込データを読み戻して比較する。
+
 ## 2026-12-31　背景の明るさと最近の投稿の30件読み込み
 
 変更対象は `docs/app.js`、`docs/changelog.html`、`docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`project-docs/SPEC.md`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`、`scripts/test-version-render-pipeline-static.js`、`site-copy/site-copy-manifest.json`、本書。

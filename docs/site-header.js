@@ -22,7 +22,7 @@
     { key: "rc-star", label: "RC\u2605", href: `${workerBaseUrl}/difficulty-tables/rc-star` },
     { key: "rc-double-star", label: "RC\u2605\u2605", href: `${workerBaseUrl}/difficulty-tables/rc-double-star` },
     { key: "guide", label: "\u4f7f\u3044\u65b9", href: pageUrl("guide.html") },
-    { key: "post", label: "\u6295\u7a3f\u3059\u308b", href: pageUrl("index.html#post") },
+    { key: "post", label: "\u5dee\u5206\u3092\u6295\u7a3f", href: pageUrl("index.html#post") },
     { key: "list", label: "\u6295\u7a3f\u4e00\u89a7", href: pageUrl("list.html") },
     { key: "changelog", label: "\u66f4\u65b0\u5c65\u6b74", href: pageUrl("changelog.html") }
   ];
@@ -49,7 +49,14 @@
   const navigationList = document.createElement("div");
   navigationList.className = "site-navigation-list";
   // Keep the original labels in the COMMON_NAVIGATION copy block independently editable.
-  const menuLinks = links.slice(1);
+  const post = links.find((item) => item.key === "post");
+  const postAction = document.querySelector(".recent-post-cta") || document.createElement("a");
+  postAction.className = "recent-post-cta";
+  postAction.dataset.siteLink = post.key;
+  postAction.href = post.href;
+  if (!postAction.textContent.trim()) postAction.textContent = post.label;
+  postAction.addEventListener("click", () => closeMenu());
+  const menuLinks = links.slice(1).filter((item) => item !== post);
   menuLinks.push({ key: "links", label: "\u4ed6\u30b5\u30a4\u30c8", href: pageUrl("links.html") });
   menuLinks.forEach((item) => {
     const link = document.createElement("a");
@@ -60,7 +67,7 @@
   });
   window.BmsTheme?.mountControl?.(navigationList);
   navigation.append(navigationList);
-  header.replaceChildren(brandLink, menuButton, navigation);
+  header.replaceChildren(brandLink, menuButton, navigation, postAction);
   window.BmsTheme?.syncThemeLinks?.(header);
 
   function closeMenu({ restoreFocus = false } = {}) {
@@ -88,7 +95,7 @@
     header.querySelectorAll("[data-site-link]").forEach((link) => {
       link.removeAttribute("aria-current");
       if (link.dataset.siteLink === currentKey) {
-        const isLocation = currentKey === "post" || currentKey === "list";
+        const isLocation = currentPage === "home" && currentKey !== "home";
         link.setAttribute("aria-current", isLocation ? "location" : "page");
       }
     });

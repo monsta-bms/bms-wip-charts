@@ -693,14 +693,6 @@
     const columns = document.getElementById("recentColumns");
     const dialog = document.getElementById("recentDetails");
     if (!recent || !columns || !dialog || !window.BmsChartRenderPipeline) return;
-    const header = document.querySelector(".site-header");
-    const cta = document.querySelector(".recent-post-cta");
-    if (header && cta) {
-      header.querySelector('[data-site-link="post"]')?.remove();
-      cta.dataset.siteLink = "post";
-      header.append(cta);
-      cta.addEventListener("click", () => header.querySelector('.site-menu-toggle[aria-expanded="true"]')?.click());
-    }
     const picker = document.getElementById("recentIrPicker");
     if (picker) window.BmsRecentIr?.mount(picker);
     const slot = document.getElementById("selectedChartCardSlot");
