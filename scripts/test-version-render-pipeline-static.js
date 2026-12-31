@@ -86,7 +86,7 @@ check("model, link UI, and Action UI precede every index renderer consumer", () 
     "./branch-tree-list.js?v=recycle-ui-20261230",
     "./favorites-list.js?v=completed-parent-access-01",
     "./version-management-ui.js?v=recycle-ui-20261230",
-    "./chart-detail-link.js?v=recycle-ui-20261230"
+    "./chart-detail-link.js?v=version-view-20261231"
   ];
   assert.equal(linkIndex, modelIndex + 1);
   assert.equal(actionIndex, linkIndex + 1);
@@ -306,7 +306,7 @@ check("changed scripts use their reviewed release cache keys", () => {
   assert.ok(indexSources.includes("./app.js?v=recycle-ui-20261230"), "app.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=progress-colors-20261230"), "progress-thumbnail-list.js cache key mismatch");
   assert.ok(indexSources.includes("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"));
-  assert.ok(indexSources.includes("./chart-detail-link.js?v=recycle-ui-20261230"));
+  assert.ok(indexSources.includes("./chart-detail-link.js?v=version-view-20261231"));
   assert.ok(indexSources.includes("./version-comment-ui.js?v=recycle-ui-20261230"), "version-comment-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-map-drag-hint.js?v=version-comment-progress-01"), "progress-map-drag-hint.js cache key mismatch");
   assert.ok(indexSources.includes("./version-link-ui.js?v=public-ui-refinement-01"), "version-link-ui.js cache key mismatch");
@@ -330,7 +330,7 @@ check("CSS files match the reviewed public UI state", () => {
     ["docs/branch-tree-list.css", "467ddd326e94a86db24c6f57e7ad5914ccfa2ac1c7f9c040f71f0d48a996c5b5"],
     ["docs/list-ui-refresh.css", "3b2ea9dcc7d2b1ab425caaf5dfb84659b37b50de5c73076771fb172bfd2124d2"],
     ["docs/list.css", "269888f728cc878b2e24ba16447b156f59b61bc59a7a887b1a7d47eb495423b6"],
-    ["docs/theme.css", "25b0cdc5284b88878d06de6b6b1d83e02eb46279b47886c86f4b5da95a5e1fc8"],
+    ["docs/theme.css", "2b295e94affaba1c8b59b6d73003bdca06ff4ebe86ae388af462a901e6635271"],
     ["docs/chart-detail-link.css", "e75ae39184a40af9eef22ba2b75e94eb069581729aa9501805f4a70bf7cd6ad8"],
     ["docs/favorites-list.css", "f9498bc2128e06da0a1de3a41e19949a3ee8afebfc46f266600026288d20cf7b"],
     ["docs/progress-thumbnail-list.css", "24d5a258fb4b737584cd54700544f6c496a8065639120d047ccc80135e1e3304"],

@@ -170,7 +170,7 @@ check("index stylesheet order remains stable", () => {
     "version-comment-ui.css",
     "recent-posts.css"
   ]);
-  const themeIndex = sources.index.indexOf("./theme.css?v=recycle-ui-20261230");
+  const themeIndex = sources.index.indexOf("./theme.css?v=version-view-20261231");
   const favoriteCssIndex = sources.index.indexOf("./favorites-list.css?v=version-comment-progress-01");
   const progressCssIndex = sources.index.indexOf("./progress-thumbnail-list.css?v=progress-style-r4b2f-01");
   const progressScriptIndex = sources.index.indexOf("./progress-thumbnail-list.js?v=progress-colors-20261230");
@@ -191,7 +191,7 @@ check("changed public UI, comment, and progress assets use their release cache k
   assert.match(sources.index, /\.\/branch-tree-list\.css\?v=recycle-ui-20261230/);
   assert.match(sources.index, /\.\/chart-detail-link\.css\?v=recycle-ui-20261230/);
   assert.equal((sources.index.match(/chart-detail-link\.css\?v=recycle-ui-20261230/g) || []).length, 1);
-  assert.match(sources.index, /\.\/theme\.css\?v=recycle-ui-20261230/);
+  assert.match(sources.index, /\.\/theme\.css\?v=version-view-20261231/);
   assert.match(sources.index, /\.\/local-bms-analysis\.js\?v=miniview-mine-support-02/);
   assert.match(sources.index, /\.\/chart-miniview\.js\?v=post-start-20261230-2/);
   assert.match(sources.index, /\.\/post-form-ui\.css\?v=post-start-20261230/);
@@ -232,12 +232,12 @@ check("changed public UI, comment, and progress assets use their release cache k
   for (const file of ["post-form-review-ui.js", "post-form-error-ui.js", "chart-metadata-extract.js", "zip-bms-reader.js", "tree-progress-polish.css"]) {
     assert.ok(sources.index.includes("./" + file + "?v=recycle-ui-20261230"), file);
   }
-  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 18);
+  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 16);
   assert.match(sources.index, /\.\/post-form-ui\.js\?v=post-start-20261230/);
   for (const file of ["recent-posts.css", "recent-posts.js"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=progress-colors-20261230"), file);
+    assert.ok(sources.index.includes("./" + file + "?v=version-view-20261231"), file);
   }
-  assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 8);
+  assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 7);
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 1);
   assert.equal((sources.index.match(/append-completion-radio-01/g) || []).length, 1);
   assert.equal((sources.index.match(/progress-layer-sequence-01/g) || []).length, 2);
@@ -355,7 +355,7 @@ check("favorite semantic tokens exist for every theme and meet contrast targets"
   const expectations = [
     ["html[data-theme=\"white\"]", "#ffffff", "#5a6864", "#fff8e6", "#8a5a00", "#fff4d6", "#7a4b00", "#77838e", "#fff7df"],
     ["html[data-theme=\"default\"]", "#ffffff", "#52635e", "#fff8e6", "#8a5a00", "#fff4d6", "#7a4b00", "#77838e", "#fff7df"],
-    ["html[data-theme=\"dark\"]", "#202b27", "#b3c0bb", "#3d321b", "#f2c66d", "#4a3b1d", "#ffe0a0", "#93a29d", "#18211e"]
+    ["html[data-theme=\"dark\"]", "#20252d", "#b4bdc9", "#3d321b", "#f2c66d", "#4a3b1d", "#ffe0a0", "#9aa6b5", "#1b1f25"]
   ];
   for (const [selector, filterBg, filterText, hoverBg, hoverText, activeBg, activeText, idleStar, starIdleBg] of expectations) {
     const rule = rulesFor(sources.theme, selector)[0];
@@ -421,7 +421,7 @@ check("progress image semantic tokens exist for every theme and meet contrast ta
   const expectations = [
     ["html[data-theme=\"white\"]", "#f4f7f9", "#dfe6ec", "#66727f"],
     ["html[data-theme=\"default\"]", "#f4f7f9", "#dfe6ec", "#66727f"],
-    ["html[data-theme=\"dark\"]", "#17231f", "#587168", "#b8c7c1"]
+    ["html[data-theme=\"dark\"]", "#1b2027", "#64768b", "#b4bdc9"]
   ];
   for (const [selector, background, border, emptyText] of expectations) {
     const themeRule = rulesFor(sources.theme, selector)[0].declarations;
@@ -468,7 +468,7 @@ check("detail semantic tokens exist for every theme and meet contrast targets", 
   const expectations = [
     ["html[data-theme=\"white\"]", "#f3f8f6", "#b7cbc5", "#e9f6f1", "#23806f", "#6a948a", "#ffffff", "#155f51"],
     ["html[data-theme=\"default\"]", "#f3f8f6", "#b7cbc5", "#e9f6f1", "#23806f", "#6a948a", "#ffffff", "#155f51"],
-    ["html[data-theme=\"dark\"]", "#17231f", "#587168", "#203c33", "#63b99b", "#76978b", "#26342f", "#d4e4de"]
+    ["html[data-theme=\"dark\"]", "#1b2027", "#506072", "#203932", "#9be2c8", "#8396a9", "#2b323c", "#e2e7ed"]
   ];
   for (const [selector, sectionBg, sectionBorder, targetBg, targetAccent, targetBorder, badgeBg, badgeText] of expectations) {
     const themeRule = rulesFor(sources.theme, selector)[0].declarations;
@@ -519,7 +519,7 @@ check("appended batch boundary remains outside R4B2e", () => {
 
 check("protected CSS hashes match the reviewed implementation", () => {
   assert.equal(sha256(sources.chartDetail), "e75ae39184a40af9eef22ba2b75e94eb069581729aa9501805f4a70bf7cd6ad8");
-  assert.equal(sha256(sources.theme), "25b0cdc5284b88878d06de6b6b1d83e02eb46279b47886c86f4b5da95a5e1fc8");
+  assert.equal(sha256(sources.theme), "2b295e94affaba1c8b59b6d73003bdca06ff4ebe86ae388af462a901e6635271");
   assert.equal(sha256(sources.progressCss), "24d5a258fb4b737584cd54700544f6c496a8065639120d047ccc80135e1e3304");
 });
 
@@ -548,7 +548,7 @@ check("append-stopped semantic tokens exist for every theme and meet contrast ta
   const expectations = [
     ["html[data-theme=\"white\"]", "#eef3f1", "#cfd8d5", "#65716e", "none", "#ffffff"],
     ["html[data-theme=\"default\"]", "#eef3f1", "#aab9b4", "#65716e", "none", "#fafbfb"],
-    ["html[data-theme=\"dark\"]", "#2b3934", "#76978b", "#9caaa5", "inset 0 0 0 1px var(--append-disabled-border)", "#18211e"]
+    ["html[data-theme=\"dark\"]", "#2c333d", "#8396a9", "#acb6c4", "inset 0 0 0 1px var(--append-disabled-border)", "#1b1f25"]
   ];
   for (const [selector, background, border, textColor, shadow, surrounding] of expectations) {
     const rule = rulesFor(sources.theme, selector)[0];
@@ -612,7 +612,7 @@ check("reviewed production JavaScript set includes recent posts, IR and ZIP reso
   assert.equal(productionJsFiles.length, 38);
   assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
   assert.equal(sha256(sources.progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
-  assert.equal(sha256(productionJsAggregate), "1f852c4cf706f730448e961751759cf313d94b402a5e9677391c4da1f0fa1adf");
+  assert.equal(sha256(productionJsAggregate), "8175f365e30e386ef96206a2a2741b96044ece8a382256253045ed2c780322db");
 });
 
 check("all known CSS issues are documented as resolved", () => {

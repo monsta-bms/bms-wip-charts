@@ -1,5 +1,17 @@
 # テスト手順
 
+## 2026-12-31　個別ページの共通表示、版の共有、更新版の区切りとダークモード
+
+共有URLの初期表示は390×844、1520×960、1200×390で確認する。初版を含めて収まる場合は見出し、収まらない場合は曲名付きの指定版が固定ヘッダー下に表示されること。320×720では削除済みの版から別の更新版へ移るときに案内が見え、ツリーを閉じても説明が消えないこと。
+
+変更対象は `docs/admin.html`、`docs/changelog.html`、`docs/chart-detail-link.js`、`docs/guide.html`、`docs/index.html`、`docs/links.html`、`docs/list.html`、`docs/recent-minir.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/theme.css`、`project-docs/SPEC.md`、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`、`scripts/test-version-render-pipeline-static.js`、`site-copy/site-copy-manifest.json`、本書。
+
+1. `node scripts/test-css-browser-regression.js` を実行する。ポート8788で模擬APIを使い、通常の個別ページを3テーマ・7幅、ホームを12幅で確認する。取り下げた版の旧URLでも状態説明と公開中の他の版を確認する。管理、コメント、追記、進捗、投稿一覧の従来の試験も実行する。
+2. 版指定のURLを直接開く。初版と対象だけの補足が開き、「選択中」と縦線が1か所に付くこと。孫の版を開いた場合も、親の補足を閉じたまま目的の版に移動できること。初版と更新版を続けて開き、譜面ごとの余白・罫線・版番号、ツリーの接続、投稿者コメントと最新コメントの区切りを比較する。
+3. 各版の「リンクをコピー」と「…」の「個別ページ」が同じ版を指し、検索条件や追記指定が入らないこと。自動コピーの成功と拒否は試験用のクリップボードで再現し、拒否時は選択済みのURLから手動でコピーできること。別の投稿の取得が終わっても開いたメニューが勝手に閉じないこと。
+4. 追記を取り消すと操作元に戻ること。投稿成功時と管理後の再表示で指定版が1件だけ選択されること。お気に入り、IR、コメント、DL、進捗グラフの対象を版ごとに確認する。実サイトに試験投稿は行わない。
+5. `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-version-render-pipeline-static.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` ほか関連試験を実行する。公開ページでホーム、個別ページ、ガイド、更新履歴を読み戻し、共通テーマと変更したCSS・JSが同じ版であることを確認する。
+
 ## 2026-12-30　最近の投稿の進捗グラフの色分け
 
 変更対象は `docs/index.html`、`docs/progress-thumbnail-list.js`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`scripts/test-recent-posts.js`、`scripts/test-css-browser-regression.js`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-ownership-static.js`、`scripts/test-version-render-pipeline-static.js`、`project-docs/SPEC.md`、本書。

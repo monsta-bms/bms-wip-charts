@@ -400,6 +400,10 @@ function createApiServer(homeCharts) {
       response.end();
       return;
     }
+    if (request.method === "GET" && request.url === "/api/charts/versions") {
+      json(response, 200, { serverTime: "2026-07-25T03:00:00.000Z", charts: [recentHistoryFixtures()[0]] });
+      return;
+    }
     if (request.method === "GET" && request.url === "/api/charts/chart-audit") {
       json(response, 200, { serverTime: "2026-07-25T03:00:00.000Z", charts: [chartEntry] });
       return;
@@ -1664,9 +1668,13 @@ async function checkHomeUpdates(cdp, sessionId) {
     const remains = nested.offsetHeight > 0;
     nested.querySelector(".rc-title").click();
     const detail = document.getElementById(nested.querySelector(".rc-title").getAttribute("aria-controls"));
+    nested.querySelector(".rc-more").click();
+    const dialog = document.querySelector("#recentDetails[open]");
+    const full = dialog.querySelector('a[href*="versionId="]');
     const identity = [detail.querySelector(".version-comment-button").dataset.versionId,
       detail.querySelector(".favorite-version-button").dataset.versionId,
-      new URL(detail.querySelector('a[href*="versionId="]').href).searchParams.get("versionId")];
+      new URL(full.href).searchParams.get("versionId"), full.target, full.textContent.trim()];
+    dialog.querySelector(".rc-close").click();
     const dates = [...rows[0].querySelectorAll(".rc-date time")].map(el => el.textContent);
     const features = [first.querySelector(".rc-updates").textContent, rows[0].dataset.recentVersion, dates,
       rows[0].querySelector(".rc-title-text").innerText, nested.querySelector(".rc-newest")?.innerText,
@@ -1675,7 +1683,7 @@ async function checkHomeUpdates(cdp, sessionId) {
     return [before, rows.length, match, identity, features, current().length, count.textContent, first.classList.contains("rc-expanded"),
       badges, [initial, opened, closed, sync(true), remains], tree];
   })()`);
-  assert.deepEqual(result, [[2, "2曲", 0], 4, true, ["next", "next", "next"],
+  assert.deepEqual(result, [[2, "2曲", 0], 4, true, ["next", "next", "next", "_blank", "個別ページ"],
     ["更新版 3件", "original", ["07/01", "07/04 更新"], "同名の楽曲 [起点]", "最新の投稿", "更新版 1から", true], 4, "4曲", true,
     ["完成品あり", "完成品あり"], [true, true, true, true, true], [true, true, true, true, true, "true", true]],
     "root, update relationships, visible counts and per-version actions");
@@ -1721,13 +1729,13 @@ async function checkHomeUpdates(cdp, sessionId) {
     const sibling = group.querySelector("#recent-note-sibling");
     const orphan = document.querySelector('.rc-entry[data-chart-id="no-base"]');
     const noStats = orphan.querySelector(".rc-supplement");
-    return [resting, on, star.getAttribute("aria-pressed"), links.map(a => a.innerText.trim()),
+    return [resting, on, star.getAttribute("aria-pressed"), links.map(a => a.innerText.trim()), controls.querySelector(".rc-copy").innerText,
       links.every(a => a.target === "_blank") && links[0].href === "https://example.com/original",
       sibling.querySelector(".rc-stats strong").textContent, !sibling.querySelector(".rc-words"),
       sibling.querySelector(".version-comment-latest-text").textContent,
       !noStats.querySelector(".rc-stats") && !!noStats.querySelector(".rc-discussion")];
   })()`);
-  assert.deepEqual(actionState, [true, true, "false", ["原曲", "個別ページ"], true, "0", true, "返信だけある版", true],
+  assert.deepEqual(actionState, [true, true, "false", ["原曲"], "リンクをコピー", true, "0", true, "返信だけある版", true],
     "version actions, favorite icon, zero notes, reply only and missing stats");
 
   for (const width of [320, 376, 390, 579, 580, 769, 770, 979, 980, 1220, 1221, 1550]) {
@@ -1760,7 +1768,7 @@ async function checkHomeUpdates(cdp, sessionId) {
         [...stats.querySelectorAll("dt")].map(el => el.textContent).join() === "ノーツ数,作成済み" &&
           stats.querySelector("strong").textContent === "3,183",
         !noComment.querySelector(".rc-discussion").offsetHeight && !!noComment.querySelector(".rc-stats") &&
-          noComment.querySelectorAll(".rc-extra-actions a").length === 1,
+          noComment.querySelectorAll(".rc-extra-actions a").length === 0 && !!noComment.querySelector(".rc-copy"),
         [...group.querySelectorAll(".rc-supplement, .rc-stats, .rc-comment-line, .rc-extra-actions, .rc-extra-actions > *")]
           .every(el => el.scrollWidth <= el.clientWidth + 1),
         [...actions.children].every((el, i) => !i || el.getBoundingClientRect().left >= el.previousElementSibling.getBoundingClientRect().right ||
@@ -1777,6 +1785,184 @@ async function checkHomeUpdates(cdp, sessionId) {
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
   console.log("css browser phase: recent tree, completion flags, DL, comments, metadata, favorite, links and 12 responsive widths passed");
+}
+
+async function checkUnifiedDetail(cdp, sessionId, staticPort) {
+  const read = expression => evaluate(cdp, sessionId, expression);
+  const ready = (expression, label) => waitFor(cdp, sessionId, expression, label);
+  const path = `http://127.0.0.1:${staticPort}/index.html`;
+  const row = id => `#selectedChartCardSlot [data-recent-version="${id}"]`;
+  const current = "#selectedChartCardSlot .recent-summary[aria-current=true]";
+  const permalink = id => path + "?chartId=versions&versionId=" + id + "#list";
+  const link = permalink("next").replace("#list", "&q=private-search&favorites=1#list");
+  await cdp.send("Page.navigate", { url: link }, sessionId);
+  await ready(`document.querySelector('${current}')?.dataset.recentVersion === "next" &&
+    document.activeElement === document.querySelector('${current}') &&
+    document.querySelector("#chartList .recent-summary")`, "unified nested version focus");
+  const selected = await read(`(() => {
+    const slot = document.querySelector("#selectedChartCardSlot");
+    const target = slot.querySelector("[aria-current=true]");
+    const visible = s => [...slot.querySelectorAll(s)].filter(el => el.getClientRects().length);
+    return [visible(".recent-summary").length, visible(".version-row").length, visible(".rc-selected").length,
+      visible(".recent-summary.is-detail-target").length,
+      visible('.rc-title[aria-expanded="true"]').map(el => el.closest(".recent-summary").dataset.recentVersion),
+      visible(".rc-ir-links a").length, visible(".rc-copy").length, visible(".rc-extra-actions a[href*='versionId=']").length,
+      target.querySelector(".rc-graph button").dataset.versionId,
+      target.querySelector(".rc-append").dataset.parentVersionId, target.querySelector(".rc-download").href.endsWith("/next"),
+      document.querySelectorAll('#chartList [data-chart-id="versions"]').length];
+  })()`);
+  assert.deepEqual(selected, [4, 0, 1, 1, ["original", "next"], 8, 2, 0, "next", "next", true, 0]);
+  // The clipboard spy is confined to this fixture page. Never touch the user's clipboard.
+  const copies = await read(`(async () => {
+    const captured = [];
+    const clipboard = { writeText: async url => { captured.push(url); } };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+    const root = document.querySelector("#selectedChartCardSlot");
+    const [initial, selected] = root.querySelectorAll(".rc-copy");
+    const click = async button => { button.click(); await Promise.resolve(); };
+    const position = [location.href, scrollY];
+    await click(initial);
+    await click(selected);
+    const success = [initial.innerText.trim(), selected.innerText.trim(), location.href === position[0], scrollY === position[1]];
+    clipboard.writeText = async () => { throw new DOMException("Denied for test", "NotAllowedError"); };
+    await click(selected);
+    const dialog = document.querySelector("#recentDetails[open]");
+    const input = dialog.querySelector("input[readonly]");
+    const manual = [input.value, input === document.activeElement, input.selectionStart, input.selectionEnd === input.value.length];
+    dialog.close();
+    const target = root.querySelector(".is-detail-target");
+    target.querySelector(".rc-more").click();
+    const full = dialog.querySelector('.rc-detail-links a[href*="versionId="]');
+    const more = [full.href, full.target, full.textContent.trim(), dialog.querySelector(".version-management-button")?.dataset.versionId];
+    await window.loadCharts({ selectedChartId: "versions" });
+    more.push(dialog.open);
+    dialog.close();
+    delete navigator.clipboard;
+    return {captured, success, manual, more};
+  })()`);
+  assert.deepEqual(copies, {
+    captured: [permalink("original"), permalink("next")],
+    success: ["コピーしました", "コピーしました", true, true],
+    manual: [permalink("next"), true, 0, true],
+    more: [permalink("next"), "_blank", "個別ページ", "next", true]
+  });
+  console.log("css browser phase: unified nested focus, clean links, denied clipboard and menu during refresh passed");
+  const controls = await read(`(() => {
+    const at = version => document.querySelector('#selectedChartCardSlot [data-recent-version="' + version + '"] .rc-title');
+    const child = at("change");
+    child.click();
+    const target = document.querySelector('${current}');
+    const favorite = document.getElementById(at("next").getAttribute("aria-controls")).querySelector(".favorite-version-button");
+    favorite.click();
+    const active = favorite.getAttribute("aria-pressed");
+    favorite.click();
+    at("original").click();
+    const closed = !target.getClientRects().length;
+    at("original").click();
+    return [active, favorite.getAttribute("aria-pressed"), favorite.dataset.versionId, closed,
+      target.offsetHeight > 0, child.getAttribute("aria-expanded"), at("next").getAttribute("aria-expanded")];
+  })()`);
+  assert.deepEqual(controls, ["true", "false", "next", true, true, "true", "true"]);
+  for (const theme of themes) {
+    await setTheme(cdp, sessionId, theme);
+    for (const width of [320, 390, 769, 770, 980, 1221, 1550]) {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
+      const layout = await read(`(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const slot = document.querySelector("#selectedChartCardSlot");
+        const current = slot.querySelector(".recent-summary.is-detail-target");
+        const header = slot.querySelector(".recent-columns");
+        const separator = getComputedStyle(current, "::before");
+        const title = current.querySelector(".rc-title");
+        const visible = selector => [...slot.querySelectorAll(selector)].filter(el => el.getClientRects().length);
+        const copy = document.getElementById(title.getAttribute("aria-controls")).querySelector(".rc-copy");
+        const other = document.querySelector("#chartList .recent-summary");
+        const controls = visible(".rc-extra-actions button, .rc-extra-actions a");
+        const overflowing = visible(".recent-summary,.rc-stats,.rc-supplement,.rc-extra-actions,.rc-copy,.rc-title,.rc-selected")
+          .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
+        return [document.documentElement.scrollWidth <= document.documentElement.clientWidth, overflowing,
+          header.offsetHeight > 0 === (innerWidth >= 980), visible(".recent-columns").length === Number(innerWidth >= 980),
+          visible(".rc-selected").length, visible(".rc-graph").length, copy.offsetHeight > 0,
+          controls.every(el => el.scrollHeight <= el.clientHeight + 1),
+          parseFloat(separator.borderTopWidth) >= 2, parseFloat(separator.top) >= 6,
+          getComputedStyle(current).boxShadow.includes("4px"), getComputedStyle(other).color === getComputedStyle(current).color,
+          getComputedStyle(current).backgroundColor !== getComputedStyle(current.nextElementSibling.firstElementChild).backgroundColor,
+          visible(".recent-summary > .rc-joint").every(joint => joint.getBoundingClientRect().right < joint.parentElement.querySelector(".rc-grade").getBoundingClientRect().left)];
+      })()`);
+      assert.deepEqual(layout, [true, [], true, true, 1, 4, true, true, true, true, true, true, true, true],
+        `selected layout ${theme} ${width}`);
+    }
+  }
+  await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
+  await setTheme(cdp, sessionId, "default");
+  const append = `${row("change")} .rc-append`;
+  await read(`document.querySelector('${append}').click()`);
+  await ready('document.querySelector(".submit-panel.is-append-mode") && location.hash === "#post"', "append from selected group");
+  await read('document.querySelector("#cancelAppendButton").click()');
+  await ready(`location.hash === "#list" && document.activeElement === document.querySelector('${append}')`, "return to visible child append");
+  const refocus = async id => {
+    await ready(`document.activeElement === document.querySelector('${row(id)}') &&
+      document.querySelectorAll('${current}').length === 1 &&
+      document.activeElement.matches('.is-detail-target[aria-current=true]') &&
+      document.activeElement.querySelector('.rc-title').getAttribute("aria-expanded") === "true"`, "selected " + id);
+  };
+  await read('window.BmsChartDetail.showCreatedVersion({ chartId:"versions", versionId:"original" })');
+  await refocus("original");
+  await read('window.BmsChartDetail.refreshAfterManagement({ chartId:"versions" })');
+  await refocus("original");
+  await cdp.send("Page.navigate", { url: path + "?chartId=versions&versionId=change&appendVersionId=change#list" }, sessionId);
+  await ready('document.querySelector(".submit-panel.is-append-mode") && location.hash === "#post" && document.querySelector("#chartList .rc-entry")',
+    "linked append from search");
+  await read('document.querySelector("#cancelAppendButton").click()');
+  await ready(`location.hash === "#list" && !location.search.includes("appendVersionId") &&
+    document.activeElement === document.querySelector('${append}') && document.activeElement.offsetHeight > 0 &&
+    document.activeElement.closest('.recent-summary') === document.querySelector('${current}') &&
+    document.querySelector('${current} .rc-title').getAttribute("aria-expanded") === "true"`, "linked append returns to selected version's visible button");
+  // A short viewport should start with a self-contained version title. When
+  // there is room for the family, the heading and the song appear once.
+  for (const [width, height, id, withHeading] of [[390, 844, "next", false], [1520, 960, "change", true], [1200, 390, "next", false]]) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await cdp.send("Page.navigate", { url: permalink(id) }, sessionId);
+    await refocus(id);
+    await ready(`(() => {
+      const target = document.querySelector('${current}');
+      const header = document.querySelector(".site-header").getBoundingClientRect().bottom;
+      const anchor = ${withHeading} ? document.querySelector("#selectedChartSection") : target;
+      const gap = anchor.getBoundingClientRect().top - header;
+      return gap >= -1 && gap <= 28 && target.getBoundingClientRect().bottom <= innerHeight;
+    })()`, "visible linked version " + width);
+    const title = await read(`(() => {
+      const target = document.querySelector('${current}');
+      return [target.querySelector(".rc-title-text").innerText.includes("同名の楽曲"),
+        parseFloat(getComputedStyle(target, "::before").borderTopWidth) >= 2,
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth];
+    })()`);
+    assert.deepEqual(title, [!withHeading, true, true], "shared song title and separator " + width);
+  }
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 720, deviceScaleFactor: 1, mobile: false }, sessionId);
+  await cdp.send("Page.navigate", { url: permalink("deleted") }, sessionId);
+  await ready(`(() => {
+    const selected = document.querySelector('${current}');
+    const notice = selected?.querySelector('.rc-selection-notice');
+    const box = notice?.getBoundingClientRect();
+    return notice?.innerText.includes('削除されたため') && box.height > 0 &&
+      box.top >= document.querySelector('.site-header').getBoundingClientRect().bottom && box.bottom < innerHeight;
+  })()`, "visible replacement notice on a shared deleted version");
+  assert.deepEqual(await read(`(() => {
+    const selected = document.querySelector('${current}');
+    const status = document.getElementById(selected.getAttribute("aria-describedby"));
+    const notice = selected.querySelector('.rc-selection-notice');
+    const result = [selected.dataset.recentVersion, location.href, status.textContent === notice.innerText,
+      status.offsetHeight <= 1, document.documentElement.scrollWidth <= document.documentElement.clientWidth];
+    const trigger = document.querySelector('${row("original")} .rc-title');
+    trigger.click();
+    result.push(status.offsetHeight > 1 && notice.offsetHeight === 0);
+    trigger.click();
+    result.push(status.offsetHeight <= 1 && notice.offsetHeight > 0);
+    return result;
+  })()`), ["next", permalink("next"), true, true, true, true, true]);
+  await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
+  console.log("css browser phase: selected layout 21 conditions, append return, selection refresh, 3 direct link viewports and deleted link notice passed");
 }
 
 async function checkRecentHome(cdp, sessionId, staticPort) {
@@ -2421,7 +2607,7 @@ async function captureDetailRerenderRegression(cdp, sessionId) {
   })`);
   const appendResult = await evaluate(cdp, sessionId, `window.BmsChartDetail.showCreatedVersion({
     chartId: "chart-audit",
-    versionId: "version-active",
+    versionId: "version-tombstoned",
     message: "投稿しました。"
   })`);
   const afterAppend = await evaluate(cdp, sessionId, `({
@@ -3057,14 +3243,14 @@ const untouchedControlColors = {
     withdrawalActionDisabled: ["rgb(198, 208, 205)", "rgb(101, 114, 110)", "rgb(170, 185, 180)"]
   },
   dark: {
-    appendAvailable: ["rgb(38, 52, 47)", "rgb(212, 228, 222)", "rgb(107, 129, 121)"],
-    appendUnavailable: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(70, 92, 84)"],
-    appendLegacy: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(70, 92, 84)"],
-    appendIntermediate: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(70, 92, 84)"],
+    appendAvailable: ["rgb(43, 50, 60)", "rgb(226, 231, 237)", "rgb(113, 126, 144)"],
+    appendUnavailable: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(64, 73, 85)"],
+    appendLegacy: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(64, 73, 85)"],
+    appendIntermediate: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(64, 73, 85)"],
     management: ["rgba(0, 0, 0, 0)", "rgb(255, 170, 164)", "rgb(255, 170, 164)"],
-    downloadUnavailable: ["rgb(43, 57, 52)", "rgb(156, 170, 165)", "rgb(70, 92, 84)"],
-    genericSecondaryDisabled: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(70, 92, 84)"],
-    withdrawalActionDisabled: ["rgb(43, 57, 52)", "rgb(156, 170, 165)", "rgb(70, 92, 84)"]
+    downloadUnavailable: ["rgb(44, 51, 61)", "rgb(172, 182, 196)", "rgb(64, 73, 85)"],
+    genericSecondaryDisabled: ["rgb(238, 243, 241)", "rgb(130, 145, 141)", "rgb(64, 73, 85)"],
+    withdrawalActionDisabled: ["rgb(44, 51, 61)", "rgb(172, 182, 196)", "rgb(64, 73, 85)"]
   }
 };
 
@@ -3086,10 +3272,10 @@ const favoriteControlColors = {
     starFavorite: ["rgb(255, 244, 214)", "rgb(122, 75, 0)", "rgba(245, 184, 46, 0.36)"]
   },
   dark: {
-    filterIdle: ["rgb(32, 43, 39)", "rgb(179, 192, 187)", "rgb(70, 92, 84)"],
+    filterIdle: ["rgb(32, 37, 45)", "rgb(180, 189, 201)", "rgb(64, 73, 85)"],
     filterHover: ["rgb(61, 50, 27)", "rgb(242, 198, 109)", "rgb(159, 122, 50)"],
     filterActive: ["rgb(74, 59, 29)", "rgb(255, 224, 160)", "rgb(194, 153, 67)"],
-    starIdle: ["rgba(0, 0, 0, 0)", "rgb(179, 192, 187)", "rgba(0, 0, 0, 0)"],
+    starIdle: ["rgba(0, 0, 0, 0)", "rgb(180, 189, 201)", "rgba(0, 0, 0, 0)"],
     starHover: ["rgb(61, 50, 27)", "rgb(242, 198, 109)", "rgb(159, 122, 50)"],
     starFavorite: ["rgb(74, 59, 29)", "rgb(255, 224, 160)", "rgb(194, 153, 67)"]
   }
@@ -3125,18 +3311,18 @@ const detailPresentationColors = {
     badgeText: "rgb(21, 95, 81)"
   },
   dark: {
-    sectionBackground: "rgb(23, 35, 31)",
-    sectionBorder: "rgb(88, 113, 104)",
-    link: "rgb(99, 185, 155)",
-    status: "rgb(179, 192, 187)",
+    sectionBackground: "rgb(27, 32, 39)",
+    sectionBorder: "rgb(80, 96, 114)",
+    link: "rgb(155, 226, 200)",
+    status: "rgb(180, 189, 201)",
     error: "rgb(255, 170, 164)",
-    success: "rgb(120, 215, 173)",
-    focus: "rgb(79, 165, 137)",
-    targetBackground: "rgb(32, 60, 51)",
-    targetAccent: "rgb(99, 185, 155)",
-    targetBorder: "rgb(118, 151, 139)",
-    badgeBackground: "rgb(38, 52, 47)",
-    badgeText: "rgb(212, 228, 222)"
+    success: "rgb(137, 216, 183)",
+    focus: "rgb(125, 207, 176)",
+    targetBackground: "rgb(32, 57, 50)",
+    targetAccent: "rgb(155, 226, 200)",
+    targetBorder: "rgb(131, 150, 169)",
+    badgeBackground: "rgb(43, 50, 60)",
+    badgeText: "rgb(226, 231, 237)"
   }
 };
 
@@ -3152,9 +3338,9 @@ const progressThumbnailColors = {
     emptyText: "rgb(102, 114, 127)"
   },
   dark: {
-    background: "rgb(23, 35, 31)",
-    border: "rgb(88, 113, 104)",
-    emptyText: "rgb(184, 199, 193)"
+    background: "rgb(27, 32, 39)",
+    border: "rgb(100, 118, 139)",
+    emptyText: "rgb(180, 189, 201)"
   }
 };
 
@@ -3282,7 +3468,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     assert.equal(detail.section.backgroundColor, expectedDetail.sectionBackground);
     assert.ok(detail.section.borderColor.includes(expectedDetail.sectionBorder), "selected detail section border changed");
     assert.equal(detail.section.visibleBackgroundColor, expectedDetail.sectionBackground);
-    const recentLink = entry.requestedTheme === "dark" ? "rgb(129, 219, 183)" : "rgb(4, 88, 61)";
+    const recentLink = entry.requestedTheme === "dark" ? "rgb(125, 207, 176)" : "rgb(4, 88, 61)";
     for (const state of ["headingIdle", "headingHover", "headingFocus", "recentIdle", "recentHover", "recentFocus"]) {
       assert.equal(detail[state].color, state.startsWith("recent") ? recentLink : expectedDetail.link, `${state} link color changed`);
       assert.ok(detail[state].contrastRatio >= 4.5, `${state} contrast ${detail[state].contrastRatio} is below 4.5`);
@@ -3336,9 +3522,9 @@ function assertPageInvariants(snapshot, consoleMessages) {
       finalCount: 0
     });
     assert.deepEqual(detail.selection, {
-      api: { chartId: "chart-audit", versionId: "version-active" },
+      api: { chartId: "chart-audit", versionId: "version-tombstoned" },
       chartId: "chart-audit",
-      versionId: "version-active",
+      versionId: "version-tombstoned",
       sectionHidden: false,
       cardCount: 1,
       versionCount: versions.length
@@ -3352,7 +3538,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     }
     const stopped = entry.controls.appendStopped;
     const expectedStopped = entry.requestedTheme === "dark"
-      ? ["rgb(43, 57, 52)", "rgb(156, 170, 165)", "rgb(118, 151, 139)"]
+      ? ["rgb(44, 51, 61)", "rgb(172, 182, 196)", "rgb(131, 150, 169)"]
       : [
         "rgb(238, 243, 241)",
         "rgb(101, 113, 110)",
@@ -3641,7 +3827,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     assert.match(manual.containers[".version-state-badges"].text, /没譜面/);
   }
   const detailRerender = snapshot.detailRerender;
-  const expectedSelection = { chartId: "chart-audit", versionId: "version-active" };
+  const expectedSelection = { chartId: "chart-audit", versionId: "version-tombstoned" };
   assert.deepEqual(detailRerender.before.selection, expectedSelection);
   assert.equal(detailRerender.before.cardCount, 1);
   assert.equal(detailRerender.before.versionCount, versions.length);
@@ -3667,7 +3853,7 @@ function assertPageInvariants(snapshot, consoleMessages) {
     const url = new URL(value);
     assert.equal(url.pathname, "/index.html");
     assert.equal(url.searchParams.get("chartId"), "chart-audit");
-    assert.equal(url.searchParams.get("versionId"), "version-active");
+    assert.equal(url.searchParams.get("versionId"), expectedSelection.versionId);
     assert.equal(url.hash, "#list");
   }
   for (const entry of snapshot.compact.matrix) {
@@ -3928,9 +4114,12 @@ async function run() {
     });
 
     await checkRecentHome(cdp, sessionId, staticPort);
+    await checkUnifiedDetail(cdp, sessionId, staticPort);
     homeCharts.length = 0;
     console.log("css browser phase: recent inline details, range preview and quick upload complete");
-    const detailUrl = `http://127.0.0.1:${staticPort}/index.html?chartId=chart-audit&versionId=version-active#list`;
+    // A withdrawn selection retains the complete status tree, including active
+    // siblings. Exercise that fallback with the same production scripts loaded.
+    const detailUrl = `http://127.0.0.1:${staticPort}/index.html?chartId=chart-audit&versionId=version-tombstoned#list`;
     const navigationStart = process.hrtime.bigint();
     await cdp.send("Page.navigate", { url: detailUrl }, sessionId);
     await waitFor(cdp, sessionId, `document.querySelectorAll(".version-row").length === ${versions.length}
@@ -3941,7 +4130,13 @@ async function run() {
       && !document.querySelector("#favoriteListStyles")
       && [...document.styleSheets].some((sheet) => sheet.href && new URL(sheet.href).pathname.endsWith("/favorites-list.css"))
       && [...document.styleSheets].some((sheet) => sheet.href && new URL(sheet.href).pathname.endsWith("/progress-thumbnail-list.css"))`, "detail fixture");
-    console.log("css browser phase: detail fixture ready");
+    await waitFor(cdp, sessionId, 'document.querySelector("#selectedChartCardSlot .version-row.is-detail-target")?.offsetHeight > 0', "withdrawn target fallback");
+    assert.deepEqual(await evaluate(cdp, sessionId, `(() => {
+      const row = document.querySelector("#selectedChartCardSlot .is-detail-target");
+      return [row.dataset.versionId, row.querySelectorAll(".rc-copy, .rc-download, .append-version-button").length,
+        document.querySelectorAll("#selectedChartCardSlot .rc-entry").length];
+    })()`), ["version-tombstoned", 0, 0]);
+    console.log("css browser phase: detail fixture ready, unavailable fallback passed");
     await installControlFixtures(cdp, sessionId);
     const mineMiniView = await captureMineMiniViewRegression(cdp, sessionId);
     console.log("css browser phase: mine miniview complete");

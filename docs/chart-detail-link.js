@@ -172,23 +172,30 @@
     }
     shouldFocusTarget = false;
 
-    let row = window.revealChartVersionRow?.(cardSlot, selection.versionId) || findTargetRow();
+    const versionId = selection.versionId;
+    const targetRow = () => window.revealRecentVersionRow?.(cardSlot, versionId, successMessage)
+      || window.revealChartVersionRow?.(cardSlot, versionId) || findTargetRow();
+    let row = targetRow();
     await nextFrame();
     await nextFrame();
-    row = row?.isConnected ? row : findTargetRow();
+    if (!detailReady || selection.versionId !== versionId) return;
+    row = row?.isConnected ? row : targetRow();
 
     if (!row) {
       setStatus("投稿は見つかりましたが、指定された版は表示できませんでした。", { error: true });
       return;
     }
 
-    if (!detailReady || row.dataset.versionId !== selection.versionId) return;
+    if ((row.dataset.recentVersion || row.dataset.versionId) !== versionId) return;
     row.tabIndex = -1;
     row.classList.add("is-detail-target");
     row.setAttribute("aria-current", "true");
+    if (successMessage) row.setAttribute("aria-describedby", status.id);
     if (appending || window.location.hash.toLowerCase() === "#post" || document.querySelector(".submit-panel.is-append-mode")) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    row.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+    const summary = row.matches(".recent-summary");
+    const anchor = summary && !row.classList.contains("rc-show-song") ? section : row;
+    anchor.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: summary ? "start" : "center" });
     row.focus({ preventScroll: true });
   }
 

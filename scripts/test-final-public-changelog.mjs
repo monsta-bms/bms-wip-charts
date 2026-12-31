@@ -9,7 +9,7 @@ const articles = [...html.matchAll(/<article\b[^>]*\bdata-copy-entry="([A-Z0-9_]
   .map((match) => ({ id: match[1], html: match[2] }));
 const manifestEntries = manifest.changelogEntries ?? [];
 
-assert.equal(articles.length, 28, "changelogは28 entryであること");
+assert.equal(articles.length, 29, "changelogは29 entryであること");
 assert.equal(manifestEntries.length, articles.length, "manifest entry数が一致すること");
 assert.equal(new Set(articles.map((entry) => entry.id)).size, articles.length, "ENTRY IDが重複しないこと");
 assert.deepEqual(manifestEntries.map((entry) => entry.id), articles.map((entry) => entry.id), "manifestとHTMLのENTRY順が一致すること");
@@ -52,9 +52,13 @@ for (const phrase of ["正式公開を開始しました", "公開終了の予�
   assert.ok(launch.includes(phrase), `正式公開entryに「${phrase}」が含まれること`);
 }
 
-assert.equal(articles[0].id, "CHANGELOG_20261230", "最新entryを先頭へ掲載すること");
+assert.equal(articles[0].id, "CHANGELOG_20261231", "最新entryを先頭へ掲載すること");
+for (const phrase of ["個別ページ", "リンクをコピー", "選択中", "更新版", "ダークモード"]) {
+  assert.ok(articles[0].html.includes(phrase), `2026-12-31 entryに「${phrase}」を掲載すること`);
+}
+assert.equal(articles[1].id, "CHANGELOG_20261230");
 for (const phrase of ["最近の投稿", "初版", "更新版の件数", "更新版あり", "BMS-IR", "STELLAVERSE IR", "選択中", "追記", "検索条件", "進捗マップ", "コメントの下書き", "削除確認", "登録URL"]) {
-  assert.ok(articles[0].html.includes(phrase), `2026-12-30 entryに「${phrase}」を掲載すること`);
+  assert.ok(articles[1].html.includes(phrase), `2026-12-30 entryに「${phrase}」を掲載すること`);
 }
 assert.ok(articles.find((entry) => entry.id === "CHANGELOG_20261114")?.html.includes("st9? はRC★★5に掲載されます。"), "末尾に疑問符がある難易度の分類例を掲載すること");
 const released = articles.find((entry) => entry.id === "CHANGELOG_20261022")?.html.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ") || "";
