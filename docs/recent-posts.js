@@ -511,7 +511,6 @@
     const grade = node("span", "rc-grade", item.level);
     grade.title = item.level;
     const headline = node("span", "rc-level-line");
-    if (item.direct) headline.append(node("span", "rc-latest", "最新"));
     headline.append(grade);
     if (item.finishedLabel) {
       const status = node("span", "rc-finished", "完成品あり");
@@ -542,7 +541,7 @@
     const versions = node("span", "rc-versions");
     if (item.selected) line.append(node("span", "rc-selected", "選択中"));
     if (!item.isChild) line.append(node("span", "rc-artist", item.artist));
-    if (item.source && (!item.direct || !item.parent)) line.append(node("span", "rc-artist", item.source));
+    if (item.source) line.append(node("span", "rc-artist", item.source));
     if (item.latest) line.append(node("span", "rc-newest", "最新の投稿"));
     line.append(versions);
     title.append(label, line);
@@ -553,7 +552,7 @@
         updates.setAttribute("aria-expanded", String(open));
         updates.setAttribute("aria-label", item.label + " の" + count + "を" + (open ? "閉じる" : "表示"));
       }
-      const info = [item.selected && "選択中", count, item.source, (item.latest || item.direct) && "最新の投稿"].filter(Boolean).join("、");
+      const info = [item.selected && "選択中", count, item.source, item.latest && "最新の投稿"].filter(Boolean).join("、");
       title.setAttribute("aria-label", item.label + " の詳細を" + (open ? "閉じる" : "開く") + (info ? "（" + info + "）" : ""));
       versions.textContent = open ? "閉じる" : "詳細";
       panel.hidden = !open;
@@ -706,53 +705,18 @@
     return notes;
   }
 
-  function supplement(item, layout = "") {
+  function supplement(item, compact = false) {
     const body = node("div", "rc-supplement");
-    if (layout) body.classList.add("rc-compact", layout);
+    if (compact) body.classList.add("rc-compact");
     const lifecycle = Array.from(item.row.querySelectorAll(".version-withdrawal-detail,.version-withdrawal-help"),
       el => el.textContent.trim()).filter(Boolean);
     if (lifecycle.length) body.append(node("p", "rc-status-note", lifecycle.join("　")));
-    if (!layout) {
+    if (!compact) {
       const stats = chartStats(item);
       if (stats.childElementCount) body.append(stats);
-    } else if (layout === "rc-strip") {
-      const count = noteCount(item);
-      if (count) body.append(count);
     }
     body.append(discussion(item), detailActions(item));
     return body;
-  }
-
-  function showSingleChange(first, newest, group, panel) {
-    group.classList.add("rc-single");
-    group.classList.toggle("rc-fork", newest.parent === first);
-    const original = supplement(first, "rc-strip");
-    original.id = panel.id + "-original";
-    const originalButton = action("rc-original", "初版の詳細", () => showOriginal(original.hidden));
-    originalButton.setAttribute("aria-controls", original.id);
-    function showOriginal(open) {
-      original.hidden = !open;
-      originalButton.setAttribute("aria-expanded", String(open));
-      originalButton.textContent = open ? "初版の詳細を閉じる" : "初版の詳細";
-      if (open) fitComments(original);
-    }
-    const meta = node("div", "rc-original-line");
-    meta.append(node("span", "rc-artist", first.artist), originalButton);
-    first.summary.querySelector(".rc-song").append(meta);
-    const branch = node("div", "rc-branch");
-    branch.style.setProperty("--rc-depth", "1");
-    branch.classList.toggle("rc-detached", newest.parent !== first);
-    branch.setAttribute("role", "group");
-    branch.setAttribute("aria-label", newest.label);
-    const note = node("div", "rc-inline");
-    note.id = newest.idPrefix + "note-" + newest.version.id;
-    newest.direct = true;
-    branch.append(makeRow(newest, branch, note, () => note.append(supplement(newest, "rc-strip"))), note);
-    panel.append(original, branch);
-    first.showNewest = () => {
-      showOriginal(false);
-      newest.expand(true);
-    };
   }
 
   function selectedPane(item, id, repeated) {
@@ -777,7 +741,7 @@
     if (count) meta.append(count);
     heading.append(title, meta);
     row.append(heading, ranking(item), progress(item, true), rowActions(view));
-    pane.append(row, supplement(item, "rc-reading"));
+    pane.append(row, supplement(item, true));
     return pane;
   }
 
@@ -845,17 +809,25 @@
       const id = panel.id + "-pane-" + i;
       const { name, key } = choices[i];
       const repeated = item !== root && counts.get(key) > 1;
+      const completion = greenDownload(item) ? "完成版（一括DL対象）" : "";
       const caption = [item === newest && "最新", item.edition, item.level, name !== item.edition && name]
         .filter(Boolean).join(" ");
+      const choiceLabel = [caption, completion, item.source].filter(Boolean).join("　");
       const tab = action("rc-choice", "", () => choose(i));
       tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-label", [caption, item.source].filter(Boolean).join("　"));
+      tab.setAttribute("aria-label", choiceLabel);
       tab.setAttribute("aria-controls", id);
       tab.id = id + "-tab";
       const text = node("span", "rc-choice-name", name);
       if (repeated) text.append(node("small", "rc-edition-tag", item.edition));
       tab.append(node("span", "rc-choice-level", item === root ? "初版" : item.level), text);
       if (item === newest) tab.append(node("span", "rc-latest", "最新"));
+      if (completion) {
+        const check = node("span", "rc-choice-check");
+        check.setAttribute("aria-hidden", "true");
+        check.title = completion;
+        tab.append(check);
+      }
       if (detached) tab.append(node("small", "rc-parent-missing", "元の版は非公開"));
       host.classList.toggle("rc-next", Boolean(continues));
       host.classList.toggle("rc-orphan", detached);
@@ -863,7 +835,8 @@
       (hosts.get(parent) || list).append(host);
       hosts.set(item, host);
       tabs.push(tab);
-      const option = node("option", "", caption + (detached ? "（元の版は非公開）" : ""));
+      const option = node("option", "", (completion ? "✓ " : "") + caption + (detached ? "（元の版は非公開）" : ""));
+      option.setAttribute("aria-label", choiceLabel);
       option.value = item.version.id;
       select.append(option);
       const pane = selectedPane(item, id, repeated);
@@ -923,14 +896,12 @@
     const panel = node("div", "rc-inline");
     panel.id = first.idPrefix + "versions-" + first.chartId;
     const row = makeRow(first, group, panel, () => {
-      const picker = !selected && changes.length > 1;
-      const single = !selected && root && changes.length === 1;
-      if (!picker && !single) panel.append(supplement(first));
+      const picker = !selected && changes.length > 0;
+      if (!picker) panel.append(supplement(first));
       if (ordered.length < entry.versions.length || !root) {
         panel.append(node("p", "rc-unavailable", root ? "現在表示できない版があります。" : "初版は現在表示できないため、公開中の更新版を表示しています。"));
       }
       if (picker) return showVersionPicker(ordered, root, newest, panel);
-      if (single) return showSingleChange(first, newest, group, panel);
       const hosts = new Map([[first, { container: panel, group }]]);
       const branches = branchLayout(first, rest);
       const depth = branches.reduce((max, branch) => Math.max(max, branch.depth), 0);

@@ -354,7 +354,7 @@ html[data-theme="dark"] .rc-logo-stellaverse img { filter: brightness(1.25) drop
   letter-spacing: 0;
   white-space: nowrap;
 }
-.rc-finished::before {
+.rc-finished::before, .rc-choice-check::before {
   content: "";
   width: 10px;
   height: 6px;
@@ -1118,40 +1118,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-tagline { font-size: 12px; }
 }
 
-/* A single update opens with its notes. The initial score remains available
-   above it for comparison, without a second full-height note by default. */
-.rc-original-line,
-.rc-single.rc-expanded > .recent-summary .rc-song-meta { display: none; }
-.rc-single.rc-expanded > .recent-summary .rc-title { min-height: 25px; }
-.rc-single.rc-expanded > .recent-summary .rc-title-text::after {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-left: 10px;
-  border: solid var(--rc-green);
-  border-width: 1.5px 1.5px 0 0;
-  transform: rotate(-45deg);
-}
-.rc-single.rc-expanded > .recent-summary .rc-original-line {
-  display: flex;
-  align-items: center;
-  gap: 0 12px;
-  flex-wrap: wrap;
-}
-.recent-home .rc-original-line .rc-original {
-  min-height: 26px;
-  width: auto;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  font: 550 14px/1.4 var(--rc-font);
-  color: var(--rc-green);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+/* One shared picker for the first update and all subsequent branches. */
 .rc-latest {
   display: inline-flex;
   align-items: center;
@@ -1163,20 +1130,6 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   border-radius: 4px;
   white-space: nowrap;
 }
-#chartList .rc-single .rc-branch > .recent-summary {
-  --rc-break: 0px;
-  min-height: 62px;
-  padding-block: 8px;
-  box-shadow: none;
-}
-#chartList .rc-single .rc-branch > .recent-summary::before {
-  top: 0;
-  border-top: 1px solid var(--rc-edge);
-}
-.rc-single .rc-branch .rc-grade { font-size: 20px; }
-.rc-single .rc-branch .rc-title:has(.rc-song-meta > :only-child) :is(.rc-title-text,.rc-song-meta) { display: inline; }
-.rc-single .rc-branch .rc-song-meta .rc-versions:only-child { margin-inline-start: 10px; font-size: 0; }
-.rc-single .rc-branch .rc-song-meta .rc-versions:only-child::after { margin-right: 4px; }
 .recent-home #chartList > .rc-entry.rc-expanded.rc-has-updates { padding-bottom: 7px; }
 .rc-note-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-note-count strong { font-weight: 650; color: var(--rc-ink); }
@@ -1188,28 +1141,33 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   padding: 0;
   background: var(--rc-bg);
 }
-#chartList .rc-compact[hidden], #chartList .rc-pane[hidden] { display: none; }
+#chartList .rc-pane[hidden] { display: none; }
 #chartList .rc-compact .rc-status-note { width: 100%; margin: 5px 0; }
 #chartList .rc-compact .rc-discussion {
-  padding-block: 0;
+  width: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
 }
 #chartList .rc-compact .rc-comment-line {
+  grid-template-columns: minmax(0,1fr);
+  gap: 2px;
   padding: 8px 0;
   min-height: 0;
   width: 100%;
   align-items: baseline;
   line-height: 1.55;
 }
-#chartList .rc-compact .rc-caption { font-size: 14px; }
+#chartList .rc-compact .rc-caption { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+#chartList .rc-compact .rc-words { max-width: none; }
 #chartList .rc-compact .rc-read-more { min-height: 28px; font-size: 14px; }
 #chartList .rc-compact .rc-extra-actions {
   --rc-action-gap: 6px;
   display: flex;
   flex-flow: row wrap;
   align-items: center;
-  margin: 0;
+  margin: 4px 0 0;
+  gap: 0 clamp(18px,3vw,48px);
   border: 0;
   padding: 0;
 }
@@ -1221,28 +1179,8 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   min-height: 38px;
   max-height: none;
 }
-#chartList .rc-strip {
-  min-height: 50px;
-  margin-left: calc(var(--rc-x) + 10px);
-  padding: 3px 13px;
-  gap: 0 14px;
-}
-#chartList .rc-single > .rc-inline > .rc-strip::before { left: -10px; }
-.rc-strip .rc-note-count { font-size: 14px; }
-.rc-strip .rc-note-count strong { font-size: 17px; }
-.rc-strip .rc-discussion { flex: 1 1 330px; padding-inline: 0; }
-#chartList .rc-strip .rc-note-count + .rc-discussion {
-  padding-inline-start: 15px;
-  border-inline-start: 1px solid var(--rc-edge);
-}
-.rc-strip .rc-words:not(.is-reading) { -webkit-line-clamp: 2; }
-#chartList .rc-strip .rc-extra-actions { gap: 0 14px; margin-left: auto; }
-#chartList .rc-strip .rc-extra-actions :is(a,.rc-copy,.version-comment-button),
-#chartList .rc-strip .favorite-version-button::after { font-size: 14px; }
-#chartList .rc-strip .rc-extra-actions img, #chartList .rc-strip .rc-extra-actions button::before { width: 16px; height: 16px; }
 
-/* Several updates share a single reading pane. The two controls use the
-   same current selection across viewport changes. */
+/* The tree and narrow selector share the same selection across viewport changes. */
 .rc-picker {
   display: grid;
   grid-template-columns: minmax(280px,30%) minmax(0,1fr);
@@ -1264,7 +1202,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 #chartList .rc-choice {
   position: relative;
   display: grid;
-  grid-template-columns: max(3.5em, 16%) minmax(0,1fr) auto;
+  grid-template-columns: max(3.5em, 16%) minmax(0,1fr) auto 16px;
   align-items: center;
   width: 100%;
   min-height: 34px;
@@ -1289,6 +1227,14 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   font-weight: 650;
 }
 .rc-choice-level { color: var(--rc-green); font-weight: 630; font-size: 16px; }
+.rc-choice-check {
+  grid-area: 1 / 4;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--rc-green);
+}
+.rc-choice-check::before { width: 13px; height: 8px; }
 .rc-edition-tag {
   display: inline-block;
   margin-left: .6em;
@@ -1378,19 +1324,22 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 }
 .rc-chosen-meta .rc-date { display: inline-flex; align-items: center; gap: 5px; padding: 0; }
 .rc-chosen-meta .rc-author { color: var(--rc-ink); }
-.rc-reading .rc-discussion { width: 100%; padding-inline: 0; }
-#chartList .rc-reading .rc-comment-line { grid-template-columns: minmax(0,1fr); gap: 2px; }
-#chartList .rc-reading .rc-caption { display: flex; align-items: center; gap: 12px; }
-#chartList .rc-reading .rc-words { max-width: none; }
-#chartList .rc-reading .rc-extra-actions { margin-top: 4px; gap: 0 clamp(18px,3vw,48px); }
 @media (min-width: 980px) and (max-width: 1220px) {
   .rc-choice-content { padding-inline: 14px 6px; }
   .rc-pane .rc-chosen { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) 169px; gap: 10px; }
   .rc-chosen-name { font-size: 17px; }
   .rc-chosen-meta { font-size: 14px; gap: 3px 9px; }
   .rc-chosen .rc-meter { gap: 6px; grid-template-columns: minmax(0,1fr) 55px; }
-  #chartList .rc-choice { font-size: 14px; grid-template-columns: 2.9em minmax(0,1fr) auto; padding-inline: 10px 5px; }
-  .rc-choices { --rc-twig: min(13px, 44px / var(--rc-levels)); }
+}
+@media (min-width:770px) and (max-width:1220px) {
+  #chartList .rc-choice {
+    font-size: 14px;
+    grid-template-columns: 2.9em minmax(0,1fr) auto 14px;
+    padding-inline: 10px 4px;
+    column-gap: 3px;
+  }
+  .rc-choices { --rc-twig: min(12px, 44px / var(--rc-levels)); }
+  .rc-choice .rc-latest { padding-inline: 5px; }
 }
 @media (min-width:980px) and (max-width:1150px) {
   .rc-pane .rc-chosen {
@@ -1405,7 +1354,6 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 }
 @media (max-width:979px), (pointer:coarse) {
   #chartList .rc-compact .rc-extra-actions :is(a,button), #chartList .rc-bundle-download, #chartList .rc-choice { min-height: 44px; }
-  .recent-home .rc-original-line .rc-original { min-height: 36px; }
 }
 @media (max-width:979px) {
   .rc-choice-area { padding-inline: 5px 10px; }
@@ -1421,8 +1369,6 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .rc-chosen-meta .rc-author { font-size: inherit; }
   .rc-pane .rc-chosen .rc-ir-links { justify-self: start; }
   .rc-pane .rc-chosen .rc-actions { grid-template-columns: 65px 79px 44px; }
-  #chartList .rc-strip .rc-extra-actions { margin: 0; justify-content: flex-end; width: 100%; gap: 0 24px; }
-  #chartList .rc-strip .rc-comment-line { grid-template-columns: 122px minmax(0,1fr); }
 }
 @media (max-width:769px) {
   .rc-picker { grid-template-columns: minmax(0,1fr) auto; gap: 0 10px; padding: 9px 3px; }
@@ -1444,13 +1390,6 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .rc-choice-content { grid-area: 2 / 1 / 3 / 3; padding: 8px 0 0; border: 0; }
   .rc-chosen-meta { gap: 3px 12px; }
   .rc-pane .rc-chosen .rc-actions { grid-template-columns: 60px 76px 44px; }
-  #chartList .rc-strip { padding: 5px 8px; margin-left: calc(var(--rc-x) + 8px); }
-  #chartList .rc-single > .rc-inline > .rc-strip::before { left: -8px; }
-  #chartList .rc-strip .rc-discussion, #chartList .rc-strip .rc-note-count + .rc-discussion { flex-basis: 100%; padding-left: 0; border: none; }
-  #chartList .rc-strip .rc-extra-actions { justify-content: flex-start; gap: 0 16px; }
-  #chartList .rc-strip .rc-caption { display: flex; flex-wrap: wrap; gap: 0 10px; }
-  #chartList .rc-strip .rc-comment-line { grid-template-columns: minmax(0,1fr); padding-block: 5px; }
-  .rc-single .rc-branch > .recent-summary { grid-template-columns: 104px minmax(0,1fr) auto; }
 }
 @media (max-width:579px) {
   .rc-picker { display: flex; flex-direction: column; gap: 8px; }
@@ -1464,15 +1403,8 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   #chartList .rc-compact .rc-copy:first-child { grid-column: 1; }
   #chartList .rc-compact .rc-copy:first-child + .favorite-version-button { grid-column: 2; grid-row: 1; }
   #chartList .rc-compact .rc-copy:first-child ~ .version-comment-button { grid-column: 1; }
-  .rc-single .rc-branch > .recent-summary {
-    grid-template-columns: auto minmax(0,1fr) auto;
-    grid-template-areas: "lvl lvl date" "song song song" "author author author" "progress progress progress" "ir operations operations";
-  }
-  .rc-single .rc-branch .rc-level { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
-  .rc-single .rc-branch .rc-edition-line { margin: 0; }
-  .rc-single .rc-branch button.rc-title { min-height: 34px; }
 }
 @media (max-width:375px) {
-  .rc-pane .rc-chosen .rc-actions, .rc-single .rc-branch .rc-actions { grid-template-columns: 48px 60px 44px; }
+  .rc-pane .rc-chosen .rc-actions { grid-template-columns: 48px 60px 44px; }
   #chartList .rc-compact .rc-extra-actions .rc-copy { font-size: 13px; gap: 3px; }
 }

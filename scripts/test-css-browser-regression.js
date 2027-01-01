@@ -1561,7 +1561,7 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
     song: { title: "まとめ", artist: "作曲者" }, versions });
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
   await waitFor(cdp, sessionId, 'document.querySelector("#chartList .rc-updates")', "mixed bundle fixture");
-  const before = await read(`(() => {
+  const openBundle = () => read(`(() => {
     document.querySelector("#chartList .rc-updates").click();
     const button = document.querySelector(".rc-bundle-download");
     const active = document.querySelector(".rc-pane:not([hidden]) .recent-summary");
@@ -1574,7 +1574,25 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
     return [active.dataset.recentVersion, !active.querySelector(".rc-download-finished"),
       button.querySelector(".rc-bundle-count").textContent, !window.BmsZipReader.isLibraryLoaded()];
   })()`);
-  assert.deepEqual(before, ["mix-wip", true, "2譜面", true], "latest is independent of green DL eligibility");
+  assert.deepEqual(await openBundle(), ["mix-wip", true, "2譜面", true], "latest is independent of green DL eligibility");
+  const marks = await read(`(() => {
+    const tabs = [...document.querySelectorAll(".rc-choice")];
+    const options = [...document.querySelectorAll(".rc-choice-select option")];
+    return tabs.map((tab, i) => {
+      const pane = document.getElementById(tab.getAttribute("aria-controls"));
+      const check = tab.querySelector(".rc-choice-check");
+      const option = options[i];
+      const green = !!pane.querySelector(".rc-download-finished");
+      return [option.value, !!check, green, option.textContent.startsWith("✓ "),
+        tab.getAttribute("aria-label").includes("一括DL対象"), option.getAttribute("aria-label") === tab.getAttribute("aria-label")];
+    }).sort(([a], [b]) => a.localeCompare(b));
+  })()`);
+  assert.deepEqual(marks, [
+    ["mix-base", true, true, true, true, true],
+    ["mix-blocked", false, false, false, false, true],
+    ["mix-rejected", true, true, true, true, true],
+    ["mix-wip", false, false, false, false, true]
+  ], "tree and narrow selector mark exactly the public, green DL scores");
   assert.deepEqual(bundleRequests, [], "opening a picker must not download files");
   const start = () => read(`(() => {
     const button = document.querySelector(".rc-bundle-download");
@@ -1586,7 +1604,7 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   assert.ok(await start());
   await finished();
   assert.deepEqual(bundleRequests, ["mix-base", "mix-rejected"], "only the two green files, once each");
-  const result = await read(`(async () => {
+  const readSavedZip = () => read(`(async () => {
     const [saved] = window.testZipDownloads;
     const blob = await (await fetch(saved.href)).blob();
     const reader = new zip.ZipReader(new zip.BlobReader(blob), { useWebWorkers: false });
@@ -1598,7 +1616,7 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
       return [window.testZipDownloads.length, saved.name, files];
     } finally { await reader.close(); }
   })()`);
-  assert.deepEqual(result, [1, "まとめ_完成版_2譜面.zip", [["01_score.bms", "#TITLE mix-base"], ["02_score.bms", "#TITLE mix-rejected"]]]);
+  assert.deepEqual(await readSavedZip(), [1, "まとめ_完成版_2譜面.zip", [["01_score.bms", "#TITLE mix-base"], ["02_score.bms", "#TITLE mix-rejected"]]]);
 
   // Capture only the two expected warnings in this fixture. Assert their stages,
   // public error messages and the absence of a second download together.
@@ -1621,7 +1639,19 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   await finished();
   assert.match(await read('document.querySelector(".rc-bundle-status").innerText'), /サイズが一致しません/);
   assert.deepEqual(await read("[window.testZipDownloads.length, window.bundleFailures]"), [1, ["versions", "file-2"]]);
-  console.log("css browser phase: mixed green / white / blocked / hidden ZIP, duplicate click, stale list and partial failure passed");
+
+  // A single update uses the same picker and can be the only green score.
+  const offset = bundleRequests.length;
+  homeCharts[0].versions = [make("mix-base", 1, { progress: 42 }), make("mix-only", 2, { progress: 100 })];
+  await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
+  await waitFor(cdp, sessionId, 'document.querySelector("#chartList .rc-updates")?.textContent === "更新版 1件"', "one update fixture");
+  assert.deepEqual(await openBundle(), ["mix-only", false, "1譜面", true]);
+  await read('document.querySelector(".rc-choice").click()');
+  assert.ok(await start());
+  await finished();
+  assert.deepEqual(bundleRequests.slice(offset), ["mix-only"], "selecting unfinished base must not change the ZIP");
+  assert.deepEqual(await readSavedZip(), [1, "まとめ_完成版_1譜面.zip", [["01_score.bms", "#TITLE mix-only"]]]);
+  console.log("css browser phase: single and mixed green / white / blocked / hidden ZIP, duplicate click, stale list and partial failure passed");
 }
 
 function recentHistoryFixtures() {
@@ -1704,6 +1734,11 @@ async function checkRecentProgressColors(cdp, sessionId) {
       const result = { initial: colors(root), next: colors(updated), bar: empty("bar"), rail: empty("rail") };
       const picker = root.nextElementSibling.querySelector(".rc-picker");
       const tab = picker.querySelector(".rc-choice[aria-selected=true]");
+      const check = tab.querySelector(".rc-choice-check");
+      const badge = tab.querySelector(".rc-latest");
+      result.latestFinished = check.getBoundingClientRect().left > badge.getBoundingClientRect().right &&
+        getComputedStyle(check).color === getComputedStyle(tab.querySelector(".rc-choice-level")).color &&
+        getComputedStyle(check, "::before").borderBottomWidth === "2px";
       const info = picker.querySelector(".rc-pane .rc-supplement");
       // Resolve color-mix() through the renderer to 8-bit sRGB values.
       const pixel = document.createElement("canvas").getContext("2d");
@@ -1731,6 +1766,7 @@ async function checkRecentProgressColors(cdp, sessionId) {
     assert.deepEqual(samples.next, [mixed, mixed], "initial, two followups and completion in " + theme);
     assert.deepEqual(samples.detail, samples.next, "enlarged and compact graphs in " + theme);
     const surface = samples.surfaces;
+    assert.ok(samples.latestFinished, "latest and finished marks stay distinct in " + theme);
     assert.notEqual(surface.selection, surface.canvas, "distinct selected score in " + theme);
     assert.ok(colorContrastRatio(surface.selectedText, surface.selection) >= 4.5, "legible selection in " + theme);
     assert.equal(surface.separator, "2px");
@@ -1905,18 +1941,25 @@ async function checkHomeUpdates(cdp, sessionId) {
     const group = document.querySelector('.rc-entry[data-chart-id="single"]');
     const btn = group.querySelector(".rc-updates");
     btn.click();
-    const original = group.querySelector(".rc-original");
+    const [original, update] = group.querySelectorAll(".rc-choice");
     const base = document.getElementById(original.getAttribute("aria-controls"));
-    const latest = group.querySelector(".rc-branch");
-    const result = [base.hidden, latest.querySelector(".rc-latest").innerText, latest.querySelector(".rc-words").innerText,
-      latest.querySelector(".rc-note-count strong").innerText, latest.querySelector(".rc-append").dataset.parentVersionId,
-      !group.querySelector(".rc-bundle"), !!latest.querySelector(".rc-download-finished")];
+    const latest = document.getElementById(update.getAttribute("aria-controls"));
+    const select = group.querySelector(".rc-choice-select");
+    const result = [base.hidden && !latest.hidden, update.querySelector(".rc-latest").innerText,
+      latest.querySelector(".rc-words").innerText, latest.querySelector(".rc-note-count strong").innerText,
+      latest.querySelector(".rc-append").dataset.parentVersionId, group.querySelector(".rc-bundle-count").innerText,
+      !group.querySelector(".rc-bundle-download").disabled && !!latest.querySelector(".rc-download-finished"),
+      select.options.length === 2 && select.value === "single-child" && select.options[1].textContent.startsWith("✓ "),
+      !original.querySelector(".rc-choice-check") && !!update.querySelector(".rc-choice-check"),
+      update.parentElement.parentElement === original.parentElement && !group.querySelector(".rc-original")];
     original.click();
-    result.push(base.querySelector(".rc-words").innerText, !!base.offsetHeight && !!latest.offsetHeight);
-    latest.querySelector(".rc-title").click();
+    result.push(base.querySelector(".rc-words").innerText, base.querySelector(".rc-note-count strong").innerText,
+      base.querySelector(".rc-append").dataset.parentVersionId, !!base.offsetHeight && !latest.offsetHeight,
+      select.value === "single-base" && !select.options[0].textContent.startsWith("✓ "),
+      update.querySelector(".rc-latest")?.innerText === "最新" && !!update.querySelector(".rc-choice-check"));
     btn.click();
-    btn.click();
-    result.push(base.hidden && !!latest.querySelector(".rc-words").offsetHeight);
+    group.querySelector(".rc-title").click();
+    result.push(base.hidden && select.value === "single-child" && !!latest.querySelector(".rc-words").offsetHeight);
     const disabled = document.querySelector('[data-chart-id="no-finished-download"].rc-entry');
     disabled.querySelector(".rc-title").click();
     result.push(disabled.querySelector(".rc-bundle-download").disabled,
@@ -1927,8 +1970,9 @@ async function checkHomeUpdates(cdp, sessionId) {
     disabled.querySelector(".rc-title").click();
     return result;
   })()`);
-  assert.deepEqual(one, [true, "最新", "更新版のコメント", "4,928", "single-child", true, true, "初版のコメント",
-    true, true, true, "DLできる完成版はありません。", true, true], "one update, reopen, compare, identical names and unavailable bundles");
+  assert.deepEqual(one, [true, "最新", "更新版のコメント", "4,928", "single-child", "1譜面", true, true, true, true,
+    "初版のコメント", "2,096", "single-base", true, true, true, true, true, "DLできる完成版はありません。", true, true],
+    "one update uses the same picker, reopens at latest, marks only the finished version and keeps append targets");
 
   for (const width of [320, 376, 390, 579, 580, 769, 770, 979, 980, 1024, 1150, 1151, 1220, 1221, 1550]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -1940,6 +1984,16 @@ async function checkHomeUpdates(cdp, sessionId) {
       const first = box(group, ".rc-edition");
       const badge = box(group, ".rc-updates");
       const single = document.querySelector('.rc-entry[data-chart-id="single"]');
+      const singlePick = single.querySelector(".rc-choice-select");
+      const singleSwitch = id => {
+        singlePick.value = id;
+        singlePick.dispatchEvent(new Event("change"));
+        const pane = single.querySelector(".rc-pane:not([hidden])");
+        const tab = single.querySelector(".rc-choice[aria-selected=true]");
+        return pane.querySelector(".recent-summary").dataset.recentVersion === id &&
+          tab.getAttribute("aria-controls") === pane.id;
+      };
+      const switched = singleSwitch("single-base") && singleSwitch("single-child");
       const pick = group.querySelector(".rc-choice-select");
       const select = id => {
         pick.value = id;
@@ -1970,12 +2024,13 @@ async function checkHomeUpdates(cdp, sessionId) {
         [...actions.children].every((el, i) => !i || el.getBoundingClientRect().left >= el.previousElementSibling.getBoundingClientRect().right ||
           el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom),
         first.right <= badge.left && first.bottom > badge.top && first.top < badge.bottom,
-        box(single, ".rc-branch .rc-level").left + parseFloat(getComputedStyle(single.querySelector(".rc-branch .rc-level")).paddingLeft) >
-          box(single, ".rc-grade").left + 8,
+        switched && (singlePick.offsetHeight > 0) === (innerWidth < 770) &&
+          (single.querySelector(".rc-choices").offsetHeight > 0) === (innerWidth >= 770),
         rows.every(fits),
         rows.every(row => box(row, ".rc-ir-links").right + 4 <= box(row, ".rc-download").left),
-        box(single, ".rc-joint").right + 4 <= box(single, ".rc-branch .rc-latest").left,
-        innerWidth < 980 || Math.abs(box(single, ".rc-graph").left - box(single, ".rc-branch .rc-graph").left) < 1,
+        innerWidth < 770 || (box(single, ".rc-choice[aria-selected=true]").left > box(single, ".rc-choice").left &&
+          box(single, ".rc-latest").right < box(single, ".rc-choice-check").left),
+        !!single.querySelector(".rc-bundle-download").offsetHeight && single.querySelector(".rc-bundle-count").innerText === "1譜面",
         document.documentElement.scrollWidth <= innerWidth,
         !!group.querySelector(".rc-bundle-download").offsetHeight && !group.querySelector(".rc-bundle-download").disabled
       ];
