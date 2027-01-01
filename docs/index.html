@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="./favorites-list.css?v=version-comment-progress-01">
     <link rel="stylesheet" href="./progress-thumbnail-list.css?v=progress-style-r4b2f-01">
   <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./recent-posts.css?v=recent-download-20270101">
+    <link rel="stylesheet" href="./recent-posts.css?v=recent-filter-20270101">
   </head>
   <body id="top" class="recent-home">
     <div class="page-shell">
@@ -422,13 +422,17 @@
               <h1 id="listTitle">最近の投稿</h1>
               <span id="recentCount" aria-live="polite"></span>
             </div>
-            <label class="rc-update-filter" hidden><input type="checkbox" id="recentUpdatedOnly" aria-controls="chartList">更新版あり</label>
+            <div class="rc-finish-filter" id="recentCompletionFilter" role="radiogroup" aria-label="完成版の有無で絞り込み" hidden>
+              <label><input type="radio" name="recentCompletion" value="all" aria-controls="chartList" checked><span>すべて</span></label>
+              <label title="没譜面か進捗100%の版がある曲"><input type="radio" name="recentCompletion" value="with" aria-controls="chartList"><span>完成版あり</span></label>
+              <label title="没譜面も進捗100%の版もない曲"><input type="radio" name="recentCompletion" value="without" aria-controls="chartList"><span>完成版なし</span></label>
+            </div>
             <a class="recent-chart-all-link" href="./list.html"><span data-copy-key="home-recent-all">すべての投稿を見る</span><img src="./recent/arrow.svg" width="21" height="21" alt=""></a>
             <p class="recent-tagline" data-copy-key="home-overview-description">未完成譜面・没譜面を共有するBMS差分投稿サイト</p>
             <div id="recentIrPicker" role="group" aria-label="IRリンク先" hidden></div>
           </div>
           <p id="chartListFeedback" role="status" aria-live="polite" hidden></p>
-          <p id="recentUpdateNotice" role="status" hidden></p>
+          <p id="recentCompletionNotice" role="status" hidden></p>
           <div class="recent-grid recent-columns" id="recentColumns" aria-hidden="true" hidden>
             <span>難易度</span><span>曲名・差分名</span><span>IR</span><span>差分作者</span>
             <span>進捗 <small>グラフで区間を確認</small></span><span>投稿日</span><span>操作</span>
@@ -563,7 +567,7 @@
     <script src="./post-form-ui.js?v=post-start-20261230"></script>
     <script src="./post-form-review-ui.js?v=recycle-ui-20261230"></script>
     <script src="./recent-ir.js?v=recent-20261230-1"></script>
-    <script src="./recent-posts.js?v=recent-download-20270101"></script>
+    <script src="./recent-posts.js?v=recent-filter-20270101"></script>
     <script src="./chart-detail-link.js?v=version-view-20261231"></script>
   </body>
 </html>

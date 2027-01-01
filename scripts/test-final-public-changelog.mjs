@@ -53,7 +53,7 @@ for (const phrase of ["正式公開を開始しました", "公開終了の予�
 }
 
 assert.equal(articles[0].id, "CHANGELOG_20270101", "最新entryを先頭へ掲載すること");
-for (const phrase of ["最新版", "更新版が1件でも", "初版と更新版", "ツリー", "チェックマーク（✓）", "完成版を一括DL", "完成版をDL", "直接保存", "更新版のない曲", "ZIP"]) {
+for (const phrase of ["完成版あり", "完成版なし", "「すべて」", "最新版", "更新版が1件でも", "初版と更新版", "ツリー", "チェックマーク（✓）", "完成版を一括DL", "完成版をDL", "直接保存", "更新版のない曲", "ZIP"]) {
   assert.ok(articles[0].html.includes(phrase), `2027-01-01 entryに「${phrase}」を掲載すること`);
 }
 assert.equal(articles[1].id, "CHANGELOG_20261231");
@@ -61,7 +61,7 @@ for (const phrase of ["個別ページ", "リンクをコピー", "選択中", "
   assert.ok(articles[1].html.includes(phrase), `2026-12-31 entryに「${phrase}」を掲載すること`);
 }
 assert.equal(articles[2].id, "CHANGELOG_20261230");
-for (const phrase of ["最近の投稿", "初版", "更新版の件数", "更新版あり", "BMS-IR", "STELLAVERSE IR", "選択中", "追記", "検索条件", "進捗マップ", "コメントの下書き", "削除確認", "登録URL"]) {
+for (const phrase of ["最近の投稿", "初版", "更新版の件数", "完成版あり", "BMS-IR", "STELLAVERSE IR", "選択中", "追記", "検索条件", "進捗マップ", "コメントの下書き", "削除確認", "登録URL"]) {
   assert.ok(articles[2].html.includes(phrase), `2026-12-30 entryに「${phrase}」を掲載すること`);
 }
 assert.ok(articles.find((entry) => entry.id === "CHANGELOG_20261114")?.html.includes("st9? はRC★★5に掲載されます。"), "末尾に疑問符がある難易度の分類例を掲載すること");

@@ -163,31 +163,58 @@ html[data-theme="dark"] body.recent-home {
   margin: 0;
 }
 .recent-home #listTitle { color: var(--rc-ink); font-size: 27px; font-weight: 650; line-height: 1.3; margin: 0; }
-#recentCount { color: var(--rc-muted); font-size: 15px; font-weight: 450; }
-.recent-home .rc-update-filter {
-  grid-area: filter;
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 8px;
-  margin: 0;
-  font: 500 14px/1.4 var(--rc-font);
+#recentCount {
+  min-width: 2.8em;
+  font-variant-numeric: tabular-nums;
   color: var(--rc-muted);
-  white-space: nowrap;
-  cursor: pointer;
+  font-size: 15px;
+  font-weight: 450;
 }
-.recent-home .rc-update-filter input {
-  width: 16px;
-  height: 16px;
+.recent-home .rc-finish-filter {
+  grid-area: filter;
+  justify-self: start;
+  display: flex;
+  border: 1px solid var(--rc-edge);
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--rc-muted);
+  font: 500 14px/1.4 var(--rc-font);
+  white-space: nowrap;
+}
+.recent-home .rc-finish-filter label {
+  position: relative;
+  display: block;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.rc-finish-filter label + label { border-left: 1px solid var(--rc-edge); }
+.recent-home .rc-finish-filter input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   margin: 0;
-  accent-color: var(--rc-green);
+  opacity: 0;
   cursor: pointer;
 }
-.recent-home .rc-update-filter:has(:checked) { color: var(--rc-green); }
-.recent-home #recentUpdateNotice { padding: 1em 0; color: var(--rc-muted); font-size: 15px; }
+.rc-finish-filter span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-block: 2px solid transparent;
+}
+.rc-finish-filter label:hover span { background: var(--rc-hover); color: var(--rc-ink); }
+.rc-finish-filter input:checked + span {
+  background: color-mix(in srgb, var(--rc-green) 10%, var(--rc-bg));
+  border-bottom-color: currentColor;
+  color: var(--rc-green);
+  font-weight: 650;
+}
+.rc-finish-filter input:focus-visible + span { outline: 2px solid var(--rc-green); outline-offset: -3px; }
+.recent-home #recentCompletionNotice { padding: 1em 0; color: var(--rc-muted); font-size: 15px; }
 .recent-home .recent-intro .recent-chart-all-link {
   grid-area: all;
   align-self: start;
@@ -300,7 +327,7 @@ html[data-theme="dark"] .rc-logo-stellaverse img { filter: brightness(1.25) drop
 :is(#chartList,#selectedChartCardSlot) > .rc-entry > :is(.chart-title-row,.version-list),
 #chartList > .chart-group:is(.rc-filtered-out,.rc-empty),
 #chartList.rc-filtered > .appended-batch-boundary,
-.recent-home .rc-update-filter[hidden],
+.recent-home .rc-finish-filter[hidden],
 .recent-home .rc-inline[hidden] { display: none; }
 :is(#chartList,#selectedChartCardSlot) > .rc-entry.rc-expanded { border-bottom-color: var(--rc-edge); }
 /* Keep the previous absolute overlay out of the next scrollWidth measurement. */
@@ -897,7 +924,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-home #list .recent-intro {
     grid-template-areas: "title filter all" "tagline tagline tagline" "picker picker picker";
     padding: 18px 0 14px;
-    gap: 6px 0;
+    gap: 6px 12px;
   }
   .recent-home .recent-intro .recent-chart-all-link { align-self: center; margin: 0; font-size: 16px; }
   .recent-home #listTitle { font-size: 24px; }
@@ -1019,12 +1046,20 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-summary .rc-percent span { margin: 0; }
   .rc-actions { grid-template-columns: 78px 94px 44px; }
 }
+@media (max-width:704px) {
+  .recent-home #list .recent-intro {
+    grid-template-areas: "title title all" "tagline tagline tagline" "filter filter filter" "picker picker picker";
+  }
+}
+@media (max-width:979px), (pointer:coarse) {
+  .rc-finish-filter span { min-height: 44px; }
+}
 @media (max-width:579px) {
   .recent-home #list .recent-intro {
     grid-template-columns: minmax(0,1fr) max-content;
     grid-template-areas: "title all" "tagline tagline" "filter picker" "options options";
   }
-  .recent-home .rc-update-filter { padding-left: 0; min-height: 44px; font-size: 15px; }
+  .rc-finish-filter span { padding-inline: 9px; }
   #recentIrPicker { display: contents; }
   .rc-ir-label { display: none; }
   .recent-home #recentIrPicker .rc-ir-toggle { grid-area: picker; justify-self: end; }
@@ -1087,6 +1122,21 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .recent-home .recent-summary .rc-disabled { font-size: 15px; }
   #recentDetails h2 { font-size: 23px; }
 }
+@media (max-width:460px) {
+  .recent-home #list .recent-intro {
+    grid-template-areas: "title title" "tagline tagline" "filter filter" "all toggle" "options options";
+    gap: 6px 4px;
+    padding-bottom: 8px;
+  }
+  .recent-home .rc-finish-filter {
+    justify-self: stretch;
+    display: grid;
+    grid-template-columns: .75fr 1fr 1fr;
+  }
+  #recentIrPicker small { grid-column: 1 / -1; }
+  .recent-home .recent-intro .recent-chart-all-link { justify-self: start; }
+  .recent-home #recentIrPicker .rc-ir-toggle { grid-area: toggle; padding-inline: 5px; gap: 4px; }
+}
 @media (max-width:375px) {
   .recent-home .selected-chart-section:has(.rc-entry) .selected-chart-heading { gap: 4px 8px; }
   .recent-home .selected-chart-section:has(.rc-entry) .selected-chart-heading h2 { font-size: 18px; }
@@ -1095,18 +1145,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   .rc-song-meta:has(.rc-selected) { column-gap: 6px; }
   .recent-home :is(#chartList,#selectedChartCardSlot) > .rc-entry { --rc-origin: 4px; --rc-reach: 10px; --rc-room: 10px; }
   .rc-entry > .recent-summary > .rc-level { column-gap: 7px; }
-  .recent-home #list .recent-intro {
-    grid-template-areas: "title filter" "tagline tagline" "all toggle" "options options";
-    grid-template-columns: 1fr max-content;
-    gap: 6px 4px;
-    padding-bottom: 8px;
-  }
-  .recent-home .recent-intro .recent-chart-all-link { justify-self: start; font-size: 13px; }
-  #recentIrPicker { display: contents; }
-  #recentIrPicker small { grid-column: 1 / -1; }
-  .rc-ir-label { display: none; }
-  .recent-home #recentIrPicker .rc-ir-toggle { grid-area: toggle; padding-inline: 5px; gap: 4px; }
-  #recentIrOptions.expanded { grid-area: options; }
+  .recent-home .recent-intro .recent-chart-all-link { font-size: 13px; }
   .recent-summary .rc-percent { gap: 6px; }
   .rc-actions { grid-template-columns: 60px 74px 44px; }
   .rc-branch .rc-actions { grid-template-columns: 48px 60px 44px; }

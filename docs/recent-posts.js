@@ -528,7 +528,7 @@
     const headline = node("span", "rc-level-line");
     headline.append(grade);
     if (item.finishedLabel) {
-      const status = node("span", "rc-finished", "完成品あり");
+      const status = node("span", "rc-finished", "完成版あり");
       status.title = item.finishedLabel;
       headline.append(status);
     }
@@ -956,6 +956,7 @@
     group.prepend(row, panel);
     group.classList.add("rc-entry");
     group.classList.toggle("rc-has-updates", changes.length > 0);
+    group.classList.toggle("rc-has-finished", finished.length > 0);
     group.setAttribute("aria-label", first.label);
     if (selected) {
       // The first disclosure creates all descendant rows. Open only the requested
@@ -1015,30 +1016,35 @@
     window.addEventListener("resize", redraw);
     window.addEventListener("bms:themechange", redraw);
     window.addEventListener("pageshow", redraw);
-    const filter = document.getElementById("recentUpdatedOnly");
-    const notice = document.getElementById("recentUpdateNotice");
+    const filter = document.getElementById("recentCompletionFilter");
+    const notice = document.getElementById("recentCompletionNotice");
     const counter = document.getElementById("recentCount");
     let hasNext = false;
     let batchSize = 0;
     let searching = false;
+    function completionFilter() {
+      return filter?.querySelector("input:checked")?.value || "all";
+    }
     function showMatches() {
-      const only = filter?.checked === true;
+      const mode = completionFilter();
+      const filtered = mode !== "all";
       const groups = recent.querySelectorAll(":scope > .rc-entry");
       let count = 0;
-      recent.classList.toggle("rc-filtered", only);
+      recent.classList.toggle("rc-filtered", filtered);
       for (const group of groups) {
-        const matches = !only || group.classList.contains("rc-has-updates");
+        const matches = !filtered || group.classList.contains("rc-has-finished") === (mode === "with");
         group.classList.toggle("rc-filtered-out", !matches);
         if (matches) count++;
       }
-      if (filter) filter.parentElement.hidden = !groups.length && !only;
+      if (filter) filter.hidden = !groups.length && !filtered;
       if (notice) {
+        const label = mode === "with" ? "完成版あり" : "完成版なし";
         const unavailable = !groups.length && recent.querySelector(".rc-empty");
-        notice.hidden = !unavailable && (!only || count > 0 || !groups.length);
+        notice.hidden = !unavailable && (!filtered || count > 0 || !groups.length);
         notice.textContent = notice.hidden ? "" : unavailable ? "このページに表示できる譜面はありません。"
-          : searching ? "更新版のある曲を探しています…"
-          : hasNext ? "ここまでに更新版のある曲はありません。続きを読み込むと、さらに探せます。"
-          : "更新版のある曲はありません。";
+          : searching ? "「" + label + "」に該当する曲を探しています…"
+          : hasNext ? "ここまでに「" + label + "」に該当する曲はありません。続きを読み込むと、さらに探せます。"
+          : "「" + label + "」に該当する曲はありません。";
       }
       columns.hidden = !count || !recent.querySelector(".recent-summary");
       const countText = groups.length ? count + "曲" : "";
@@ -1048,13 +1054,13 @@
     }
     filter?.addEventListener("change", async () => {
       let count = showMatches();
-      if (!filter.checked || searching || !hasNext || count >= batchSize) return;
+      if (completionFilter() === "all" || searching || !hasNext || count >= batchSize) return;
       // Scan only a small batch on explicit request. Keep the site's ordinary
       // load-more / retry button and all previously loaded entries intact.
       searching = true;
       try {
         showMatches();
-        for (let page = 0; page < 3 && filter.checked && hasNext && count < batchSize; page++) {
+        for (let page = 0; page < 3 && completionFilter() !== "all" && hasNext && count < batchSize; page++) {
           const result = await window.loadCharts({ append: true });
           if (!result) break;
           hasNext = result.pagination?.hasNext === true;
@@ -1071,7 +1077,7 @@
         columns.hidden = true;
         counter.textContent = "";
         if (notice && !recent.querySelector(".rc-empty")) notice.hidden = true;
-        if (filter) filter.parentElement.hidden = !filter.checked;
+        if (filter) filter.hidden = completionFilter() === "all";
       }
     });
 

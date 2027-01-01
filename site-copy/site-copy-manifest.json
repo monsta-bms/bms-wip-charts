@@ -1395,7 +1395,7 @@
         "POST_FORM",
         "LIST"
       ],
-      "sourceValueSha256": "abdbaa29f9424c0700fc446e7834c1d270b54c1869b3b0a393fce80b62b0c1e9"
+      "sourceValueSha256": "a2acf2211d9620a6e8541c0f22c3d15aaacf745d42b6852cc9c9ccd0e12c92d4"
     },
     {
       "id": "GUIDE_FEATURE_INDEX",
@@ -1464,7 +1464,7 @@
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",
       "allowEmpty": false,
-      "sourceValueSha256": "de428d46f118b01b9bd0f62ea13711fded8f53910e8637932d064cf4ed826f2d"
+      "sourceValueSha256": "8ce4f7542dbae7be7e1135aa0b3c770698fff88563a89c4b0f1fa150b4332b1b"
     },
     {
       "id": "CHANGELOG_20261231",
@@ -1478,7 +1478,7 @@
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",
       "allowEmpty": false,
-      "sourceValueSha256": "8191305fc4930d977cb3feb15f54be3ef54d65961011ce82ad5767dbd2537ef4"
+      "sourceValueSha256": "e20de5592b39069bf790cb4c58e028269d2f78713595d0dd99728c110c626679"
     },
     {
       "id": "CHANGELOG_20261114",

@@ -1,5 +1,20 @@
 # テスト手順
 
+## 2027-01-01　完成版の有無による絞り込みと表記の統一
+
+変更ファイル
+
+- `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`
+- `docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`
+- `scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`
+- `project-docs/SPEC.md`、`project-docs/TEST.md`
+
+確認手順
+
+1. `node scripts/test-css-browser-regression.js` を実行。「すべて」から「完成版あり」「完成版なし」を選び、初版だけの没譜面、更新版だけが100%の曲、DL停止中の完成版、未完成だけの曲、非表示の完成版を含む曲で、見出しの印と表示結果の一致を確認する。
+2. 該当曲がない場合の案内、切り替え時の曲数・選択した版・開閉状態、30曲ずつの追加取得、自動取得の上限3ページとその後の手動取得、取得中の条件切り替えを検査する。曲数が1桁から3桁に変わっても絞り込みの位置が動かず、狭い幅でも選択肢が欠けず、隣のリンクやIR設定と重ならないことを確認する。
+3. `node scripts/test-css-ownership-static.js`、`node scripts/test-final-public-changelog.mjs` を実行。ホーム、使い方、更新履歴で「完成版」の表記と選択肢を照合する。
+
 ## 2027-01-01　版選択ツリーと詳細のDL位置の統一、完成版マークと単体DL
 
 変更ファイル
@@ -47,7 +62,7 @@
 
 確認手順
 
-1. ルートで `node scripts/test-css-browser-regression.js` を実行。ホームの30件読み込み、個別ページ・投稿一覧・投稿フォームに加え、一覧、使い方、更新履歴、他サイト、未認証の管理画面、MinIRの引数なし画面を3テーマ・11幅で検査する。ヘッダーと背景色、テーマの引き継ぎ、投稿ボタンの一意性、メニューの開閉、横スクロール、完成品DLの条件を確認する。
+1. ルートで `node scripts/test-css-browser-regression.js` を実行。ホームの30件読み込み、個別ページ・投稿一覧・投稿フォームに加え、一覧、使い方、更新履歴、他サイト、未認証の管理画面、MinIRの引数なし画面を3テーマ・11幅で検査する。ヘッダーと背景色、テーマの引き継ぎ、投稿ボタンの一意性、メニューの開閉、横スクロール、完成版DLの条件を確認する。
 2. `node scripts/test-css-ownership-static.js`、`node scripts/test-public-ui-refinement.mjs`、`node scripts/test-public-ui-touchup.js`、`node scripts/test-version-render-pipeline-static.js`、`node scripts/test-version-row-layout-patch.js`、`node scripts/test-submission-status-admin-correction.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs`、`node scripts/test-recent-posts.js` を実行。文言編集用の見出しとラベル、配信ファイルの参照、操作の並びを確認する。
 3. `worker` で `npm run typecheck`、`node scripts/test-difficulty-table-html.mjs`、`node scripts/test-difficulty-table-view-model.mjs` を実行。両表のリンク、コピー成功と失敗、メタ情報、取込データの一致、エラー画面、表示のエスケープを確認する。
 4. PCとスマホ幅で投稿一覧を検索し、ページ送り、フォームへの移動、使い方の目次、現在ページの下線、更新履歴と他サイトの表示を確認する。難易度表ではメニュー外のクリック、Esc、両表間の切り替え、テーマとコメントの開閉、登録URL、原曲・DLの行を確認する。実投稿・削除・管理認証操作は不要。
@@ -78,7 +93,7 @@
 変更対象は `docs/index.html`、`docs/progress-thumbnail-list.js`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`scripts/test-recent-posts.js`、`scripts/test-css-browser-regression.js`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-ownership-static.js`、`scripts/test-version-render-pipeline-static.js`、`project-docs/SPEC.md`、本書。
 
 1. `node scripts/test-recent-posts.js` で塗り直し、飛び地、ノーツのない区間、範囲外、共通の区間情報がない場合の集計を確認する。変更対象の残りの試験、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` も実行する。ブラウザー試験はポート8788を使用する。
-2. 「更新版あり」から曲を開き、各版と「…」の拡大表示で密度の棒と帯が同じ位置で切り替わることを確認する。3テーマで初版、複数の追記、完成時の補完が重なった場合の色を検査する。未着手部分の色はテーマに追随し、ノーツのない作成済み区間も帯に残ること。
+2. 更新版がある曲を開き、各版と「…」の拡大表示で密度の棒と帯が同じ位置で切り替わることを確認する。3テーマで初版、複数の追記、完成時の補完が重なった場合の色を検査する。未着手部分の色はテーマに追随し、ノーツのない作成済み区間も帯に残ること。
 3. PC幅とスマホ幅で版を開閉し、進捗率と作成済み区間数が変わらないこと、区間を選ぶと小節や担当者を確認できることを確認する。更新版の「個別ページ」を開き、同じ版が選択されて色分けが対応することを確認する。
 
 ## 2026-12-30　最近の投稿の三列詳細
@@ -86,11 +101,11 @@
 変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/recent/` の arrow-return-right.svg、chat.svg、star.svg、star-fill.svg、LICENSES.txt、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`scripts/test-css-ownership-static.js`、`scripts/test-css-browser-regression.js`、`project-docs/SPEC.md`、本書。
 
 1. `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-css-browser-regression.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` を実行する。ブラウザー試験はポート8788を使用する。
-2. 「更新版あり」で初版と更新版を開く。左の数値と枝線、中央の本文と最新コメント、右のリンクと操作が重ならないことを確認する。幅769px以下では上から数値・本文・操作の順に読み、横にはみ出さないことを確認する。
+2. 更新版がある曲で初版と更新版を開く。左の数値と枝線、中央の本文と最新コメント、右のリンクと操作が重ならないことを確認する。幅769px以下では上から数値・本文・操作の順に読み、横にはみ出さないことを確認する。
 3. 原曲リンクなし、コメントなし、返信だけ、長文、ノーツ数0、数値なしを試す。最新コメントから一覧を開き、個別ページとお気に入りの対象が正しい版であることを確認する。登録・解除はローカルの試験用プロファイルで行う。
 4. ライト系2テーマとダークで、長文を開閉しても枝線・進捗グラフ・DLの色と操作対象が変わらないことを確認する。公開後は閲覧と照合だけを行う。
 
-## 2026-12-30　完成品のDLとコメント・譜面情報の区切り
+## 2026-12-30　完成版のDLとコメント・譜面情報の区切り
 
 変更対象は `docs/index.html`、`docs/recent-posts.js`、`docs/recent-posts.css`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書、`scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`。
 
@@ -99,13 +114,13 @@
 3. コメントなし、投稿者だけ、返信あり、長文の各版を確認する。投稿者と最新コメントの区切り、全文の開閉、最新コメントからの一覧表示、譜面情報のノーツ数と区間数、数値のない欄が省かれることを確認する。公開環境では閲覧だけを行う。
 4. デフォルト・ホワイト・ダークで文字とボタンの色を確認する。320～1550pxの各幅で、コメント、譜面情報、操作、枝線の重なりと横のはみ出しがないことを確認する。
 
-## 2026-12-30　最近の投稿の枝線・件数ボタン・完成品の目印
+## 2026-12-30　最近の投稿の枝線・件数ボタン・完成版の目印
 
 変更対象は `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、本書と次の手順1の試験3ファイル。
 
 1. リポジトリ直下で `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-css-browser-regression.js` を実行する。ブラウザー試験ではポート8788を空けておく。案内文は `node scripts/test-final-public-changelog.mjs` と `node scripts/test-site-copy-editor.mjs` で検査する。
-2. 初版だけの没譜面、未完成だけの曲、更新版だけが100%の曲を比較する。「完成品あり」は該当グループの左端に1回だけ表示し、各版の進捗が書き換わらないことを確かめる。非表示の版を判定に使わない。
-3. 「更新版あり」で絞り込み、初版の右の件数ボタンと曲名を交互に押して開閉を確認する。初版からの複数の分岐、更新版への追記、追記元が非公開の場合を確認する。途中の「詳細」と「続きを読む」を開閉しても後続の版が残り、最後の枝で線が終わることを確かめる。
+2. 初版だけの没譜面、未完成だけの曲、更新版だけが100%の曲を比較する。「完成版あり」は該当グループの左端に1回だけ表示し、各版の進捗が書き換わらないことを確かめる。非表示の版を判定に使わない。
+3. 更新版がある曲で、初版の右の件数ボタンと曲名を交互に押して開閉を確認する。初版からの複数の分岐、更新版への追記、追記元が非公開の場合を確認する。途中の「詳細」と「続きを読む」を開閉しても後続の版が残り、最後の枝で線が終わることを確かめる。
 4. 320、376、390、769、770、980、1221、1550pxの各幅で件数の位置、枝線と文字の余白、IRとDLの間隔を確認する。980px以上では進捗グラフが初版の列とそろうこと。公開後の確認は読み取りに限定する。
 
 ## 2026-12-30　初版の見出しと更新版の絞り込み
@@ -114,7 +129,7 @@
 
 1. リポジトリ直下で `node scripts/test-recent-posts.js`、`node scripts/test-css-ownership-static.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-css-browser-regression.js` を実行する。ブラウザ試験の準備は次節を参照する。
 2. 初版だけの曲名を押す。見出し、進捗グラフ、IR、DL、追記は各1組で、下に補足が開くことを確認する。長文の「続きを読む」と「短く表示」、最新コメント、個別ページを確認する。削除確認は「…」内に置く。
-3. 「更新版あり」を選び、追加ページの該当曲が表示されることを確認する。件数から初版、非表示の版、操作できる版がない投稿を除く。曲数は更新版のある投稿グループごとに1曲と数える。解除後も取得済みの曲と開閉状態を保つことを確認する。
+3. 「完成版あり」と「完成版なし」を順に選び、追加ページの該当曲も表示されることを確認する。初版と更新版を合わせて1曲と数え、非表示の版や操作できる版がない投稿を判定から除く。「すべて」に戻しても取得済みの曲と開閉状態を保つことを確認する。
 4. 初版が配列の先頭にない投稿、兄弟の版、更新版への追記、初版が非公開の投稿で、見出し、追記元、最終更新日、最新の投稿を確認する。初版非公開時には更新版を初版と表示しない。各行のIR、グラフ、DL、追記、コメント、お気に入り、個別ページが行の版を参照することを確認する。
 5. 実データを使うときは読み取りのみにし、複数の画面幅とテーマで単独版と複数版を確認する。追記・コメントなどの変更操作の確認にはローカル試験環境を使う。
 

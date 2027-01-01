@@ -1677,6 +1677,19 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
     assert.deepEqual(await openBundle(), [id, progress < 100 || stopped, null, true, label,
       stopped ? "この譜面は現在DLできません。" : "この譜面を直接ダウンロードできます。"]);
     assert.equal(await read('!!document.querySelector(".rc-choice, .rc-choice-select, .rc-updates")'), false);
+    const exclude = progress === 100 ? "without" : "with";
+    const empty = await read(`(() => {
+      const filter = document.getElementById("recentCompletionFilter");
+      const notice = document.getElementById("recentCompletionNotice");
+      filter.querySelector('input[value="${exclude}"]').click();
+      const result = [document.getElementById("recentCount").textContent, !notice.hidden, notice.textContent,
+        document.getElementById("recentColumns").hidden, !document.querySelector(".rc-entry").offsetHeight];
+      filter.querySelector('input[value="all"]').click();
+      return [...result, notice.hidden, document.getElementById("recentCount").textContent,
+        !!document.querySelector(".rc-entry.rc-expanded").offsetHeight];
+    })()`);
+    assert.deepEqual(empty, ["0曲", true, "「完成版" + (progress === 100 ? "なし" : "あり") + "」に該当する曲はありません。",
+      true, true, true, "1曲", true], "empty result, reset and completion independent of download availability");
     if (stopped) {
       assert.equal(await read('document.querySelector(".rc-bundle-download").disabled'), true);
       assert.equal(await start(), false);
@@ -1851,11 +1864,11 @@ async function checkHomeUpdates(cdp, sessionId) {
     const summary = [shown(".chart-title-row, .version-list, .rc-finished, .rc-updates, .rc-joint"), shown(".rc-title"), shown(".rc-download"),
       shown(".rc-graph"), shown(".version-management-button"), shown(".rc-extra-actions .version-comment-button")];
     first.querySelector(".rc-title").click();
-    document.querySelector("#recentUpdatedOnly").click();
+    document.querySelector('#recentCompletionFilter input[value="with"]').click();
     return [clipped, full, collapsed, summary];
   })()`);
   assert.deepEqual(initial, [true, true, true, [0, 1, 1, 1, 0, 1]], "single chart supplementary content must not repeat the summary");
-  await waitFor(cdp, sessionId, 'document.querySelectorAll("#chartList > .rc-has-updates").length === 4', "filtered groups");
+  await waitFor(cdp, sessionId, 'document.querySelectorAll("#chartList > .rc-entry:not(.rc-filtered-out)").length === 4', "filtered groups");
   const result = await read(`(() => {
     const current = () => [...document.querySelectorAll("#chartList > .chart-group")].filter(el => el.offsetHeight > 0);
     const first = current().find(el => el.dataset.chartId === "versions");
@@ -1914,13 +1927,19 @@ async function checkHomeUpdates(cdp, sessionId) {
     const features = [first.querySelector(".rc-updates").textContent, rows[0].dataset.recentVersion, dates,
       rows[0].querySelector(".rc-title-text").innerText, newest.querySelector(".rc-latest")?.innerText,
       newest.getAttribute("aria-label").includes("更新版 1から"), orphan.querySelector(".rc-title").innerText.includes("更新版 1から")];
-    document.querySelector("#recentUpdatedOnly").click();
-    return [before, rows.length, match, identity, features, current().length, count.textContent, first.classList.contains("rc-expanded"),
+    child.click();
+    const checked = current().every(el => el.querySelector(".rc-finished")?.textContent === "完成版あり");
+    document.querySelector('#recentCompletionFilter input[value="without"]').click();
+    const drafts = [current().length, count.textContent, current().every(el => !el.querySelector(".rc-finished"))];
+    document.querySelector('#recentCompletionFilter input[value="all"]').click();
+    const preserved = active();
+    newest.click();
+    return [before, checked, drafts, preserved, rows.length, match, identity, features, current().length, count.textContent, first.classList.contains("rc-expanded"),
       badges, [initial, opened, closed, sync(true), remains], tree];
   })()`);
-  assert.deepEqual(result, [[4, "4曲", 0], 5, true, ["next", "next", "next", "_blank", "個別ページ"],
+  assert.deepEqual(result, [[4, "4曲", 0], true, [2, "2曲", true], "change", 5, true, ["next", "next", "next", "_blank", "個別ページ"],
     ["更新版 3件", "original", ["07/01", "07/04 更新"], "同名の楽曲 [起点]", "最新", true, true], 6, "6曲", true,
-    ["完成品あり", "完成品あり"], [true, true, true, true, true], Array(9).fill(true)],
+    ["完成版あり", "完成版あり"], [true, true, true, true, true], Array(9).fill(true)],
     "root, update relationships, visible counts and per-version actions");
 
   await checkRecentProgressColors(cdp, sessionId);
@@ -2019,7 +2038,7 @@ async function checkHomeUpdates(cdp, sessionId) {
     "one update uses the same picker, reopens at latest, marks only the finished version and keeps append targets");
 
   await read('document.querySelector("#chartList .rc-entry .rc-title").click()');
-  for (const width of [320, 376, 390, 579, 580, 769, 770, 979, 980, 1024, 1150, 1151, 1220, 1221, 1550]) {
+  for (const width of [320, 376, 390, 460, 461, 579, 580, 704, 705, 769, 770, 979, 980, 1024, 1150, 1151, 1220, 1221, 1550]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width, height: 900, deviceScaleFactor: 1, mobile: false
     }, sessionId);
@@ -2061,7 +2080,15 @@ async function checkHomeUpdates(cdp, sessionId) {
         .filter(el => el.getClientRects().length);
       const regions = ".rc-picker,.rc-supplement,.rc-chosen,.rc-choice,.rc-comment-line,.rc-extra-actions,.rc-extra-actions > *,.rc-bundle,.rc-level";
       const fits = el => el.scrollWidth <= el.clientWidth + 1;
+      const filter = document.querySelector("#recentCompletionFilter");
+      const bounds = filter.getBoundingClientRect();
+      const adjacent = document.querySelectorAll(".recent-chart-heading, .recent-chart-all-link, .recent-tagline, #recentIrPicker .rc-ir-toggle, #recentIrOptions");
       return [
+        fits(filter) && bounds.width > 0 && [...filter.querySelectorAll("span")].every(fits) &&
+          [...adjacent].every(el => {
+            const rect = el.getBoundingClientRect();
+            return !rect.width || bounds.bottom <= rect.top || bounds.top >= rect.bottom || bounds.right <= rect.left || bounds.left >= rect.right;
+          }),
         top.bottom <= center.top && center.bottom <= bottom.top,
         note.getBoundingClientRect().bottom <= reply.getBoundingClientRect().top &&
           parseFloat(getComputedStyle(reply).borderTopWidth) > 0,
@@ -2088,11 +2115,11 @@ async function checkHomeUpdates(cdp, sessionId) {
             : box(solo, ".rc-choice-content").bottom <= soloButton.top
       ];
     })()`);
-    assert.deepEqual(checks, Array(17).fill(true), "comments, metadata, tree and download position at " + width);
+    assert.deepEqual(checks, Array(18).fill(true), "completion filter, comments, metadata, tree and download position at " + width);
   }
   await read('document.querySelector("#chartList .rc-entry .rc-title").click()');
   await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
-  console.log("css browser phase: latest update, picker, green DL, comments, favorite, links and 15 responsive widths passed");
+  console.log("css browser phase: latest update, picker, green DL, comments, favorite, links and 19 responsive widths passed");
 }
 
 async function checkUnifiedDetail(cdp, sessionId, staticPort) {
@@ -2276,23 +2303,29 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
   console.log("css browser phase: selected layout 21 conditions, append return, selection refresh, 3 direct link viewports and deleted link notice passed");
 }
 
-async function checkRecentBatches(cdp, sessionId, staticPort, requests) {
+async function checkRecentBatches(cdp, sessionId, staticPort, requests, homeCharts) {
   const read = expression => evaluate(cdp, sessionId, expression);
   const waitCount = (loaded, count) => waitFor(cdp, sessionId, `
     document.querySelectorAll("#chartList > .rc-entry").length === ${loaded}
     && document.getElementById("recentCount").textContent === "${count}曲"
     && document.getElementById("chartListPagination").getAttribute("aria-busy") === "false"
   `, "loaded " + loaded + " groups, showing " + count);
-  const inspect = async (loaded, visible) => {
+  const inspect = async (loaded, visible, mode = "all") => {
     await waitCount(loaded, visible);
     const actual = await read(`(() => {
       const groups = [...document.querySelectorAll("#chartList > .rc-entry")];
       const more = document.getElementById("loadMoreChartsButton");
-      return [groups.every((g, i) => g.dataset.chartId === "batch-" + i),
+      const active = document.querySelector("#recentCompletionFilter input:checked").value;
+      const matches = groups.every((g, i) => {
+        const finished = i % 2 === 0;
+        return !!g.querySelector(".rc-finished") === finished &&
+          (g.offsetHeight > 0) === (active === "all" || (active === "with") === finished);
+      });
+      return [active, matches, groups.every((g, i) => g.dataset.chartId === "batch-" + i),
         groups.filter(group => group.offsetHeight > 0).length,
         more.textContent, more.disabled, groups[0].querySelector(".rc-title").getAttribute("aria-expanded")];
     })()`);
-    assert.deepEqual(actual, [true, visible, loaded < 65 ? "さらに30件読み込む" : "すべて表示しました",
+    assert.deepEqual(actual, [mode, true, true, visible, loaded < 65 ? "さらに30件読み込む" : "すべて表示しました",
       loaded === 65, loaded > 30 ? "true" : "false"], "page order, count and disclosure preservation");
   };
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/` }, sessionId);
@@ -2307,13 +2340,63 @@ async function checkRecentBatches(cdp, sessionId, staticPort, requests) {
   assert.deepEqual(requests, [[1, 30], [2, 30], [3, 30]]);
   await read("window.loadCharts().then(() => true)");
   await inspect(30, 30);
-  await read('document.querySelector("#chartList .rc-title").click();document.getElementById("recentUpdatedOnly").click()');
+  const choose = mode => read(`document.querySelector('#recentCompletionFilter input[value="${mode}"]').click()`);
+  await read('document.querySelector("#chartList .rc-title").click()');
   // 15 matches on page 1 must fetch page 2, then stop at 30 matches.
-  await inspect(60, 30);
-  await read('document.getElementById("recentUpdatedOnly").click()');
+  await choose("with");
+  await inspect(60, 30, "with");
+  await choose("without");
+  await inspect(60, 30, "without");
+  await choose("all");
   await inspect(60, 60);
   assert.deepEqual(requests.slice(3), [[1, 30], [2, 30]]);
-  console.log("css browser phase: 30 + 30 + 5 unique groups, load button, duplicate click, update filter and open state passed");
+  await read("window.loadCharts().then(() => true)");
+  await inspect(30, 30);
+  await read('document.querySelector("#chartList .rc-title").click()');
+  await choose("without");
+  await inspect(60, 30, "without");
+  await read(more);
+  await inspect(65, 32, "without");
+  await choose("with");
+  await inspect(65, 33, "with");
+  await choose("all");
+  await inspect(65, 65);
+  assert.deepEqual(requests.slice(5), [[1, 30], [2, 30], [3, 30]]);
+  console.log("css browser phase: 30 + 30 + 5 unique groups, duplicate click, both completion filters and open state passed");
+
+  // A rare completion is on page 5. Stop after 3 automatic pages and allow manual continuation.
+  const start = requests.length;
+  const sample = homeCharts[1];
+  homeCharts.splice(0, homeCharts.length, ...Array.from({ length: 121 }, (_, i) => {
+    const id = "rare-" + i;
+    const root = createVersion(id + "-base", {
+      parentVersionId: null, branchPath: "root", progressMap: null, progress: i === 120 ? 100 : 42
+    });
+    return { song: { ...sample.song, id: "song-" + id }, chart: { id, name: id }, versions: [root] };
+  }));
+  await read("window.loadCharts().then(() => true)");
+  await waitCount(30, 30);
+  const left = () => read('document.getElementById("recentCompletionFilter").getBoundingClientRect().left');
+  const initialLeft = await left();
+  await choose("with");
+  await waitCount(120, 0);
+  assert.match(await read('document.getElementById("recentCompletionNotice").innerText'), /完成版あり.*続きを読み込む/);
+  assert.deepEqual(requests.slice(start), [[1, 30], [2, 30], [3, 30], [4, 30]]);
+  await read(more);
+  await waitCount(121, 1);
+  assert.equal(await left(), initialLeft, "filter remains in place with a single match");
+  assert.equal(await read('document.querySelector("#chartList > .rc-entry:not(.rc-filtered-out)").dataset.chartId'), "rare-120");
+  await choose("all");
+  await waitCount(121, 121);
+  assert.equal(await left(), initialLeft, "filter remains in place with a three-digit total");
+  // Switching during the first fetch must apply the latest choice and stop once it has enough matches.
+  await read("window.loadCharts().then(() => true)");
+  await waitCount(30, 30);
+  await read(`for (const mode of ["with", "without"]) document.querySelector('#recentCompletionFilter input[value="' + mode + '"]').click()`);
+  await waitCount(60, 60);
+  assert.deepEqual(requests.slice(start + 4), [[5, 30], [1, 30], [2, 30]]);
+  assert.equal(await read('document.querySelector("#recentCompletionFilter input:checked").value'), "without");
+  console.log("css browser phase: automatic paging limit, manual continuation, stable position and rapid completion filter change passed");
 }
 
 async function checkRecentHome(cdp, sessionId, staticPort) {
@@ -4518,10 +4601,15 @@ async function run() {
   const homeRequests = [];
   const homeCharts = Array.from({ length: 65 }, (_, i) => {
     const id = "batch-" + i;
-    const root = createVersion(id + "-base", { parentVersionId: null, branchPath: "root", progressMap: null });
+    // Even indices have a completed update, a completed base or a rejected base.
+    // Odd indices are unfinished, including unfinished updates and hidden completions.
+    const root = createVersion(id + "-base", {
+      parentVersionId: null, branchPath: "root", progressMap: null, progress: i % 6 === 2 ? 100 : 50, isRejected: i % 6 === 4
+    });
     const versions = [root];
-    if (i % 2 === 0) versions.push(createVersion(id + "-update", {
-      parentVersionId: root.id, branchPath: "root/a", progressMap: null
+    if (i % 3 === 0 || i % 6 === 1) versions.push(createVersion(id + "-update", {
+      parentVersionId: root.id, branchPath: "root/a", progressMap: null, hidden: i % 6 === 1,
+      progress: i % 6 === 3 ? 50 : 100
     }));
     return { song: { id: "song-" + id, title: "読み込み試験", artist: "作曲者" }, chart: { id, name: id }, versions };
   });
@@ -4569,7 +4657,7 @@ async function run() {
       }
     });
 
-    await checkRecentBatches(cdp, sessionId, staticPort, homeRequests);
+    await checkRecentBatches(cdp, sessionId, staticPort, homeRequests, homeCharts);
     await checkRecentBundle(cdp, sessionId, staticPort, homeCharts);
     homeCharts.splice(0, homeCharts.length, ...interactionCharts);
     await checkRecentHome(cdp, sessionId, staticPort);
