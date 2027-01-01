@@ -1,5 +1,21 @@
 # テスト手順
 
+## 2027-01-01　ダークモードの一括DL、単体DLと版選択
+
+変更ファイル
+
+- `docs/recent-posts.css`、`docs/recent-posts.js`、`docs/index.html`、`docs/list.html`
+- `docs/changelog.html`、`site-copy/site-copy-manifest.json`
+- `scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`
+- `project-docs/SPEC.md`、`project-docs/TEST.md`
+
+確認手順
+
+1. `node scripts/test-css-browser-regression.js` でダークのDL面と文字の明暗差、ホバー・押下・キーボードフォーカス、取得中と復帰、選択中の色を検査する。模擬譜面で完成版のみのZIP、単体保存、DL不可、二重押し、公開状況が変わった場合の中止も確認する。
+2. ダークで最近の投稿、個別ページ、投稿一覧の詳細を開く。複数・1件・0件と制作途中の表示を見比べる。版を選び直したとき、緑のチェックと対象件数が選択に連動して変わらないことを確かめる。
+3. ツリーと選択欄が切り替わる769px・770px、スマホとPCで文字、件数、矢印、フォーカス枠が欠けないことを確認する。白・デフォルトでは詳細のDLが従来の枠線表示になることを確認する。
+4. `node scripts/test-css-ownership-static.js`、`node scripts/test-recent-posts.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` で読込先、完成判定、更新履歴と編集用の照合値を確認する。
+
 ## 2027-01-01　表示崩れ・用語・投稿の入力案内と難易度表の往復
 
 変更ファイル

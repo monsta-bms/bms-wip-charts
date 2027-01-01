@@ -1622,6 +1622,28 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   })()`);
   assert.deepEqual(await openBundle(), ["mix-wip", true, "2譜面", true, "完成版を一括DL",
     "完成版（✓付き）を一括でダウンロードできます。"], "latest is independent of finished score eligibility");
+  const detailSelector = ".rc-bundle-download";
+  const detailStyle = () => captureBrowserStyle(cdp, sessionId, detailSelector);
+  const faceContrast = style => colorContrastRatio(style.visibleBackgroundColor, style.surroundingBackgroundColor);
+  for (const theme of ["white", "default"]) {
+    await setTheme(cdp, sessionId, theme);
+    assert.equal(faceContrast(await detailStyle()), 1, theme + " keeps its outline download");
+  }
+  await setTheme(cdp, sessionId, "dark");
+  const archiveStyle = await detailStyle();
+  const archiveContrast = faceContrast(archiveStyle);
+  assert.ok(archiveContrast >= 7 && archiveStyle.contrastRatio >= 7, "dark ZIP surface and text");
+  assert.equal((await captureBrowserStyle(cdp, sessionId, ".rc-bundle-count")).color, archiveStyle.color);
+  assert.equal(await read('getComputedStyle(document.querySelector(".rc-bundle-download img")).filter'), "brightness(0)");
+  for (const state of ["hover", "active", "focus-visible"]) {
+    const style = await captureForcedPseudoStyle(cdp, sessionId, detailSelector, state);
+    assert.ok(style.matches && style.contrastRatio >= 4.5 && faceContrast(style) >= 4.5, "dark ZIP " + state);
+    if (state === "focus-visible") {
+      assert.ok(style.outlineStyle !== "none" && parseFloat(style.outlineOffset) >= 2 && style.outlineContrastRatio >= 3);
+    } else {
+      assert.notEqual(style.backgroundColor, archiveStyle.backgroundColor, state + " feedback");
+    }
+  }
   const marks = await read(`(() => {
     const tabs = [...document.querySelectorAll(".rc-choice")];
     const options = [...document.querySelectorAll(".rc-choice-select option")];
@@ -1645,12 +1667,14 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
     const button = document.querySelector(".rc-bundle-download");
     button.click();
     button.click();
-    return button.disabled && button.getAttribute("aria-busy") === "true";
+    return button.disabled && button.getAttribute("aria-busy") === "true" &&
+      getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)";
   })()`);
   const finished = () => waitFor(cdp, sessionId, 'document.querySelector(".rc-bundle-download:enabled")', "bundle ready");
   assert.ok(await start());
   await finished();
   assert.deepEqual(bundleRequests, ["mix-base", "mix-rejected"], "only the two green files, once each");
+  assert.equal((await detailStyle()).backgroundColor, archiveStyle.backgroundColor, "ZIP action restored after download");
   const readSavedZip = () => read(`(async () => {
     const [saved] = window.testZipDownloads;
     const blob = await (await fetch(saved.href)).blob();
@@ -1694,7 +1718,11 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
   await waitFor(cdp, sessionId, 'document.querySelector("#chartList .rc-updates")?.textContent === "更新版 1件"', "one update fixture");
   assert.deepEqual(await openBundle(), ["mix-only", false, "1譜面", true, "完成版をDL", "完成版（✓付き）を直接ダウンロードできます。"]);
+  const singleStyle = await detailStyle();
+  assert.ok(faceContrast(singleStyle) >= 4.5 && faceContrast(singleStyle) < archiveContrast && singleStyle.contrastRatio >= 4.5);
+  assert.ok(faceContrast(await captureBrowserStyle(cdp, sessionId, ".rc-download-finished")) < faceContrast(singleStyle));
   await read('document.querySelector(".rc-choice").click()');
+  assert.equal((await detailStyle()).backgroundColor, singleStyle.backgroundColor, "selection does not recolor the target");
   assert.ok(await start());
   await finished();
   const readSingle = () => read(`(async () => {
@@ -1721,6 +1749,9 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
     const before = bundleRequests.length;
     assert.deepEqual(await openBundle(), [id, progress < 100 || stopped, null, true, label,
       stopped ? "この譜面は現在DLできません。" : "この譜面を直接ダウンロードできます。"]);
+    const soloStyle = await detailStyle();
+    if (progress < 100 || stopped) assert.equal(faceContrast(soloStyle), 1, "draft and unavailable stay unfilled");
+    else assert.equal(soloStyle.backgroundColor, singleStyle.backgroundColor, "finished solo matches single");
     assert.equal(await read('!!document.querySelector(".rc-choice, .rc-choice-select, .rc-updates")'), false);
     const exclude = progress === 100 ? "without" : "with";
     const empty = await read(`(() => {
@@ -1753,7 +1784,8 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
       assert.deepEqual(await read("[window.testZipDownloads.length, window.bundleFailures]"), [1, ["versions"]]);
     }
   }
-  console.log("css browser phase: direct score and mixed ZIP, standalone finished / unfinished / stopped, duplicate click and partial failure passed");
+  await setTheme(cdp, sessionId, "default");
+  console.log("css browser phase: dark download contrast and interactions, direct score and mixed ZIP, standalone finished / unfinished / stopped, duplicate click and partial failure passed");
 }
 
 function recentHistoryFixtures() {
@@ -1853,6 +1885,9 @@ async function checkRecentProgressColors(cdp, sessionId) {
         text: getComputedStyle(info.querySelector(".rc-words")).color,
         selection: "rgb(" + Array.from(pixel.getImageData(0, 0, 1, 1).data).slice(0, 3).join(", ") + ")",
         selectedText: getComputedStyle(tab).color,
+        check: getComputedStyle(check).color,
+        utility: getComputedStyle(info.querySelector(".rc-copy")).color,
+        title: getComputedStyle(updated.querySelector(".rc-chosen-name")).color,
         separator: getComputedStyle(picker.querySelector(".rc-choice-content")).borderLeftWidth
       };
       updated.querySelector(".rc-more").click();
@@ -1879,6 +1914,12 @@ async function checkRecentProgressColors(cdp, sessionId) {
       assert.notEqual(surface.open, surface.canvas);
     } else if (theme === "white") {
       assert.equal(surface.canvas, "rgb(255, 255, 255)");
+    } else if (theme === "dark") {
+      assert.ok(colorContrastRatio(surface.selection, surface.canvas) >= 1.5, "selection tint against dark canvas");
+      assert.ok(colorContrastRatio(surface.check, surface.selection) >= 4.5, "green check stays legible on selection");
+      assert.ok(colorContrastRatio(surface.utility, surface.comment) >= 4.5, "secondary actions stay legible");
+      assert.ok(colorContrastRatio(surface.title, surface.canvas) >= 7, "version title stays legible");
+      assert.equal(new Set([surface.utility, surface.title, surface.check]).size, 3, "actions, title and check are distinct");
     }
   }
   await setTheme(cdp, sessionId, "default");
@@ -2416,6 +2457,13 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
     await setTheme(cdp, sessionId, theme);
     for (const width of [320, 390, 769, 770, 980, 1221, 1550]) {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
+      if (theme === "dark") {
+        const picker = "#selectedChartCardSlot .rc-picker ";
+        const selected = await captureBrowserStyle(cdp, sessionId, picker + (width < 770 ? ".rc-choice-select" : ".rc-choice[aria-selected=true]"));
+        const download = await captureBrowserStyle(cdp, sessionId, picker + ".rc-bundle-download");
+        assert.ok(selected.contrastRatio >= 4.5 && download.contrastRatio >= 4.5, "selected version and DL labels at " + width);
+        assert.ok(colorContrastRatio(download.visibleBackgroundColor, download.surroundingBackgroundColor) >= 4.5, "visible detail DL at " + width);
+      }
       const layout = await read(`(async () => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const slot = document.querySelector("#selectedChartCardSlot");

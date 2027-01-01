@@ -20,6 +20,10 @@ html[data-theme="dark"] body.recent-home {
   --rc-wire: #658d81;
   --rc-update-head: #2b343e;
   --rc-selection: #17634e;
+  --rc-chosen-bg: #24403a;
+  --rc-utility: #9fb7b1;
+  --rc-bundle-fill: #69c9a3;
+  --rc-single-fill: #50b18f;
 }
 .recent-home main { width: var(--rc-width); margin-inline: auto; }
 .recent-home :is(.recent-intro,.recent-grid,#recentDetails,.recent-footer) {
@@ -1179,6 +1183,11 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   min-height: 38px;
   max-height: none;
 }
+/* Leave green for levels, completion marks and active controls. */
+html[data-theme="dark"] :is(#chartList,#selectedChartCardSlot,#compactVersionList) .rc-extra-actions :is(a,button):not(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]) {
+  color: var(--rc-utility);
+}
+html[data-theme="dark"] .rc-extra-actions a:not(:hover,:focus-visible) img { opacity: .72; }
 
 /* The tree and narrow selector share the same selection across viewport changes. */
 .rc-picker {
@@ -1244,6 +1253,10 @@ body:has(#recentDetails[open]) { overflow: hidden; }
   background: color-mix(in srgb, var(--rc-green) 12%, var(--rc-bg));
   color: var(--rc-green);
   font-weight: 650;
+}
+html[data-theme="dark"] :is(#chartList,#selectedChartCardSlot,#compactVersionList) :is(.rc-choice[aria-selected=true],.rc-choice-select) {
+  background-color: var(--rc-chosen-bg);
+  color: var(--rc-ink);
 }
 .rc-choice-level { color: var(--rc-green); font-weight: 630; font-size: 16px; }
 .rc-choice-check {
@@ -1313,6 +1326,24 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 :is(#chartList,#selectedChartCardSlot,#compactVersionList) .rc-bundle-download[aria-busy] { cursor: progress; }
 .rc-bundle-download img { width: 15px; height: 15px; }
 .rc-bundle-count { border-left: 1px solid var(--rc-wire); padding-left: 8px; white-space: nowrap; }
+/* Keep the detail action distinct from the per-version DL and utility links. */
+html[data-theme="dark"] :is(#chartList,#selectedChartCardSlot,#compactVersionList) .rc-bundle-download[data-finished]:enabled {
+  background: var(--rc-action-fill, var(--rc-single-fill));
+  border-color: transparent;
+  color: var(--on-primary);
+  font-weight: 700;
+}
+html[data-theme="dark"] .rc-bundle-download[data-finished="bundle"] { --rc-action-fill: var(--rc-bundle-fill); }
+html[data-theme="dark"] .rc-bundle-download[data-finished]:enabled:hover { --rc-action-fill: var(--primary-hover); }
+html[data-theme="dark"] .rc-bundle-download[data-finished]:enabled:active { --rc-action-fill: #4ba989; }
+html[data-theme="dark"] .rc-bundle-download[data-finished]:enabled img { filter: brightness(0); }
+html[data-theme="dark"] .rc-bundle-download[data-finished]:enabled .rc-bundle-count {
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+html[data-theme="dark"] :is(#chartList,#selectedChartCardSlot,#compactVersionList) .rc-bundle-download:focus-visible {
+  outline: 2px solid var(--rc-ink);
+  outline-offset: 3px;
+}
 .rc-bundle-status { display: block; font-size: 13px; color: var(--rc-muted); }
 .rc-bundle-status:not(:empty) { padding-top: 4px; }
 .rc-choice-content {
@@ -1331,6 +1362,7 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 .rc-pane .rc-chosen > * { padding: 0; }
 .rc-chosen-heading { overflow-wrap: anywhere; }
 .rc-chosen-name { font: 660 20px/1.45 var(--rc-font); color: var(--rc-green); }
+html[data-theme="dark"] .rc-chosen-name { color: var(--rc-ink); }
 .rc-chosen-name .rc-level { font: inherit; margin-right: 3px; }
 .rc-chosen-meta {
   display: flex;

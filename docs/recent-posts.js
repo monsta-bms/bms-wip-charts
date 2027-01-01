@@ -328,10 +328,12 @@
     const count = targets.length + "譜面";
     const button = action("rc-bundle-download");
     button.disabled = !targets.length;
+    const finished = !button.disabled && isFinished(targets[0]);
+    if (finished) button.dataset.finished = single ? "single" : "bundle";
     const label = node("span");
     button.append(icon("download"), label);
     if (standalone) {
-      label.textContent = button.disabled ? "DL不可" : isFinished(targets[0]) ? "完成版をDL" : "この譜面をDL";
+      label.textContent = button.disabled ? "DL不可" : finished ? "完成版をDL" : "この譜面をDL";
       button.title = button.disabled ? "この譜面は現在DLできません。" : "この譜面を直接ダウンロードできます。";
     } else {
       label.textContent = single ? "完成版をDL" : "完成版を一括DL";
