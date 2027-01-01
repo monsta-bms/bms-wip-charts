@@ -999,30 +999,12 @@
   column-gap: 12px;
 }
 
-.list-heading-date,
 .compact-date-cell { grid-column: 1; }
-.list-heading-chart,
 .compact-sheet-cell { grid-column: 2; }
-.list-heading-meta,
 .compact-meta-cell { grid-column: 3; }
-.list-heading-progress,
 .compact-progress { grid-column: 4; }
-.list-heading-comment,
 .compact-comment { grid-column: 5; }
-.list-heading-actions,
 .compact-actions-cell { grid-column: 6; }
-
-.list-heading-date,
-.list-heading-chart,
-.list-heading-meta,
-.list-heading-comment {
-  text-align: left;
-}
-
-.list-heading-progress,
-.list-heading-actions {
-  text-align: center;
-}
 
 .compact-version-row {
   align-items: center;
@@ -1432,4 +1414,58 @@
   .compact-list-page .compact-search-controls input { font-size: clamp(13px, 4vw, 16px); }
   .compact-list-page .compact-filter-panel { padding-inline: 8px; }
   .compact-actions-cell { gap: 6px; }
+}
+
+.compact-list-head[hidden] { display: none; }
+.compact-list-head :is(.list-heading-progress, .list-heading-actions) { text-align: center; }
+
+/* Version hits use the same seven columns and disclosure as the home page. */
+.rc-catalog #compactVersionList { display: block; border: 0; }
+.rc-catalog #compactVersionList > .rc-entry { display: block; min-height: 0; }
+.rc-catalog .rc-level .rc-permalink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--rc-green);
+  font: 540 13px/1.4 var(--rc-font);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.rc-catalog .rc-permalink::after { content: "›"; margin-left: 4px; font-size: 16px; }
+.rc-catalog .rc-permalink:hover { text-decoration: underline; }
+.rc-catalog .rc-song-meta .compact-state-badge { font: 550 12px/1.4 var(--rc-font); }
+.rc-catalog .rc-date .compact-relative-time-badge { margin: 0; width: fit-content; }
+.rc-catalog #recentIrPicker { padding: 0; margin: 0 0 12px; }
+.rc-catalog #recentIrPicker[hidden] { display: none; }
+.rc-catalog .rc-switch button[data-date-shortcut] { padding-inline: 14px; }
+.rc-catalog .compact-filter-panel .rc-switch > label {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-weight: inherit;
+  border-radius: 0;
+  box-shadow: none;
+}
+.rc-catalog .compact-filter-panel .rc-switch > label + label { border-left: 1px solid var(--rc-edge); }
+@media (max-width:979px) {
+  .rc-catalog #compactVersionList { border-top: 1px solid var(--rc-edge); }
+  .rc-catalog .rc-level .rc-permalink { min-height: 34px; }
+}
+@media (max-width:820px) {
+  .rc-catalog .compact-filter-row { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .rc-catalog .compact-radio-group.rc-switch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; white-space: normal; }
+  .rc-catalog .compact-finished-subtypes .rc-switch { grid-template-columns: 1.4fr 1fr 1fr; }
+  .rc-catalog .rc-switch label > span { text-align: center; padding: 4px 3px; }
+  .rc-catalog .compact-filter-panel .rc-switch > label:nth-child(3):not(:last-child) { border-left: none; }
+  .rc-catalog .compact-status-options:has(:nth-child(4)) > label:nth-child(n+3) { border-top: 1px solid var(--rc-edge); }
+}
+@media (max-width:579px) {
+  .rc-catalog #recentIrPicker { display: flex; gap: 8px; justify-content: end; }
+  .rc-catalog .compact-date-shortcuts.rc-switch { display: grid; grid-template-columns: repeat(4,1fr) 1.4fr; width: 100%; }
+  .rc-catalog .rc-switch button[data-date-shortcut] { padding-inline: 1px; }
+  .rc-catalog .rc-compact .rc-extra-actions .rc-copy { white-space: nowrap; }
+}
+@media (max-width:375px) {
+  .rc-catalog .rc-switch { font-size: 13px; }
 }

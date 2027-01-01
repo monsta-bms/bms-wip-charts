@@ -72,7 +72,7 @@ check("version model loads before compact list", () => {
   assert.equal(linkIndex, modelIndex + 1);
   assert.equal(actionIndex, linkIndex + 1);
   assert.equal(commentIndex, actionIndex + 1);
-  assert.ok(commentIndex < listSources.indexOf("./list.js?v=unified-pages-20261231"));
+  assert.ok(commentIndex < listSources.indexOf("./list.js?v=shared-scores-20270101"));
 });
 check("model, link UI, and Action UI precede every index renderer consumer", () => {
   const modelIndex = indexSources.indexOf("./version-ui-model.js?v=public-ui-touchup-03-patch1");
@@ -81,12 +81,12 @@ check("model, link UI, and Action UI precede every index renderer consumer", () 
   const consumers = [
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
     "./app.js?v=recent-30-20261231",
-    "./progress-thumbnail-list.js?v=progress-colors-20261230",
+    "./progress-thumbnail-list.js?v=shared-scores-20270101",
     "./branch-append-ui.js?v=recycle-ui-20261230",
     "./branch-tree-list.js?v=recycle-ui-20261230",
-    "./favorites-list.js?v=completed-parent-access-01",
+    "./favorites-list.js?v=shared-scores-20270101",
     "./version-management-ui.js?v=recycle-ui-20261230",
-    "./chart-detail-link.js?v=version-view-20261231"
+    "./chart-detail-link.js?v=shared-scores-20270101"
   ];
   assert.equal(linkIndex, modelIndex + 1);
   assert.equal(actionIndex, linkIndex + 1);
@@ -304,9 +304,9 @@ check("HTML IDs remain unique", () => {
 });
 check("changed scripts use their reviewed release cache keys", () => {
   assert.ok(indexSources.includes("./app.js?v=recent-30-20261231"), "app.js cache key mismatch");
-  assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=progress-colors-20261230"), "progress-thumbnail-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=shared-scores-20270101"), "progress-thumbnail-list.js cache key mismatch");
   assert.ok(indexSources.includes("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"));
-  assert.ok(indexSources.includes("./chart-detail-link.js?v=version-view-20261231"));
+  assert.ok(indexSources.includes("./chart-detail-link.js?v=shared-scores-20270101"));
   assert.ok(indexSources.includes("./version-comment-ui.js?v=recycle-ui-20261230"), "version-comment-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-map-drag-hint.js?v=version-comment-progress-01"), "progress-map-drag-hint.js cache key mismatch");
   assert.ok(indexSources.includes("./version-link-ui.js?v=public-ui-refinement-01"), "version-link-ui.js cache key mismatch");
@@ -316,11 +316,11 @@ check("changed scripts use their reviewed release cache keys", () => {
   assert.ok(indexSources.includes("./branch-tree-list.js?v=recycle-ui-20261230"), "branch-tree-list.js cache key mismatch");
   assert.ok(indexSources.includes("./version-action-ui.js?v=recycle-ui-20261230"), "version-action-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./version-ui-model.js?v=public-ui-touchup-03-patch1"), "version-ui-model.js cache key mismatch");
-  assert.ok(indexSources.includes("./favorites-list.js?v=completed-parent-access-01"), "favorites-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./favorites-list.js?v=shared-scores-20270101"), "favorites-list.js cache key mismatch");
   ["version-ui-model.js", "version-link-ui.js", "version-action-ui.js", "version-comment-ui.js", "list.js", "version-management-ui.js"].forEach((name) => {
     const cacheKey = name === "version-ui-model.js"
         ? "public-ui-touchup-03-patch1"
-      : name === "list.js" ? "unified-pages-20261231"
+      : name === "list.js" ? "shared-scores-20270101"
       : name === "version-link-ui.js" ? "public-ui-refinement-01" : "recycle-ui-20261230";
     assert.ok(listSources.includes(`./${name}?v=${cacheKey}`), `${name} compact cache key mismatch`);
   });
@@ -330,7 +330,7 @@ check("CSS files match the reviewed public UI state", () => {
     ["docs/style.css", "74615a4a8df249d09f3880e29561e939cd98af66c8810439363492259e9df727"],
     ["docs/branch-tree-list.css", "467ddd326e94a86db24c6f57e7ad5914ccfa2ac1c7f9c040f71f0d48a996c5b5"],
     ["docs/list-ui-refresh.css", "3b2ea9dcc7d2b1ab425caaf5dfb84659b37b50de5c73076771fb172bfd2124d2"],
-    ["docs/list.css", "f9e3a5504cd26bfd36006c55de8b945098ab2800bfcc936ec3626c52da22297f"],
+    ["docs/list.css", "168411943622874bf342f5afa396b7a3d178c636d813ad2d5a08a80e97f3ca47"],
     ["docs/theme.css", "ac25c4d91ad7b2fd757d26bf92c57f77a470f7cef773e2d6065d554863111bdb"],
     ["docs/chart-detail-link.css", "e75ae39184a40af9eef22ba2b75e94eb069581729aa9501805f4a70bf7cd6ad8"],
     ["docs/favorites-list.css", "f9498bc2128e06da0a1de3a41e19949a3ee8afebfc46f266600026288d20cf7b"],
@@ -345,7 +345,7 @@ check("CSS files match the reviewed public UI state", () => {
 check("favorite and progress runtime styles are removed", () => {
   assert.doesNotMatch(favorites, /injectStyles|favoriteListStyles|createElement\(["']style["']\)|style\.textContent/);
   assert.doesNotMatch(progressThumbnail, /ensureProgressImageThumbnailStyle|progress-image-thumbnail-style|createElement\(["']style["']\)|style\.textContent|document\.head\.appendChild\(style\)/);
-  assert.equal(sha256(progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
+  assert.equal(sha256(progressThumbnail), "dfb014eee3fc28b7ee30e109b5a027aaf6fdbae4b68d7754ea14c76c11b77bc5");
 });
 check("DOM traversals stay bounded with range editing and list restoration", () => {
   const limits = new Map([

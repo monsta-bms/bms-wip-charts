@@ -1,5 +1,22 @@
 # テスト手順
 
+## 2027-01-01　譜面の共通表示と個別ページの版選択
+
+変更ファイル
+
+- `docs/index.html`、`docs/list.html`、`docs/list.css`、`docs/list.js`、`docs/recent-posts.css`、`docs/recent-posts.js`
+- `docs/chart-detail-link.js`、`docs/chart-miniview.js`、`docs/favorites-list.js`、`docs/progress-thumbnail-list.js`
+- `worker/src/routes/versionList.ts`、`worker/scripts/test-version-list-links.mjs`
+- `docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`、`project-docs/SPEC.md`、`project-docs/TEST.md`
+- `scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-chart-render-dead-code.js`、`scripts/test-version-render-pipeline-static.js`、`scripts/test-version-row-layout-patch.js`、`scripts/test-public-ui-refinement.mjs`、`scripts/test-public-ui-touchup.js`
+
+確認手順
+
+1. `worker` で `npm run typecheck` と `node scripts/test-version-list-links.mjs` を実行。通常検索とお気に入り検索で追加項目の有無・クエリ回数・レイヤー順・不正データ時の縮退を確認。削除・非公開・DL停止の判定を確認する。
+2. ルートで `node scripts/test-css-browser-regression.js` を実行。投稿一覧の通常表示を3テーマ・12幅で検査し、IRの変更、進捗の左右キー、コメント、初回と変更後のお気に入り、管理ダイアログの版、一譜面の保存内容、並び順と個別ページからの復帰を模擬データで確認。従来形式の応答や取り下げ履歴の代替表示も検査する。
+3. 「妹」「At Aqualand」をホームと投稿一覧の両方から開く。前者は更新版のみが完成、後者は6版すべてが完成。投稿一覧の曲名は対象の版だけを展開し、「個別ページ」の版を切り替えて再読込すると指定した版が選択済みになる。共有URLに検索条件が混入せず、戻るリンクは元の条件を復元する。小画面は選択欄と譜面、PCはツリーと選択行を同時に確認できること。
+4. `node scripts/test-site-copy-editor.mjs`、`node scripts/test-final-public-changelog.mjs` と上記の静的試験を実行。公開後は通常・お気に入り検索のプレビューと個別ページを読み取りで比較し、配信ファイルの一致を確認する。公開環境での投稿、コメント送信、取り下げ、削除は行わない。
+
 ## 2027-01-01　完成版の有無による絞り込みと表記の統一
 
 変更ファイル
@@ -28,7 +45,7 @@
 
 1. `node scripts/test-css-browser-regression.js` で緑の初版と没譜面だけにチェックが付き、制作途中の最新版、DL停止、非公開の版は対象外になることを確認する。読み上げ用の説明、狭い画面の選択肢、緑のDL、一括DLの対象が一致すること。3テーマで「最新」とチェックが重ならないこと。
 2. `node scripts/test-recent-posts.js` と `node scripts/test-css-ownership-static.js` で判定と読み込み設定を確認する。
-3. 「妹」と「At Aqualand」はともに最新の詳細が開くこと。初版に切り替えても「最新」とチェックは動かず、ノーツ数・コメント・追記先は選択した版に切り替わること。開き直すと最新に戻ること。更新版がない曲と指定版の個別ページには版選択欄を出さない。
+3. 「妹」と「At Aqualand」はともに最新の詳細が開くこと。初版に切り替えても「最新」とチェックは動かず、ノーツ数・コメント・追記先は選択した版に切り替わること。開き直すと最新に戻ること。更新版がない曲には版選択欄を出さない。個別ページの版選択については冒頭の手順を参照。
 4. 初版が42%、更新版1件が100%の模擬データで、初版を選んでも「完成版をDL」は更新版の譜面だけを直接保存すること。単体DLはZIP投稿からも譜面だけを抽出し、通常の譜面投稿ではZIPライブラリを読み込まないこと。ファイル名・内容も照合すること。
 5. 更新版がない曲は完成・制作途中ともに詳細内からDLでき、DL停止なら操作できないこと。15種類の画面幅でDL位置の揃い、譜面情報、リンクとコメントの重なりや横はみ出しがないことを確認する。表示後にDLが停止された場合や対象の完成状態が変わった場合は再取得や保存を中断すること。
 6. `node scripts/test-final-public-changelog.mjs` と `node scripts/test-site-copy-editor.mjs` でガイド、変更履歴、文章管理の互換性を確認する。

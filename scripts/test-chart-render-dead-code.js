@@ -142,12 +142,12 @@ check("render lifecycle events remain", () => {
 
 check("modified scripts keep their order and reviewed cache keys", () => {
   const appIndex = indexHtml.indexOf("./app.js?v=recent-30-20261231");
-  const progressIndex = indexHtml.indexOf("./progress-thumbnail-list.js?v=progress-colors-20261230");
+  const progressIndex = indexHtml.indexOf("./progress-thumbnail-list.js?v=shared-scores-20270101");
   const pipelineIndex = indexHtml.indexOf("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01");
   const branchAppendIndex = indexHtml.indexOf("./branch-append-ui.js?v=recycle-ui-20261230");
   assert.ok(pipelineIndex >= 0 && pipelineIndex < appIndex);
   assert.ok(appIndex < progressIndex && progressIndex < branchAppendIndex);
-  assert.ok(indexHtml.includes("./favorites-list.js?v=completed-parent-access-01"));
+  assert.ok(indexHtml.includes("./favorites-list.js?v=shared-scores-20270101"));
 });
 
 assert.ok(passed >= 20, `expected at least 20 checks, got ${passed}`);

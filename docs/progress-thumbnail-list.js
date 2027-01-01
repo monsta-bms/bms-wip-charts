@@ -956,6 +956,26 @@
     };
   }
 
+  // The version search receives just the fields needed by the same range renderer.
+  if (!listElement && document.querySelector("#compactVersionList")) {
+    window.getProgressThumbnailBlockRanges = id => progressBlockRangesByVersionId.get(String(id)) || null;
+    window.BmsSearchProgress = {
+      clear() { progressBlockRangesByVersionId.clear(); },
+      register(version) {
+        const preview = version.progressPreview;
+        if (!Array.isArray(preview?.blocks) || !preview.blocks.length || !Array.isArray(preview.layers)) return null;
+        const blocks = preview.blocks.map(([playNotes, startMeasure, endMeasure, startPosition, endPosition]) =>
+          ({ playNotes, startMeasure, endMeasure, startPosition, endPosition }));
+        const progressMap = { schemaVersion: 2, blockMode: "standardized_measure", blocks, layers: preview.layers };
+        const thumbnail = normalizeProgressThumbnail({ id: version.id, progressMap });
+        if (!thumbnail) return null;
+        progressBlockRangesByVersionId.set(version.id, thumbnail.blockRanges);
+        return progressMap;
+      }
+    };
+    return;
+  }
+
   installProgressThumbnailObserver();
 
   if (interactionRoot) {

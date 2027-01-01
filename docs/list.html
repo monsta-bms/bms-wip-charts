@@ -7,12 +7,14 @@
     <title>投稿一覧 | リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-touchup-03-patch1">
     <link rel="stylesheet" href="./site-header.css?v=unified-pages-20261231">
-  <link rel="stylesheet" href="./list.css?v=unified-pages-20261231">
+  <link rel="stylesheet" href="./list.css?v=shared-scores-20270101">
   <link rel="stylesheet" href="./version-management-ui.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./theme.css?v=unified-pages-20261231">
   <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./chart-miniview.css?v=post-form-miniview-01">
+    <link rel="stylesheet" href="./recent-posts.css?v=shared-scores-20270101">
   </head>
-  <body id="top">
+  <body id="top" class="recent-home rc-catalog">
     <div class="page-shell">
       <header class="site-header" data-site-header data-current-page="list">
         <a class="site-brand-fallback" href="./index.html#top">リサイクルセンター</a>
@@ -21,7 +23,7 @@
       <main class="compact-list-page">
         <header class="compact-list-header">
           <h1 data-copy-key="list-page-title">投稿一覧</h1>
-          <p data-copy-key="list-page-description">公開中の譜面の一覧を表示します。</p>
+          <p data-copy-key="list-page-description">曲名を押すとその版の詳細が開きます。別の版は「個別ページ」で選べます。</p>
         </header>
 
         <section class="compact-search" aria-labelledby="compactSearchHeading">
@@ -53,7 +55,7 @@
                 <span class="compact-filter-label" aria-hidden="true">状態</span>
                 <fieldset class="compact-filter-fieldset">
                   <legend class="visually-hidden">状態</legend>
-                  <div class="compact-radio-group compact-status-options">
+                  <div class="rc-switch compact-radio-group compact-status-options">
                     <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="all"><span data-copy-key="list-status-all">すべて</span></label>
                     <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="finished"><span>完成済み</span></label>
                     <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="incomplete"><span data-copy-key="list-status-incomplete">制作途中（すべて）</span></label>
@@ -66,7 +68,7 @@
                 <span class="compact-filter-label" aria-hidden="true">完成済みの種類</span>
                 <fieldset class="compact-filter-fieldset">
                   <legend class="visually-hidden">完成済みの種類</legend>
-                  <div class="compact-radio-group compact-status-options">
+                  <div class="rc-switch compact-radio-group compact-status-options">
                     <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="finished"><span data-copy-key="list-status-finished">完成＋没譜面</span></label>
                     <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="complete"><span data-copy-key="list-status-complete">通常完成</span></label>
                     <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="rejected"><span data-copy-key="list-status-rejected">没譜面</span></label>
@@ -78,7 +80,7 @@
                 <span class="compact-filter-label" aria-hidden="true">基準</span>
                 <fieldset class="compact-filter-fieldset">
                   <legend class="visually-hidden">並び順と期間の基準</legend>
-                  <div class="compact-radio-group compact-sort-options">
+                  <div class="rc-switch compact-radio-group compact-sort-options">
                     <label class="compact-radio-choice"><input type="radio" name="compactSort" value="new"><span data-copy-key="list-sort-new">新着順</span></label>
                     <label class="compact-radio-choice"><input type="radio" name="compactSort" value="updated"><span data-copy-key="list-sort-updated">更新順</span></label>
                   </div>
@@ -95,7 +97,7 @@
                     <button id="compactDateApply" class="secondary" type="button">適用</button>
                   </div>
                   <p id="compactDateError" class="compact-date-error" role="alert" hidden></p>
-                  <div id="compactDateShortcuts" class="compact-date-shortcuts" aria-label="期間のショートカット">
+                  <div id="compactDateShortcuts" class="compact-date-shortcuts rc-switch" aria-label="期間のショートカット">
                     <button class="secondary" type="button" data-date-shortcut="today">今日</button>
                     <button class="secondary" type="button" data-date-shortcut="week">今週</button>
                     <button class="secondary" type="button" data-date-shortcut="month">今月</button>
@@ -121,13 +123,23 @@
           <div id="compactActiveFilters" class="compact-active-filters" aria-label="適用中の条件" hidden></div>
         </section>
 
-        <section class="compact-results" aria-labelledby="compactResultsHeading">
+        <section id="list" class="compact-results" aria-labelledby="compactResultsHeading">
           <h2 id="compactResultsHeading" class="visually-hidden" tabindex="-1">検索結果</h2>
+          <div id="recentIrPicker" role="group" aria-label="IRリンク先" hidden></div>
           <div class="compact-retry-row">
             <button id="compactListRetry" class="secondary" type="button" hidden>再試行</button>
           </div>
-          <div class="compact-list-head" aria-hidden="true">
+          <div class="recent-grid recent-columns" id="recentColumns" aria-hidden="true" hidden>
+            <span class="list-heading-level">難易度</span>
+            <span class="list-heading-chart">曲名・差分名</span>
+            <span class="list-heading-ir">IR</span>
+            <span class="list-heading-meta">差分作者</span>
+            <span class="list-heading-progress">進捗 <small>グラフで区間を確認</small></span>
             <span id="compactDateHeading" class="list-heading-date">投稿日</span>
+            <span class="list-heading-actions">操作</span>
+          </div>
+          <div class="compact-list-head" id="compactFallbackHeading" aria-hidden="true" hidden>
+            <span class="list-heading-date">投稿日</span>
             <span class="list-heading-chart">譜面</span>
             <span class="list-heading-meta">難易度・作者</span>
             <span class="list-heading-progress">進捗</span>
@@ -137,6 +149,7 @@
           <div id="compactVersionList" class="compact-version-list" aria-busy="true">
             <p class="compact-list-state" data-copy-key="list-loading">読み込み中...</p>
           </div>
+          <dialog id="recentDetails" aria-labelledby="recentDetailTitle"></dialog>
           <p id="compactListFeedback" class="compact-list-feedback" role="status" aria-live="polite" hidden></p>
           <nav id="compactPagination" class="compact-pagination" aria-label="投稿一覧のページ" hidden></nav>
         </section>
@@ -194,7 +207,14 @@
     <script src="./version-link-ui.js?v=public-ui-refinement-01"></script>
   <script src="./version-action-ui.js?v=recycle-ui-20261230"></script>
     <script src="./version-comment-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./list.js?v=unified-pages-20261231"></script>
+    <script src="./progress-layer-colors.js?v=progress-layer-sequence-01"></script>
+    <script src="./progress-thumbnail-list.js?v=shared-scores-20270101"></script>
+    <script src="./chart-miniview.js?v=shared-scores-20270101"></script>
+    <script src="./zip-bms-reader.js?v=recent-download-20270101"></script>
+    <script src="./favorites-list.js?v=shared-scores-20270101"></script>
+    <script src="./recent-ir.js?v=recent-20261230-1"></script>
+    <script src="./recent-posts.js?v=shared-scores-20270101"></script>
+    <script src="./list.js?v=shared-scores-20270101"></script>
     <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
   </body>
 </html>

@@ -1,13 +1,14 @@
 (() => {
   const listElement = document.querySelector("#chartList");
-  const interactionRoot = document.querySelector("#list") || listElement;
+  const catalog = document.getElementById("compactVersionList");
+  const interactionRoot = document.querySelector("#list") || listElement || catalog;
   const filterButton = document.querySelector("#favoriteFilterToggle");
   const storageKey = "bms-wip-charts:favorites:v1";
   const completedCollapseReason = "superseded_by_completed_descendant";
 
-  if (!listElement
+  if (!catalog && (!listElement
     || typeof window.BmsChartRenderPipeline?.registerDataStage !== "function"
-    || typeof window.BmsChartRenderPipeline?.registerPostRenderStage !== "function") {
+    || typeof window.BmsChartRenderPipeline?.registerPostRenderStage !== "function")) {
     return;
   }
 
@@ -463,6 +464,7 @@
       }
     });
 
+    if (catalog) catalog.dispatchEvent(new CustomEvent("bms:favorite-change"));
     if (favoriteOnly) {
       rerenderLatest();
       return;
@@ -470,6 +472,28 @@
 
     setButtonState(button, hasFavorite(favorites, versionId));
   });
+
+  if (catalog) {
+    window.BmsSearchFavorites = {
+      create(version, model) {
+        if (!isVersionFavoriteAvailable(version, model)) return null;
+        const button = createFavoriteButton();
+        Object.assign(button.dataset, {
+          versionId: version.id, chartId: version.chartId, songTitle: version.title || "",
+          chartName: version.chartName || "", versionLabel: version.versionLabel || "",
+          branchPath: version.branchPath || ""
+        });
+        setButtonState(button, hasFavorite(readFavorites(), version.id));
+        return button;
+      },
+      refresh() {
+        const favorites = readFavorites();
+        interactionRoot.querySelectorAll(".favorite-version-button")
+          .forEach(button => setButtonState(button, hasFavorite(favorites, button.dataset.versionId)));
+      }
+    };
+    return;
+  }
 
   filterButton?.addEventListener("click", () => {
     favoriteOnly = !favoriteOnly;

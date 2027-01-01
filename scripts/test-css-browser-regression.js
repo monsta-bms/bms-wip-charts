@@ -272,6 +272,11 @@ imageFixtureVersion.progressImage = {
   createdAt: "2026-07-25T01:30:00.000Z"
 };
 
+const catalogScore = Buffer.from("#TITLE catalog depth 2");
+const catalogScoreFile = {
+  name: "catalog.bms", downloadUrl: "/api/files/version-depth-2", size: catalogScore.length,
+  sha256: createHash("sha256").update(catalogScore).digest("hex")
+};
 const chartEntry = {
   song: { id: "song-audit", title: "CSS回帰監査用の長い曲名", artist: "監査用アーティスト" },
   chart: { id: "chart-audit", chartId: "chart-audit", name: "監査用差分" },
@@ -405,6 +410,12 @@ function createApiServer(homeCharts, homeRequests) {
       json(response, 200, { charts: homeCharts.filter(entry => entry.chart.id === "bundle-test") });
       return;
     }
+    if (request.method === "GET" && request.url === catalogScoreFile.downloadUrl) {
+      response.setHeader("Access-Control-Allow-Origin", "*");
+      response.setHeader("Content-Type", "application/octet-stream");
+      response.end(catalogScore);
+      return;
+    }
     if (request.method === "GET" && request.url.startsWith("/api/files/mix-")) {
       const id = request.url.split("/").pop();
       bundleRequests.push(id);
@@ -418,7 +429,15 @@ function createApiServer(homeCharts, homeRequests) {
       return;
     }
     if (request.method === "GET" && request.url === "/api/charts/chart-audit") {
-      json(response, 200, { serverTime: "2026-07-25T03:00:00.000Z", charts: [chartEntry] });
+      const entries = chartEntry.versions.map(v => v.id === "version-depth-2" ? { ...v, file: catalogScoreFile } : v);
+      json(response, 200, { serverTime: "2026-07-25T03:00:00.000Z", charts: [{ ...chartEntry, versions: entries }] });
+      return;
+    }
+    if (request.method === "GET" && request.url === "/api/versions/version-active/lifecycle") {
+      json(response, 200, {
+        lifecycleStatus: "active", requestPreview: "manual_review", canRequestWithdrawal: true,
+        canCancelWithdrawal: false, downloadAvailable: true, appendAvailable: true
+      });
       return;
     }
     if (request.method === "GET" && request.url === "/api/versions/version-active/mini-view") {
@@ -503,15 +522,40 @@ function createApiServer(homeCharts, homeRequests) {
       return;
     }
     if ((request.method === "GET" && request.url.startsWith("/api/versions?"))
-      || (request.method === "POST" && request.url === "/api/versions/query")) {
-      json(response, 200, {
+      || (request.method === "POST" && request.url === "/api/versions/query?preview=1")) {
+      const params = new URL(request.url, "http://localhost").searchParams;
+      const previews = params.get("preview") === "1" && params.get("q") !== "legacy";
+      const items = compactItems.map((item, index) => {
+        if (!previews) return item;
+        const { progressMap, ...score } = item;
+        const map = createAppendCompletionParentMap();
+        if (index > 0) map.layers.push({ kind: "followup", ranges: [[2, 3]], color: "#E39D3C" });
+        return {
+          ...score, md5: "a".repeat(32), file: item.versionId === "version-depth-2"
+            ? catalogScoreFile : { ...item.file, name: "chart.bms", sha256: "1".repeat(64) },
+          playNotes: 1234, artist: "曲作者", progressPreview: index === 1 ? null : {
+            blocks: map.blocks.map(b => [b.playNotes, b.startMeasure, b.endMeasure, b.startPosition, b.endPosition]),
+            layers: map.layers
+          }
+        };
+      });
+      const respond = rows => json(response, 200, {
         serverTime: "2026-07-25T03:00:00.000Z",
-        items: compactItems,
-        pagination: { page: 1, pageSize: 20, total: compactItems.length, hasNext: false },
+        items: rows,
+        pagination: { page: 1, pageSize: 20, total: rows.length, hasNext: false },
         unavailableFavoriteCount: 0
       });
+      if (request.method === "POST") {
+        let payload = "";
+        request.on("data", chunk => { payload += chunk; });
+        request.on("end", () => {
+          const { favoriteVersionIds } = JSON.parse(payload);
+          respond(items.filter(item => favoriteVersionIds.includes(item.versionId)));
+        });
+      } else respond(items);
       return;
     }
+    console.warn("unhandled browser fixture API path", request.method, request.url.split("?")[0]);
     json(response, 404, { code: "NOT_FOUND", message: "fixture endpoint not found", detail: null });
   });
 }
@@ -555,6 +599,7 @@ function createStaticServer() {
       response.setHeader("Content-Type", contentTypes.get(path.extname(filePath).toLowerCase()) || "application/octet-stream");
       response.end(body);
     } catch {
+      console.warn("missing browser fixture asset", relativePath);
       response.statusCode = 404;
       response.end("not found");
     }
@@ -2122,11 +2167,151 @@ async function checkHomeUpdates(cdp, sessionId) {
   console.log("css browser phase: latest update, picker, green DL, comments, favorite, links and 19 responsive widths passed");
 }
 
+async function checkCatalogRows(cdp, sessionId, staticPort) {
+  const read = expression => evaluate(cdp, sessionId, expression);
+  const ready = (expression, label) => waitFor(cdp, sessionId, expression, label);
+  const page = `http://127.0.0.1:${staticPort}/list.html`;
+  const size = width => cdp.send("Emulation.setDeviceMetricsOverride", {
+    width, height: 900, deviceScaleFactor: 1, mobile: false
+  }, sessionId);
+  const loaded = `document.querySelector('#compactVersionList[aria-busy="false"]')`;
+  const rows = "document.querySelectorAll('#compactVersionList .rc-entry')";
+  await size(1366);
+  await cdp.send("Page.navigate", { url: page + "?q=fixture" }, sessionId);
+  await ready(`${loaded} && ${rows}.length === ${compactItems.length}`, "catalog previews");
+  const first = 'document.querySelector("#compactVersionList .rc-entry")';
+  const summary = await read(`(() => {
+    const list = document.querySelector("#compactVersionList");
+    const hits = [...${rows}];
+    return [
+      hits.map(row => row.querySelector(".recent-summary").dataset.recentVersion),
+      hits.every(row => row.querySelector(".rc-title").getAttribute("aria-expanded") === "false" &&
+        row.querySelector(".rc-inline").hidden && row.querySelectorAll(".rc-ir-links a").length === 2 &&
+        new URL(row.querySelector(".rc-permalink").href).searchParams.get("versionId") === row.dataset.versionId),
+      hits.filter(row => row.querySelector(".rc-finished")).map(row => row.dataset.versionId),
+      hits.filter(row => row.querySelector(".rc-download-finished")).map(row => row.dataset.versionId),
+      list.querySelectorAll(".rc-fallback").length,
+      list.querySelectorAll(".rc-graph button").length,
+      list.querySelectorAll(".rc-copy").length, document.getElementById("compactFallbackHeading").offsetHeight
+    ];
+  })()`);
+  const finished = ["version-depth-2", "version-depth-3"];
+  assert.deepEqual(summary, [compactItems.map(v => v.versionId), true, finished, finished, 1,
+    compactItems.length - 1, compactItems.length, 0], "identity, IR, finished hits, graph fallback and direct links");
+  await read(`${first}.querySelector(".rc-graph button").focus()`);
+  await ready('document.querySelector("#chartMiniViewRangePreview[data-state=ready]")', "list measure preview");
+  await read(`${first}.querySelector(".rc-graph button").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
+  await ready('document.querySelector("#chartMiniViewRangePreview .chart-miniview-range-label")?.innerText === "小節 2"', "catalog measure navigation");
+  assert.deepEqual(await read(`(() => {
+    const row = ${first};
+    const url = location.href;
+    row.querySelector(".rc-title").click();
+    const panel = row.querySelector(".rc-inline");
+    return [panel.offsetHeight > 0, row.querySelector(".rc-words").innerText.includes("Author line 1"),
+      panel.querySelector(".version-comment-button").dataset.versionId,
+      panel.querySelector(".favorite-version-button").dataset.versionId,
+      row.querySelector(".rc-append").dataset.parentVersionId, panel.querySelector(".rc-bundle-download").innerText.trim(),
+      location.href === url, row.querySelector(".rc-stats").textContent.includes("1,234")];
+  })()`), [true, true, "version-active", "version-active", "version-active", "この譜面をDL", true, true]);
+  await read(`${first}.querySelector(".version-comment-latest-preview").click()`);
+  await ready('document.querySelector("#versionCommentDialog[open] .version-comment-item")', "comments on a search hit");
+  await read('document.querySelector("#versionCommentDialog [data-version-comment-close]").click()');
+  assert.deepEqual(await read(`(() => {
+    const row = ${first};
+    const favorite = row.querySelector(".favorite-version-button");
+    const before = favorite.getAttribute("aria-pressed");
+    favorite.click();
+    row.querySelector(".rc-more").click();
+    const menu = document.querySelector("#recentDetails[open] .favorite-version-button");
+    const synced = menu.getAttribute("aria-pressed") === favorite.getAttribute("aria-pressed")
+      && before !== menu.getAttribute("aria-pressed");
+    menu.click();
+    return [synced, before === favorite.getAttribute("aria-pressed")];
+  })()`), [true, true], "the row and the freshly opened menu agree after either toggles a favorite");
+  assert.equal(await read(`document.querySelector("#recentDetails[open] .version-management-button")?.dataset.versionId`), "version-active");
+  await read('document.querySelector("#recentDetails .version-management-button").click()');
+  await ready(`document.querySelector("#versionManagementDialog[open]") &&
+    document.getElementById("versionManagementState").innerText.includes("管理者確認") &&
+    document.getElementById("versionManagementDownload").innerText === "利用可能"`, "management from list menu");
+  await read('document.querySelector("[data-version-management-close]").click(); document.querySelector("#recentDetails").close()');
+  // Intercept only the generated local save link. The page still validates the
+  // version, downloads the mock bytes and checks their size and digest.
+  await read(`(() => {
+    const hit = document.querySelector('.rc-entry[data-version-id="version-depth-2"]');
+    hit.querySelector(".rc-title").click();
+    hit.addEventListener("click", event => {
+      if (!event.target.matches("a[download]")) return;
+      event.preventDefault();
+      window.savedHit = [event.target.download, event.target.href];
+    });
+    hit.querySelector(".rc-bundle-download").click();
+  })()`);
+  await ready("window.savedHit?.length === 2", "direct catalog download");
+  assert.deepEqual(await read(`(async () => [window.savedHit[0], await (await fetch(window.savedHit[1])).text()])()`),
+    ["catalog.bms", catalogScore.toString()]);
+  const restored = await read(`(() => {
+    const el = document.querySelector("#recentIrPicker select");
+    const was = el.value;
+    el.value = was === "mocha" ? "rian" : "mocha";
+    el.dispatchEvent(new Event("change"));
+    const destination = new URL(${first}.querySelector(".rc-ir-links a").href).hostname;
+    el.value = was;
+    el.dispatchEvent(new Event("change"));
+    return [destination, el.value === was];
+  })()`);
+  assert.match(restored[0], /^(mocha-repository\.info|rianir\.link)$/u);
+  assert.equal(restored[1], true);
+  for (const theme of themes) {
+    await setTheme(cdp, sessionId, theme);
+    for (const width of [320, 390, 579, 580, 760, 820, 821, 979, 980, 1024, 1366, 1920]) {
+      await size(width);
+      const layout = await read(`(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (document.getElementById("compactFilterGroups").hidden) document.getElementById("compactToggleFilters").click();
+        document.getElementById("compactDateDetails").open = true;
+        const header = document.getElementById("recentColumns");
+        const hits = [...${rows}];
+        const visible = [...document.querySelectorAll(".rc-entry,.rc-switch,.rc-switch label span,.rc-picker,.rc-extra-actions,.recent-summary,.rc-actions,.rc-permalink")]
+          .filter(e => e.offsetHeight > 0);
+        const clipped = visible.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => [e.className, e.scrollWidth, e.clientWidth]);
+        const first = hits[0].querySelector(".recent-summary");
+        const aligned = !header.offsetHeight || [...header.children].every((heading, index) => {
+          const cell = first.children[index].getBoundingClientRect();
+          const box = heading.getBoundingClientRect();
+          return Math.abs(box.left - cell.left) <= 2 && Math.abs(box.width - cell.width) <= 2;
+        });
+        return [document.documentElement.scrollWidth <= innerWidth, clipped, aligned, header.childElementCount,
+          Boolean(header.offsetHeight) === (innerWidth >= 980),
+          hits.every(row => row.querySelector(".rc-title").offsetHeight > 0 && row.querySelector(".rc-permalink").offsetHeight > 0),
+          hits[0].querySelector(".rc-picker").offsetHeight > 0,
+          getComputedStyle(document.querySelector(".rc-switch input:checked + span")).borderBottomColor !== "rgba(0, 0, 0, 0)"];
+      })()`);
+      assert.deepEqual(layout, [true, [], true, 7, true, true, true, true], `catalog ${theme} ${width}`);
+    }
+  }
+  await setTheme(cdp, sessionId, "default");
+  await read(`document.querySelector('input[name="compactStatusGroup"][value="finished"]').click()`);
+  await ready(`${loaded} && !document.getElementById("compactFinishedSubtypes").hidden`, "finished subtypes");
+  await read(`document.querySelector('input[name="compactSort"][value="updated"]').click()`);
+  await ready(`${loaded} && document.getElementById("compactDateHeading").textContent === "更新日"`, "updated sort");
+  await read(`${first}.querySelector(".rc-title").click(); const fav = ${first}.querySelector(".favorite-version-button"); if (fav.getAttribute("aria-pressed") !== "true") fav.click();`);
+  await read(`document.getElementById("compactFavoriteOnly").click()`);
+  await ready(`${loaded} && location.search.includes("favorites=1") && ${rows}.length && ${first}.querySelector(".favorite-version-button").getAttribute("aria-pressed") === "true"`, "favorite query preview");
+  await read(`${first}.querySelector(".rc-permalink").click()`);
+  await ready('document.querySelector("#selectedChartCardSlot .is-detail-target")?.dataset.recentVersion === "version-active"', "catalog to selected version");
+  const back = await read('document.getElementById("selectedChartBackLink").href');
+  for (const token of ["q=fixture", "status=finished", "sort=updated", "favorites=1"]) assert.ok(back.includes(token), token);
+  await read('document.getElementById("selectedChartBackLink").click()');
+  await ready(`${loaded} && ${rows}.length && document.getElementById("compactFavoriteOnly").checked`, "return to filtered hits");
+  await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
+  console.log("css browser phase: shared search rows, 36 width/theme pairs, measure navigation, IR, dialogs and filtered favorites return passed");
+}
+
 async function checkUnifiedDetail(cdp, sessionId, staticPort) {
   const read = expression => evaluate(cdp, sessionId, expression);
   const ready = (expression, label) => waitFor(cdp, sessionId, expression, label);
   const path = `http://127.0.0.1:${staticPort}/index.html`;
-  const row = id => `#selectedChartCardSlot [data-recent-version="${id}"]`;
+  const row = id => `#selectedChartCardSlot .rc-pane [data-recent-version="${id}"]`;
   const current = "#selectedChartCardSlot .recent-summary[aria-current=true]";
   const permalink = id => path + "?chartId=versions&versionId=" + id + "#list";
   const link = permalink("next").replace("#list", "&q=private-search&favorites=1#list");
@@ -2146,19 +2331,26 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
       target.querySelector(".rc-append").dataset.parentVersionId, target.querySelector(".rc-download").href.endsWith("/next"),
       document.querySelectorAll('#chartList [data-chart-id="versions"]').length];
   })()`);
-  assert.deepEqual(selected, [4, 0, 1, 1, ["original", "next"], 8, 2, 0, "next", "next", true, 0]);
+  assert.deepEqual(selected, [2, 0, 1, 1, ["original"], 4, 1, 0, "next", "next", true, 0]);
   // The clipboard spy is confined to this fixture page. Never touch the user's clipboard.
   const copies = await read(`(async () => {
     const captured = [];
     const clipboard = { writeText: async url => { captured.push(url); } };
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
     const root = document.querySelector("#selectedChartCardSlot");
-    const [initial, selected] = root.querySelectorAll(".rc-copy");
+    const choose = id => {
+      const pane = root.querySelector('.rc-pane [data-recent-version="' + id + '"]').closest(".rc-pane");
+      document.getElementById(pane.getAttribute("aria-labelledby")).click();
+      return pane.querySelector(".rc-copy");
+    };
     const click = async button => { button.click(); await Promise.resolve(); };
     const position = [location.href, scrollY];
+    const initial = choose("original");
     await click(initial);
+    const firstLabel = initial.innerText.trim();
+    const selected = choose("next");
     await click(selected);
-    const success = [initial.innerText.trim(), selected.innerText.trim(), location.href === position[0], scrollY === position[1]];
+    const success = [firstLabel, selected.innerText.trim(), location.href === position[0], scrollY === position[1]];
     clipboard.writeText = async () => { throw new DOMException("Denied for test", "NotAllowedError"); };
     await click(selected);
     const dialog = document.querySelector("#recentDetails[open]");
@@ -2183,21 +2375,33 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
   });
   console.log("css browser phase: unified nested focus, clean links, denied clipboard and menu during refresh passed");
   const controls = await read(`(() => {
-    const at = version => document.querySelector('#selectedChartCardSlot [data-recent-version="' + version + '"] .rc-title');
-    const child = at("change");
-    child.click();
-    const target = document.querySelector('${current}');
-    const favorite = document.getElementById(at("next").getAttribute("aria-controls")).querySelector(".favorite-version-button");
+    const slot = document.getElementById("selectedChartCardSlot");
+    const select = slot.querySelector(".rc-choice-select");
+    const title = slot.querySelector(".rc-title");
+    const target = () => slot.querySelector(".recent-summary[aria-current=true]");
+    const state = () => [target().dataset.recentVersion, select.value, new URL(location.href).searchParams.get("versionId"),
+      slot.querySelector(".rc-choice[aria-selected=true]").getAttribute("aria-controls") === target().parentElement.id];
+    const favorite = target().closest(".rc-pane").querySelector(".favorite-version-button");
     favorite.click();
     const active = favorite.getAttribute("aria-pressed");
     favorite.click();
-    at("original").click();
-    const closed = !target.getClientRects().length;
-    at("original").click();
-    return [active, favorite.getAttribute("aria-pressed"), favorite.dataset.versionId, closed,
-      target.offsetHeight > 0, child.getAttribute("aria-expanded"), at("next").getAttribute("aria-expanded")];
+    const entries = [active, favorite.getAttribute("aria-pressed"), favorite.dataset.versionId];
+    const tab = slot.querySelector('.rc-pane [data-recent-version="change"]').parentElement.getAttribute("aria-labelledby");
+    document.getElementById(tab).click();
+    entries.push(state());
+    title.click();
+    entries.push(!target().getClientRects().length);
+    title.click();
+    entries.push(target().offsetHeight > 0, state());
+    for (const version of ["next", "change"]) {
+      select.value = version;
+      select.dispatchEvent(new Event("change"));
+      entries.push(state());
+    }
+    return entries;
   })()`);
-  assert.deepEqual(controls, ["true", "false", "next", true, true, "true", "true"]);
+  const states = id => [id, id, id, true];
+  assert.deepEqual(controls, ["true", "false", "next", states("change"), true, true, states("change"), states("next"), states("change")]);
   for (const theme of themes) {
     await setTheme(cdp, sessionId, theme);
     for (const width of [320, 390, 769, 770, 980, 1221, 1550]) {
@@ -2207,27 +2411,27 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
         const slot = document.querySelector("#selectedChartCardSlot");
         const current = slot.querySelector(".recent-summary.is-detail-target");
         const header = slot.querySelector(".recent-columns");
-        const separator = getComputedStyle(current, "::before");
-        const title = current.querySelector(".rc-title");
+        const picker = slot.querySelector(".rc-picker");
+        const tab = picker.querySelector(".rc-choice[aria-selected=true]");
+        const select = picker.querySelector(".rc-choice-select");
         const visible = selector => [...slot.querySelectorAll(selector)].filter(el => el.getClientRects().length);
-        const copy = document.getElementById(title.getAttribute("aria-controls")).querySelector(".rc-copy");
+        const copy = current.closest(".rc-pane").querySelector(".rc-copy");
         const other = document.querySelector("#chartList .recent-summary");
         const controls = visible(".rc-extra-actions button, .rc-extra-actions a");
-        const overflowing = visible(".recent-summary,.rc-stats,.rc-supplement,.rc-extra-actions,.rc-copy,.rc-title,.rc-selected")
+        const overflowing = visible(".recent-summary,.rc-choice-area,.rc-chosen-heading,.rc-stats,.rc-supplement,.rc-extra-actions,.rc-copy,.rc-title,.rc-selected")
           .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
         return [document.documentElement.scrollWidth <= document.documentElement.clientWidth, overflowing,
           header.offsetHeight > 0 === (innerWidth >= 980), visible(".recent-columns").length === Number(innerWidth >= 980),
           visible(".rc-selected").length, visible(".rc-graph").length, copy.offsetHeight > 0,
           controls.every(el => el.scrollHeight <= el.clientHeight + 1),
-          parseFloat(separator.borderTopWidth) >= 2, parseFloat(separator.top) >= 6,
-          getComputedStyle(current).boxShadow.includes("4px") &&
-            getComputedStyle(current).boxShadow.includes(getComputedStyle(${JSON.stringify(theme)} === "dark"
-              ? document.body : slot.querySelector(".rc-supplement")).backgroundColor),
+          parseFloat(getComputedStyle(picker).borderTopWidth) >= 1,
+          Boolean(select.offsetHeight) !== Boolean(tab.offsetHeight),
+          tab.getAttribute("aria-controls") === current.parentElement.id && select.value === current.dataset.recentVersion,
           getComputedStyle(other).color === getComputedStyle(current).color,
-          getComputedStyle(current).backgroundColor !== getComputedStyle(current.nextElementSibling.firstElementChild).backgroundColor,
-          visible(".recent-summary > .rc-joint").every(joint => joint.getBoundingClientRect().right < joint.parentElement.querySelector(".rc-grade").getBoundingClientRect().left)];
+          visible(".rc-pane").length === 1 && visible(".rc-bundle-download").length === 1,
+          visible(".rc-chosen").every(row => row.dataset.recentVersion === "change" && row.querySelector(".rc-append").dataset.parentVersionId === "change")];
       })()`);
-      assert.deepEqual(layout, [true, [], true, true, 1, 4, true, true, true, true, true, true, true, true],
+      assert.deepEqual(layout, [true, [], true, true, 1, 2, true, true, true, true, true, true, true, true],
         `selected layout ${theme} ${width}`);
     }
   }
@@ -2242,7 +2446,8 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
     await ready(`document.activeElement === document.querySelector('${row(id)}') &&
       document.querySelectorAll('${current}').length === 1 &&
       document.activeElement.matches('.is-detail-target[aria-current=true]') &&
-      document.activeElement.querySelector('.rc-title').getAttribute("aria-expanded") === "true"`, "selected " + id);
+      document.activeElement.closest('.rc-pane:not([hidden])') &&
+      document.querySelector('#selectedChartCardSlot .rc-title[aria-expanded=true]')`, "selected " + id);
   };
   await read('window.BmsChartDetail.showCreatedVersion({ chartId:"versions", versionId:"original" })');
   await refocus("original");
@@ -2255,7 +2460,7 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
   await ready(`location.hash === "#list" && !location.search.includes("appendVersionId") &&
     document.activeElement === document.querySelector('${append}') && document.activeElement.offsetHeight > 0 &&
     document.activeElement.closest('.recent-summary') === document.querySelector('${current}') &&
-    document.querySelector('${current} .rc-title').getAttribute("aria-expanded") === "true"`, "linked append returns to selected version's visible button");
+    document.querySelector('#selectedChartCardSlot .rc-title').getAttribute("aria-expanded") === "true"`, "linked append returns to selected version's visible button");
   // A short viewport should start with a self-contained version title. When
   // there is room for the family, the heading and the song appear once.
   for (const [width, height, id, withHeading] of [[390, 844, "next", false], [1520, 960, "change", true], [1200, 390, "next", false]]) {
@@ -2265,14 +2470,15 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
     await ready(`(() => {
       const target = document.querySelector('${current}');
       const header = document.querySelector(".site-header").getBoundingClientRect().bottom;
-      const anchor = ${withHeading} ? document.querySelector("#selectedChartSection") : target;
+      const anchor = ${withHeading} ? document.querySelector("#selectedChartSection") : target.closest(".rc-picker");
       const gap = anchor.getBoundingClientRect().top - header;
-      return gap >= -1 && gap <= 28 && target.getBoundingClientRect().bottom <= innerHeight;
+      const atEnd = Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1;
+      return gap >= -1 && (gap <= 28 || atEnd) && target.getBoundingClientRect().bottom <= innerHeight;
     })()`, "visible linked version " + width);
     const title = await read(`(() => {
       const target = document.querySelector('${current}');
-      return [target.querySelector(".rc-title-text").innerText.includes("同名の楽曲"),
-        parseFloat(getComputedStyle(target, "::before").borderTopWidth) >= 2,
+      return [target.querySelector(".rc-chosen-name").innerText.includes("同名の楽曲"),
+        parseFloat(getComputedStyle(target.closest(".rc-picker")).borderTopWidth) >= 1,
         document.documentElement.scrollWidth <= document.documentElement.clientWidth];
     })()`);
     assert.deepEqual(title, [!withHeading, true, true], "shared song title and separator " + width);
@@ -2292,7 +2498,7 @@ async function checkUnifiedDetail(cdp, sessionId, staticPort) {
     const notice = selected.querySelector('.rc-selection-notice');
     const result = [selected.dataset.recentVersion, location.href, status.textContent === notice.innerText,
       status.offsetHeight <= 1, document.documentElement.scrollWidth <= document.documentElement.clientWidth];
-    const trigger = document.querySelector('${row("original")} .rc-title');
+    const trigger = document.querySelector('#selectedChartCardSlot .rc-title');
     trigger.click();
     result.push(status.offsetHeight > 1 && notice.offsetHeight === 0);
     trigger.click();
@@ -4653,7 +4859,7 @@ async function run() {
         consoleMessages.push({ type: "exception", text: message.params.exceptionDetails?.text || "runtime exception" });
       }
       if (message.method === "Log.entryAdded" && ["error", "warning"].includes(message.params.entry?.level)) {
-        consoleMessages.push({ type: message.params.entry.level, text: message.params.entry.text });
+        consoleMessages.push({ type: message.params.entry.level, text: message.params.entry.text, file: message.params.entry.url?.split("?")[0] });
       }
     });
 
@@ -4663,6 +4869,7 @@ async function run() {
     await checkRecentHome(cdp, sessionId, staticPort);
     await checkUnifiedDetail(cdp, sessionId, staticPort);
     homeCharts.length = 0;
+    await checkCatalogRows(cdp, sessionId, staticPort);
     console.log("css browser phase: recent inline details, range preview and quick upload complete");
     // A withdrawn selection retains the complete status tree, including active
     // siblings. Exercise that fallback with the same production scripts loaded.
@@ -4702,9 +4909,9 @@ async function run() {
     console.log("css browser phase: post form matrix complete");
 
     const compactNavigationStart = process.hrtime.bigint();
-    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/list.html` }, sessionId);
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/list.html?q=legacy` }, sessionId);
     await waitFor(cdp, sessionId, `document.querySelectorAll(".compact-version-row").length === ${compactItems.length}`, "compact fixture");
-    console.log("css browser phase: compact fixture ready");
+    console.log("css browser phase: legacy response fallback fixture ready");
     const compactNavigationMs = Number(process.hrtime.bigint() - compactNavigationStart) / 1e6;
     const compact = await captureMatrix(cdp, sessionId, "compact");
     await checkSupportingPages(cdp, sessionId, staticPort);

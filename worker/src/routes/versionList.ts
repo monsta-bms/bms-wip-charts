@@ -1,4 +1,5 @@
 import { normalizeText } from "../utils/bms";
+import type { ProgressMapJson } from "../utils/progressMap";
 import { apiError, Env, methodNotAllowed, ok } from "../utils/response";
 import {
   LifecycleProjection,
@@ -38,6 +39,12 @@ type VersionListRow = LifecycleProjection & {
   chart_id: string;
   origin_url: string | null;
   file_id: string;
+  md5?: string | null;
+  file_name?: string;
+  file_sha256?: string;
+  play_notes?: number | null;
+  progress_map_json?: string | null;
+  mini_view_ready?: number | null;
   version_created_at: string;
   chart_created_at: string;
   chart_updated_at: string;
@@ -99,6 +106,39 @@ const PUBLIC_VERSION_CONDITIONS = [
   "versions.is_hidden = 0",
   publicWithdrawalExclusionSql("versions")
 ];
+
+// Only the availability flag crosses the D1 boundary. Keep this predicate in
+// sync with chartMiniView.ts (readStoredMiniView / isPayload). CASE ensures
+// malformed legacy JSON cannot abort a whole page of otherwise public rows.
+const PREVIEW_COLUMNS = `
+      versions.md5 AS md5,
+      versions.file_name AS file_name,
+      versions.file_sha256 AS file_sha256,
+      versions.play_notes AS play_notes,
+      versions.progress_map_json AS progress_map_json,
+      CASE WHEN json_valid(versions.measure_notes_json) THEN
+        json_extract(versions.measure_notes_json, '$.schemaVersion') = 3
+        AND json_extract(versions.measure_notes_json, '$.miniView.status') = 'ready'
+        AND json_extract(versions.measure_notes_json, '$.miniView.mode') = '7key-sp'
+        AND json_extract(versions.measure_notes_json, '$.miniView.payload.schemaVersion') IN (2, 3)
+        AND json_extract(versions.measure_notes_json, '$.miniView.payload.mode') = '7key-sp'
+        AND json_type(versions.measure_notes_json, '$.miniView.payload.laneOrder') = 'array'
+        AND json_extract(versions.measure_notes_json, '$.miniView.payload.eventEncoding') = 'grouped-varint-v1'
+        AND json_type(versions.measure_notes_json, '$.miniView.payload.eventGroupCount') = 'integer'
+        AND json_extract(versions.measure_notes_json, '$.miniView.payload.eventGroupCount') >= 0
+        AND json_type(versions.measure_notes_json, '$.miniView.payload.eventData') = 'text'
+        AND json_type(versions.measure_notes_json, '$.miniView.payload.measureLengths') = 'array'
+        AND json_type(versions.measure_notes_json, '$.miniView.payload.startPosition') IN ('integer', 'real')
+        AND json_type(versions.measure_notes_json, '$.miniView.payload.endPosition') IN ('integer', 'real')
+        AND json_extract(versions.measure_notes_json, '$.miniView.payload.endPosition')
+          > json_extract(versions.measure_notes_json, '$.miniView.payload.startPosition')
+        AND (
+          json_extract(versions.measure_notes_json, '$.miniView.payload.schemaVersion') = 2 OR (
+            json_type(versions.measure_notes_json, '$.miniView.payload.initialBpm') IN ('null', 'integer', 'real')
+            AND json_type(versions.measure_notes_json, '$.miniView.payload.bpmEvents') = 'array'
+          )
+        )
+      ELSE 0 END AS mini_view_ready,`;
 
 function invalidParam(detail: string, favoriteQuery: boolean): ParseResult {
   return {
@@ -462,7 +502,66 @@ function buildCommentPreview(comment: string | null): { commentPreview: string; 
   };
 }
 
-function mapVersionRow(row: VersionListRow) {
+type ProgressPreview = {
+  blocks: Array<[number, number | null, number | null, number | null, number | null]>;
+  layers: Array<Pick<ProgressMapJson["layers"][number], "kind" | "color" | "ranges">>;
+};
+
+function nonnegativeIndex(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+// Do not normalize or merge stored ranges here. The drawing order and layer
+// indexes determine the contributor colors, including where two layers overlap.
+function projectProgressPreview(row: VersionListRow): ProgressPreview | null {
+  if (!row.progress_map_json) return null;
+  const invalid = (reason: string): null => {
+    console.warn("[version-list-preview] ignored invalid progress map", { versionId: row.version_id, reason });
+    return null;
+  };
+  let map: ProgressMapJson | null;
+  try {
+    map = JSON.parse(row.progress_map_json);
+  } catch {
+    return invalid("invalid_json");
+  }
+  if (map?.schemaVersion !== 2 || map.blockMode !== "standardized_measure") return null;
+  if (!Array.isArray(map.blocks) || !map.blocks.length || map.blocks.length > 5000
+      || map.blocks.length !== map.targetBlockCount || !Array.isArray(map.layers)) {
+    return invalid("invalid_layout");
+  }
+
+  const blocks: ProgressPreview["blocks"] = [];
+  for (const block of map.blocks) {
+    if (block?.index !== blocks.length || !nonnegativeIndex(block.playNotes)) return invalid("invalid_block");
+    const { startMeasure = null, endMeasure = null, startPosition = null, endPosition = null } = block;
+    if ((startMeasure !== null && !nonnegativeIndex(startMeasure))
+        || (endMeasure !== null && !nonnegativeIndex(endMeasure))
+        || (startMeasure !== null && endMeasure !== null && endMeasure < startMeasure)
+        || (startPosition !== null && (!Number.isFinite(startPosition) || startPosition < 0))
+        || (endPosition !== null && (!Number.isFinite(endPosition) || endPosition < 0))
+        || (startPosition !== null && endPosition !== null && endPosition <= startPosition)) {
+      return invalid("invalid_block_bounds");
+    }
+    blocks.push([block.playNotes, startMeasure, endMeasure, startPosition, endPosition]);
+  }
+  const layers: ProgressPreview["layers"] = [];
+  for (const layer of map.layers) {
+    if (!Array.isArray(layer?.ranges) || !["initial", "followup", "completion_fill", "rejected_auto_fill"].includes(layer.kind)
+        || typeof layer.color !== "string" || layer.color.length > 32
+        || !/^(?:#[\da-f]{3,8}|(?:rgba?|hsla?)\([\d\s.,%+-]+\))$/i.test(layer.color)) {
+      return invalid("invalid_layer");
+    }
+    for (const range of layer.ranges) {
+      if (!Array.isArray(range) || range.length !== 2 || !nonnegativeIndex(range[0]) || !nonnegativeIndex(range[1])
+          || range[0] > range[1] || range[1] >= blocks.length) return invalid("invalid_range");
+    }
+    layers.push({ kind: layer.kind, color: layer.color, ranges: layer.ranges });
+  }
+  return { blocks, layers };
+}
+
+function mapVersionRow(row: VersionListRow, preview: boolean) {
   const comment = buildCommentPreview(row.comment);
   const lifecycleStatus = resolvePublicLifecycleStatus(row);
   const lifecycleBlocksAccess = lifecycleStatus === "processing" || lifecycleStatus === "tombstoned";
@@ -473,7 +572,17 @@ function mapVersionRow(row: VersionListRow) {
     versionId: row.version_id,
     chartId: row.chart_id,
     originUrl: row.origin_url,
+    ...(preview ? {
+      md5: row.md5,
+      playNotes: row.play_notes,
+      miniView: {
+        available: row.mini_view_ready === 1,
+        url: row.mini_view_ready === 1 ? `/api/versions/${encodeURIComponent(row.version_id)}/mini-view` : null
+      },
+      progressPreview: projectProgressPreview(row)
+    } : {}),
     file: {
+      ...(preview ? { name: row.file_name, sha256: row.file_sha256 } : {}),
       downloadUrl: downloadBlocked ? null : `/api/files/${encodeURIComponent(row.file_id)}`
     },
     createdAt: row.version_created_at,
@@ -517,7 +626,7 @@ function mapVersionRow(row: VersionListRow) {
   };
 }
 
-async function selectVersionList(env: Env, params: VersionListParams): Promise<{
+async function selectVersionList(env: Env, params: VersionListParams, preview: boolean): Promise<{
   items: ReturnType<typeof mapVersionRow>[];
   total: number;
   serverTime: string;
@@ -541,7 +650,7 @@ async function selectVersionList(env: Env, params: VersionListParams): Promise<{
       versions.id AS version_id,
       versions.chart_id AS chart_id,
       versions.origin_url AS origin_url,
-      versions.file_id AS file_id,
+      versions.file_id AS file_id,${preview ? PREVIEW_COLUMNS : ""}
       versions.created_at AS version_created_at,
       charts.created_at AS chart_created_at,
       charts.updated_at AS chart_updated_at,
@@ -598,7 +707,7 @@ async function selectVersionList(env: Env, params: VersionListParams): Promise<{
   `).bind(...filter.bindings, params.pageSize, params.offset).all<VersionListRow>();
 
   return {
-    items: (rows.results ?? []).map(mapVersionRow),
+    items: (rows.results ?? []).map((row) => mapVersionRow(row, preview)),
     total: Number(countRow?.total ?? 0),
     serverTime: countRow?.server_time ?? new Date().toISOString()
   };
@@ -620,9 +729,10 @@ async function countUnavailableFavorites(env: Env, favoriteVersionIds: string[])
 }
 
 async function handleVersionList(request: Request, env: Env, favoriteQuery: boolean): Promise<Response> {
+  const url = new URL(request.url);
   const parsed = favoriteQuery
     ? await parsePostParams(request)
-    : parseGetParams(new URL(request.url));
+    : parseGetParams(url);
   if (!parsed.ok) {
     const failure = parsed.failure;
     return apiError(request, env, failure.status, failure.code, failure.message, failure.detail);
@@ -630,7 +740,7 @@ async function handleVersionList(request: Request, env: Env, favoriteQuery: bool
 
   const params = parsed.value;
   try {
-    const result = await selectVersionList(env, params);
+    const result = await selectVersionList(env, params, url.searchParams.get("preview") === "1");
     const unavailableFavoriteCount = params.favoriteVersionIds === null
       ? undefined
       : await countUnavailableFavorites(env, params.favoriteVersionIds);

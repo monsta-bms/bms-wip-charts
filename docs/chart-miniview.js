@@ -1,5 +1,5 @@
 (() => {
-  const listElement = document.querySelector("#chartList");
+  const listElement = document.querySelector("#chartList, #compactVersionList");
   const formMiniViewNavigator = document.querySelector("#formMiniViewNavigator");
   const formMiniViewStatus = document.querySelector("#formMiniViewStatus");
   const dialog = document.querySelector("#chartMiniViewDialog");

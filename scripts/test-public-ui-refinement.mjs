@@ -188,18 +188,16 @@ check("active filters support individual and all clearing", () => {
   assert.match(sources.listJs, /dataset\.clearFilter = filter\.key/u);
   assert.match(sources.listJs, /clearAll\.textContent = "すべて解除"/u);
 });
-check("list result header has six semantic regions", () => {
-  const headings = [
-    ["date", "投稿日"],
-    ["chart", "譜面"],
-    ["meta", "難易度・作者"],
-    ["progress", "進捗"],
-    ["comment", "コメント"],
-    ["actions", "操作"]
-  ];
-  for (const [suffix, label] of headings) {
-    assert.match(sources.listHtml, new RegExp(`<span(?: id="compactDateHeading")? class="list-heading-${suffix}">${label}<\\/span>`, "u"));
-  }
+check("list result header keeps the home column order and chart preview hint", () => {
+  const heading = sources.listHtml.match(/id="recentColumns"[^>]*>([\s\S]*?)<\/div>/u)[1];
+  const labels = [...heading.matchAll(/<span[^>]*class="list-heading-([^"]+)">([^<]*)/gu)];
+  assert.deepEqual(labels.map(([, key, name]) => [key, name.trim()]), [
+    ["level", "難易度"], ["chart", "曲名・差分名"], ["ir", "IR"], ["meta", "差分作者"],
+    ["progress", "進捗"], ["date", "投稿日"], ["actions", "操作"]
+  ]);
+  assert.match(heading, /id="compactDateHeading"/u);
+  assert.match(heading, /グラフで区間を確認/u);
+  assert.match(sources.listJs, /BmsSearchRows/u);
 });
 check("list row keeps DL in its action region", () => assert.match(sources.listJs, /compact-links compact-actions-cell[^\n]*\$\{originControl\}\$\{downloadControl\}/u));
 check("list row exposes the accepted five-action sequence", () => {
@@ -272,12 +270,12 @@ check("comment and action assets share a release cache key", () => {
   assert.match(sources.index, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
   assert.match(sources.index, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
   for (const asset of ["style.css", "list.css", "version-comment-ui.css"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "unified-pages-20261231" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "shared-scores-20270101" : "recycle-ui-20261230"}`, "u"));
   }
   assert.match(sources.listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
   assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
   assert.match(sources.index, /\.\/list-ui-refresh\.css\?v=recycle-ui-20261230/u);
-  assert.match(sources.listHtml, /\.\/list\.js\?v=unified-pages-20261231/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=shared-scores-20270101/u);
 });
 check("guide and changelog share the widened content measure", () => assert.match(sources.headerCss, /\.content-page \{\s*max-width: min\(100%, 114ch\);/u));
 check("RC header precedes the table title and includes home, navigation and theme", () => {

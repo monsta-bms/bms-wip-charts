@@ -190,10 +190,50 @@ async function createProcessingWithdrawal(version) {
   ).run();
 }
 
-async function requestList(path = "/api/versions", options = {}) {
+async function requestList(path = "/api/versions", options = {}, statements = null) {
   const request = new Request(`http://localhost${path}`, options);
-  const response = await handlePublicVersionListRoute(request, env, options.method === "POST");
+  const requestEnv = statements ? {
+    ALLOWED_ORIGINS: env.ALLOWED_ORIGINS,
+    DB: { prepare(sql) {
+      statements.push(sql);
+      return env.DB.prepare(sql);
+    } }
+  } : env;
+  const response = await handlePublicVersionListRoute(request, requestEnv, options.method === "POST");
   return { response, body: await response.json() };
+}
+
+const previewMap = {
+  schemaVersion: 2, blockMode: "standardized_measure", targetBlockCount: 3,
+  blocks: [
+    { index: 0, playNotes: 8, startMeasure: 1, endMeasure: 2, startPosition: 1, endPosition: 2.25, startTimeSec: 0 },
+    { index: 1, playNotes: 12, startMeasure: 2, endMeasure: 2, startPosition: 2.25, endPosition: 3 },
+    { index: 2, playNotes: 17, startMeasure: 3, endMeasure: 4 }
+  ],
+  layers: [
+    { versionId: "layer-id-sentinel", kind: "initial", color: "#2E8B57", ranges: [[2, 2], [0, 0]] },
+    { versionId: "layer-id-sentinel", kind: "followup", color: "#E39D3C", ranges: [[1, 2]] }
+  ]
+};
+const previewPayload = {
+  schemaVersion: 3, mode: "7key-sp", laneOrder: ["scratch", "1"], startPosition: 1, endPosition: 4,
+  eventEncoding: "grouped-varint-v1", eventGroupCount: 1, eventData: "event-sentinel",
+  measureLengths: [], initialBpm: 150, bpmEvents: []
+};
+
+function measureNotes(payload = previewPayload) {
+  return { schemaVersion: 3, miniView: { status: "ready", mode: "7key-sp", payload } };
+}
+
+async function storePreview(version, map = previewMap, notes = measureNotes()) {
+  await env.DB.prepare(`
+    UPDATE versions SET progress_map_json = ?, measure_notes_json = ?, play_notes = 37, md5 = ?
+    WHERE id = ?
+  `).bind(
+    typeof map === "string" ? map : JSON.stringify(map),
+    typeof notes === "string" ? notes : JSON.stringify(notes),
+    "a".repeat(32), version.versionId
+  ).run();
 }
 
 async function check(name, action) {
@@ -399,6 +439,110 @@ try {
       rejectedChildRoot.versionId,
       hiddenCompletedRoot.versionId
     ]));
+  });
+
+  const hiddenChart = await createVersion({ versionId: "hidden_chart", chartHidden: true });
+  await storePreview(availableWithOrigin);
+  await storePreview(processing);
+  await storePreview(hiddenChart);
+  await storePreview(blockedWithOrigin, null, measureNotes({
+    ...previewPayload, schemaVersion: 2, initialBpm: undefined, bpmEvents: undefined
+  }));
+  await env.DB.prepare("UPDATE versions SET file_name = ?, file_sha256 = ? WHERE id = ?")
+    .bind("差分.zip", "b".repeat(64), availableWithOrigin.versionId).run();
+  const favorites = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      favoriteVersionIds: [
+        availableWithOrigin.versionId, blockedWithOrigin.versionId, hiddenChart.versionId, processing.versionId,
+        "hidden_version", availableWithOrigin.versionId
+      ],
+      preview: 1
+    })
+  };
+
+  await check("preview only activates through the exact URL flag, with no extra fields or SQL for ordinary requests", async () => {
+    for (const [path, options] of [
+      ["/api/versions"], ["/api/versions?preview=0"], ["/api/versions?preview=true"],
+      ["/api/versions/query", favorites]
+    ]) {
+      const statements = [];
+      const { response, body } = await requestList(path, options, statements);
+      assert.equal(response.status, 200);
+      assert.ok(body.items.length);
+      for (const item of body.items) {
+        for (const key of ["md5", "playNotes", "progressPreview", "miniView"]) assert.equal(Object.hasOwn(item, key), false);
+        assert.deepEqual(Object.keys(item.file), ["downloadUrl"]);
+      }
+      assert.doesNotMatch(statements.join(" "), /measure_notes_json|progress_map_json|file_sha256|play_notes|versions\.md5/i);
+    }
+  });
+
+  await check("preview GET selects only display fields, retaining layer order, visibility, legacy positions and DL policy", async () => {
+    const statements = [];
+    const { response, body } = await requestList("/api/versions?preview=1&pageSize=100", {}, statements);
+    assert.equal(response.status, 200);
+    assert.equal(statements.length, 2, "count and one page query");
+    const ordinary = await requestList("/api/versions?pageSize=100");
+    assert.deepEqual(body.pagination, ordinary.body.pagination);
+    assert.deepEqual(body.items.map(item => item.versionId), ordinary.body.items.map(item => item.versionId));
+    const items = new Map(body.items.map(item => [item.versionId, item]));
+    const item = items.get(availableWithOrigin.versionId);
+    assert.equal(item.md5, "a".repeat(32));
+    assert.equal(item.playNotes, 37);
+    assert.deepEqual(item.file, {
+      name: "差分.zip", sha256: "b".repeat(64), downloadUrl: "/api/files/file%20%2F%3F%23%25%E3%81%82"
+    });
+    assert.deepEqual(item.miniView, { available: true, url: "/api/versions/available_origin/mini-view" });
+    assert.deepEqual(item.progressPreview, {
+      blocks: [[8, 1, 2, 1, 2.25], [12, 2, 2, 2.25, 3], [17, 3, 4, null, null]],
+      layers: previewMap.layers.map(({ kind, color, ranges }) => ({ kind, color, ranges }))
+    });
+    const blocked = items.get(blockedWithOrigin.versionId);
+    assert.equal(blocked.file.downloadUrl, null);
+    assert.equal(blocked.progressPreview, null);
+    assert.deepEqual(blocked.miniView, { available: true, url: "/api/versions/blocked_origin/mini-view" });
+    const empty = items.get(availableWithoutOrigin.versionId);
+    assert.equal(empty.md5, null);
+    assert.equal(empty.playNotes, null);
+    assert.deepEqual(empty.miniView, { available: false, url: null });
+    for (const id of [hiddenChart.versionId, processing.versionId, "hidden_version"]) assert.equal(items.has(id), false);
+    assert.doesNotMatch(JSON.stringify(body), /event-sentinel|layer-id-sentinel|payload|measureNotes|progressMap|r2_key|private\/|password_hash/i);
+  });
+
+  await check("favorites POST with the URL flag matches GET without leaking unavailable versions or adding per-row queries", async () => {
+    const statements = [];
+    const { response, body } = await requestList("/api/versions/query?preview=1", favorites, statements);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    assert.equal(statements.length, 3, "count, page and unavailable count");
+    assert.equal(body.unavailableFavoriteCount, 3);
+    const all = await requestList("/api/versions?preview=1&pageSize=100");
+    assert.deepEqual(body.items, all.body.items.filter(item =>
+      [availableWithOrigin.versionId, blockedWithOrigin.versionId].includes(item.versionId)));
+  });
+
+  await check("invalid maps and malformed or unsupported mini views stay unavailable without breaking the result page", async () => {
+    const invalidPairs = [
+      ["not-json", "{invalid"],
+      [{ ...previewMap, schemaVersion: 1 }, { ...measureNotes(), schemaVersion: 2 }],
+      [{ ...previewMap, blockMode: "other" }, measureNotes({ ...previewPayload, schemaVersion: 1 })],
+      [{ ...previewMap, targetBlockCount: 2 }, measureNotes({ ...previewPayload, bpmEvents: undefined })],
+      [{ ...previewMap, blocks: [null, ...previewMap.blocks.slice(1)] }, measureNotes({ ...previewPayload, eventData: null })],
+      [{ ...previewMap, layers: [{ ...previewMap.layers[0], ranges: [[0, 3]] }] }, measureNotes({ ...previewPayload, endPosition: 0 })],
+      [{ ...previewMap, layers: [{ ...previewMap.layers[0], color: "url(bad)" }] }, { schemaVersion: 3,
+        miniView: { ...measureNotes().miniView, status: "unsupported" } }]
+    ];
+    for (const [map, notes] of invalidPairs) {
+      await storePreview(availableWithoutOrigin, map, notes);
+      const { response, body } = await requestList("/api/versions?preview=1&pageSize=100");
+      assert.equal(response.status, 200);
+      const invalid = body.items.find(item => item.versionId === availableWithoutOrigin.versionId);
+      assert.equal(invalid.progressPreview, null);
+      assert.deepEqual(invalid.miniView, { available: false, url: null });
+      assert.equal(body.items.find(item => item.versionId === availableWithOrigin.versionId).progressPreview.blocks.length, 3);
+    }
   });
 
   console.log(`version list link tests: ${passed} checks passed`);

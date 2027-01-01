@@ -57,8 +57,8 @@ check("completed badge uses the shared warning tone", () => assert.match(sources
 check("progress heading centers over its pill", () => assert.match(sources.branchCss, /\.version-list-heading-progress\s*\{\s*text-align:\s*center;/u));
 check("actions heading is centered on its track", () => assert.match(sources.branchCss, /\.version-list-heading-actions\s*\{\s*text-align:\s*center;/u));
 check("semantic heading classes remain explicit", () => assert.doesNotMatch(sources.branchCss, /\.version-list-header\s*>\s*:nth-child/u));
-check("compact headings expose six semantic columns", () => {
-  for (const suffix of ["date", "chart", "meta", "progress", "comment", "actions"]) {
+check("compact headings expose the seven home columns", () => {
+  for (const suffix of ["level", "chart", "ir", "meta", "progress", "date", "actions"]) {
     assert.match(sources.listHtml, new RegExp(`class="list-heading-${suffix}"`, "u"));
   }
 });
@@ -77,9 +77,9 @@ check("top assets use the corresponding release cache key", () => {
 });
 check("list assets use the corresponding release cache key", () => {
   for (const asset of ["style.css", "list.css", "version-management-ui.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "unified-pages-20261231" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "shared-scores-20270101" : "recycle-ui-20261230"}`, "u"));
   }
-  assert.match(sources.listHtml, /\.\/list\.js\?v=unified-pages-20261231/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=shared-scores-20270101/u);
 });
 check("changelog records the public touchup without operational details", () => {
   assert.match(sources.changelog, /CHANGELOG_20260807[\s\S]*投稿者コメント[\s\S]*進捗率の色[\s\S]*コメントを広く、操作をコンパクト/u);

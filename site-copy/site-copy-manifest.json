@@ -777,7 +777,7 @@
           "allowEmpty": false,
           "deploymentTarget": "PAGES",
           "blockId": "LIST_HEADER_SEARCH",
-          "sourceValueSha256": "17e232b53b25b4dd53d06f74a9ea7845775ebcfb583762667cf5e5789a0d8c50"
+          "sourceValueSha256": "61caa90ec564e440ce7a160c44764a55c0c5ecafd9daabe03a2bbb80ed240b38"
         },
         {
           "key": "SEARCH_TITLE",
@@ -838,7 +838,7 @@
           "sourceValueSha256": "df8b14c87ba1216c7a8647bd525eb4b301c68cc4aeee3a04562ffc3632b1dffe"
         }
       ],
-      "sourceValueSha256": "8b9ee1dce2698c81159fefd020a45aeb0a124dde583716a90d04ef07ca6a77c1"
+      "sourceValueSha256": "51d7a26cb57a79c3c95d93237c7791dd69714f8780c32232da9d789e976c1717"
     },
     {
       "id": "LIST_FILTERS",
@@ -1112,11 +1112,11 @@
           "deploymentTarget": "PAGES",
           "blockId": "EMPTY_AND_LOAD_FAILURES",
           "locator": {
-            "stringOrdinal": 241,
+            "stringOrdinal": 244,
             "beforeAnchorSha256": "3ce5cbdc0bea9cab57fce9dac204d5ab5829fb23eff10b4a4e166c0698be247d",
             "afterAnchorSha256": "04d214d4c44a02acb3ff359f7824c3f3ab2c1c79f99dddc9708b294cc7dafaeb"
           },
-          "sourceValueSha256": "26d313a9a714e16f4ef2fd808c7156942ecefcb7802fc819591a2d094b8b7ed9"
+          "sourceValueSha256": "edc68a4f135012e27e51923541eead1e849119cc817d7fbe34a0d2d645fc3a3b"
         },
         {
           "key": "NO_PUBLIC_FAVORITES",
@@ -1127,7 +1127,7 @@
           "deploymentTarget": "PAGES",
           "blockId": "EMPTY_AND_LOAD_FAILURES",
           "locator": {
-            "stringOrdinal": 244,
+            "stringOrdinal": 247,
             "beforeAnchorSha256": "9c5bfdc18bcfe2e1aab6fe0c3efeda231b6d4ef4453d9b635bfb7f49fb280cc9",
             "afterAnchorSha256": "91ee1445cf014d57a17c82d51f6da632b6e04480790212ed85e0ea4d945a51df"
           },
@@ -1142,7 +1142,7 @@
           "deploymentTarget": "PAGES",
           "blockId": "EMPTY_AND_LOAD_FAILURES",
           "locator": {
-            "stringOrdinal": 246,
+            "stringOrdinal": 249,
             "beforeAnchorSha256": "1cb921f1c12b92904f10ad212152ffc3817408b2a9a26384ad73fabd102abc15",
             "afterAnchorSha256": "9591cf15b3d6fb27e7165e90035d8c8060cc23034ac4b4c2b1ad6817914dcf50"
           },
@@ -1157,7 +1157,7 @@
           "deploymentTarget": "PAGES",
           "blockId": "EMPTY_AND_LOAD_FAILURES",
           "locator": {
-            "stringOrdinal": 247,
+            "stringOrdinal": 250,
             "beforeAnchorSha256": "2269fc61af778c3717a077625419d0fcfcceb9e1d46ea211b71b33ab42b82a99",
             "afterAnchorSha256": "de7a3cee3cc6f379860e603ebe1f63d75ab9bc547d0a62056f4d8eedf402f0d6"
           },
@@ -1172,7 +1172,7 @@
           "deploymentTarget": "PAGES",
           "blockId": "EMPTY_AND_LOAD_FAILURES",
           "locator": {
-            "stringOrdinal": 360,
+            "stringOrdinal": 364,
             "beforeAnchorSha256": "a4a10b05d153dbd4c89c23d488fa02a1f4c53f7b505949dc645201505cab11bb",
             "afterAnchorSha256": "2df9c6f54e0d5196623a01e500d32d22624580b720616fe35afeb3cee8ff4421"
           },
@@ -1187,14 +1187,14 @@
           "deploymentTarget": "PAGES",
           "blockId": "EMPTY_AND_LOAD_FAILURES",
           "locator": {
-            "stringOrdinal": 89,
+            "stringOrdinal": 90,
             "beforeAnchorSha256": "ecc3786a1f9cdf7b0c6c4402d6515f985ae0728dca6924f0ce9c7d4e25f76ceb",
             "afterAnchorSha256": "ac23d2d684a865df7108abdf9d73801a55c33db44c9b80320333f4330f54e8b3"
           },
           "sourceValueSha256": "cfb3db66cfcc74c84cc60a0347ef452d457ee480df1fa044a047584f5258c4e9"
         }
       ],
-      "sourceValueSha256": "b67213a62fe21554ffcbe88ae04eda03b33a020a59980314c7a1d9a67236aeb9"
+      "sourceValueSha256": "e4115781b47939781c9eecc42557413cfa5224e929dc6d337a27d33fe168595d"
     },
     {
       "id": "MANAGEMENT_PANEL",
@@ -1395,7 +1395,7 @@
         "POST_FORM",
         "LIST"
       ],
-      "sourceValueSha256": "a2acf2211d9620a6e8541c0f22c3d15aaacf745d42b6852cc9c9ccd0e12c92d4"
+      "sourceValueSha256": "03fa1c66ae42ea44d18068116d59c4da5fdfbff82756853446c882fd7fda6322"
     },
     {
       "id": "GUIDE_FEATURE_INDEX",
@@ -1416,7 +1416,7 @@
         "POST_FORM",
         "LIST"
       ],
-      "sourceValueSha256": "9194f763404af7cfac2907193eaf05843d2b5d95561b1d402524614e20aed9eb"
+      "sourceValueSha256": "cfc4916bb3cea8f866a8f98984446bd4c3eccc015c1e77d4a630efdb340e88ec"
     },
     {
       "id": "GUIDE_PROGRESS",
@@ -1425,7 +1425,7 @@
       "allowEmpty": false,
       "headingId": "progressTitle",
       "allowedLinks": [],
-      "sourceValueSha256": "752e89fe77fa6b68956e00a7c73536c4e4c44d1bb750258932ad068722768515"
+      "sourceValueSha256": "49aacca4913155b04d3473596b692c0e92ff7163dd497b11913853687a50d5fe"
     },
     {
       "id": "GUIDE_DIFFICULTY",
@@ -1464,7 +1464,7 @@
       "sourcePath": "docs/changelog.html",
       "deploymentTarget": "PAGES",
       "allowEmpty": false,
-      "sourceValueSha256": "8ce4f7542dbae7be7e1135aa0b3c770698fff88563a89c4b0f1fa150b4332b1b"
+      "sourceValueSha256": "8be26bd41ca1a5c28c732eccfc2dd5275823052b172db6d78845eefa64f6d7c5"
     },
     {
       "id": "CHANGELOG_20261231",

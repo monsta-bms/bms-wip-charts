@@ -126,10 +126,10 @@ check("changed index assets share the patch cache key", () => {
 
 check("changed list assets share the patch cache key", () => {
   for (const asset of ["style.css", "list.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js"]) {
-    assert.match(listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "unified-pages-20261231" : "recycle-ui-20261230"}`));
+    assert.match(listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "shared-scores-20270101" : "recycle-ui-20261230"}`));
   }
   assert.match(listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
-  assert.match(listHtml, /\.\/list\.js\?v=unified-pages-20261231/);
+  assert.match(listHtml, /\.\/list\.js\?v=shared-scores-20270101/);
 });
 
 check("specification and test plan record the layout patch", () => {

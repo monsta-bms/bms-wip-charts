@@ -313,7 +313,7 @@
     const current = new Map(versions?.map(version => [version.id, version]));
     return targets.map(item => {
       const version = current.get(item.version.id);
-      const model = version && buildSharedVersionUiModel(version);
+      const model = version && (item.catalog ? item.catalog.buildModel(version) : buildSharedVersionUiModel(version));
       if (!model || !eligible({ model }) || model.download.url !== item.model.download.url ||
           !version.file || version.file.sha256 !== item.version.file?.sha256) {
         throw new Error("VERSION_CHANGED");
@@ -322,7 +322,7 @@
     });
   }
 
-  function detailDownload({ chartId, title }, { standalone, targets, eligible }) {
+  function detailDownload({ chartId, title, catalog }, { standalone, targets, eligible }) {
     const single = targets.length === 1;
     const box = node("div", "rc-bundle");
     const count = targets.length + "譜面";
@@ -351,7 +351,7 @@
       status.textContent = "公開状況を確認中…";
       let stage = "versions";
       try {
-        const data = await bundleRequest(API_BASE_URL + "/api/charts/" + encodeURIComponent(chartId), true);
+        const data = await bundleRequest((catalog?.apiBase || API_BASE_URL) + "/api/charts/" + encodeURIComponent(chartId), true);
         const entry = data.charts?.find(row => row.chart?.id === chartId);
         const files = checkedDownloadFiles(targets, entry?.versions, eligible);
         const loadFile = (file, index) => {
@@ -441,6 +441,7 @@
       links.append(origin);
     }
     const full = link("", chartLink(item), "個別ページ");
+    if (item.catalog) full.rel = "noopener";
     full.setAttribute("aria-label", item.label + " の個別ページを開く（別タブ）");
     full.append(icon("external"));
     links.append(full);
@@ -464,7 +465,9 @@
     }
     // These controls use the existing delegated listeners on #list and document.
     for (const name of ["favorite-version-button", "version-comment-button", "version-management-button"]) {
-      const source = item.row.querySelector("." + name);
+      // Search results keep their fallback markup off-screen. Read live counts
+      // and favorite state from the attached panel before opening its menu.
+      const source = item.liveControls?.querySelector("." + name) || item.row.querySelector("." + name);
       if (!source) continue;
       const button = source.cloneNode(true);
       button.removeAttribute("id");
@@ -481,6 +484,16 @@
 
   function rowDate(item) {
     const date = node("div", "rc-date");
+    if (item.catalog) {
+      const time = item.row.querySelector("time").cloneNode(true);
+      time.className = "";
+      time.textContent = time.textContent.replace(/^\d{4}\//, "");
+      time.setAttribute("aria-label", time.title);
+      date.append(time);
+      const badge = item.row.querySelector(".compact-relative-time-badge")?.cloneNode(true);
+      if (badge) date.append(badge);
+      return date;
+    }
     const fullDate = dateLabel(item.date);
     const time = node("time", "", fullDate ? fullDate.slice(5) : "—");
     if (item.date) {
@@ -528,7 +541,7 @@
     const headline = node("span", "rc-level-line");
     headline.append(grade);
     if (item.finishedLabel) {
-      const status = node("span", "rc-finished", "完成版あり");
+      const status = node("span", "rc-finished", item.catalog ? "完成版" : "完成版あり");
       status.title = item.finishedLabel;
       headline.append(status);
     }
@@ -538,6 +551,12 @@
     if (item.edition) {
       const edition = node("span", "rc-edition-line");
       edition.append(node("span", "rc-edition", item.edition));
+      if (item.catalog) {
+        const full = node("a", "compact-detail-link rc-permalink", "個別ページ");
+        full.href = chartLink(item);
+        full.setAttribute("aria-label", item.label + " の個別ページを開く");
+        edition.append(full);
+      }
       if (updates) {
         updates.setAttribute("aria-controls", panel.id);
         edition.append(updates);
@@ -547,17 +566,18 @@
     const song = node("div", "rc-song");
     const title = action("rc-title", "", toggle);
     const label = node("span", "rc-title-text");
-    if (item.isChild) {
-      if (item.selected) label.append(node("span", "rc-song-context", item.title + " "));
-      label.append(item.name || "差分名なし");
-    } else addTitle(label, item);
+    addTitle(label, item);
     title.setAttribute("aria-controls", panel.id);
     const line = node("span", "rc-song-meta");
     const versions = node("span", "rc-versions");
     if (item.selected) line.append(node("span", "rc-selected", "選択中"));
-    if (!item.isChild) line.append(node("span", "rc-artist", item.artist));
+    if (item.catalog) {
+      for (const flag of item.row.querySelectorAll(".compact-state-badge")) {
+        if (flag.textContent !== item.state) line.append(flag.cloneNode(true));
+      }
+    }
+    line.append(node("span", "rc-artist", item.artist));
     if (item.source) line.append(node("span", "rc-artist", item.source));
-    if (item.latest) line.append(node("span", "rc-newest", "最新の投稿"));
     line.append(versions);
     title.append(label, line);
     function expand(open) {
@@ -567,13 +587,13 @@
         updates.setAttribute("aria-expanded", String(open));
         updates.setAttribute("aria-label", item.label + " の" + count + "を" + (open ? "閉じる" : "表示"));
       }
-      const info = [item.selected && "選択中", count, item.source, item.latest && "最新の投稿"].filter(Boolean).join("、");
+      const info = [item.selected && "選択中", count, item.source].filter(Boolean).join("、");
       title.setAttribute("aria-label", item.label + " の詳細を" + (open ? "閉じる" : "開く") + (info ? "（" + info + "）" : ""));
       versions.textContent = open ? "閉じる" : "詳細";
       panel.hidden = !open;
       if (open) {
         if (!panel.firstChild) onOpen();
-        item.showNewest?.();
+        item.showSelection?.();
         window.BmsRecentActivity?.refresh(panel);
         fitComments(panel);
         panel.querySelectorAll("canvas.rc-density").forEach(draw);
@@ -586,12 +606,12 @@
     const by = node("span", "rc-author");
     by.append(node("span", "rc-by", "差分 "), item.author);
     row.append(level, song, ranking(item), by, progress(item, true), rowDate(item), rowActions(item, title, expand));
-    if (item.isChild) {
-      const joint = node("span", "rc-joint");
-      joint.setAttribute("aria-hidden", "true");
-      row.append(joint);
-    }
     return row;
+  }
+
+  function versionState(version, model) {
+    if (model.lifecycle.state === "withdrawal_pending") return "取り下げ申請中";
+    return version.isRejected ? "没譜面" : version.completed ? "完成" : "制作途中";
   }
 
   function getItems(entry, group) {
@@ -612,8 +632,7 @@
         date: parseApiTimestamp(version.createdAt),
         level: version.difficulty || "未入力", author: version.author || "未入力",
         percent: Math.max(0, Math.min(100, Number(model.progress.value) || 0)),
-        state: model.lifecycle.state === "withdrawal_pending" ? "取り下げ申請中" :
-          version.isRejected ? "没譜面" : version.completed ? "完成" : "制作途中"
+        state: versionState(version, model)
       }];
     });
   }
@@ -626,16 +645,17 @@
   }
 
   // Keep the song visible when a shared link needs to start at a later version.
-  // Siblings below its supplement do not affect whether the heading fits.
+  // Consider the selector, the score and its actions, not an unbounded comment.
   function fitSelectedTitle(slot) {
-    const song = slot.querySelector(".rc-song-context");
+    const song = slot.querySelector(".rc-pane:not([hidden]) .rc-song-context");
     if (!song) return;
     const section = slot.closest(".selected-chart-section");
     const row = song.closest(".recent-summary");
     if (!section || !row.offsetHeight) return;
-    const end = row.nextElementSibling?.offsetHeight ? row.nextElementSibling : row;
     const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    const height = end.getBoundingClientRect().bottom - section.getBoundingClientRect().top;
+    const picker = row.closest(".rc-picker");
+    const height = picker.getBoundingClientRect().top - section.getBoundingClientRect().top
+      + Math.min(picker.offsetHeight, 320);
     row.classList.toggle("rc-show-song", window.innerWidth < 980 || height + header > document.documentElement.clientHeight);
   }
 
@@ -720,21 +740,16 @@
     return notes;
   }
 
-  function supplement(item, compact = false) {
-    const body = node("div", "rc-supplement");
-    if (compact) body.classList.add("rc-compact");
+  function supplement(item) {
+    const body = node("div", "rc-supplement rc-compact");
     const lifecycle = Array.from(item.row.querySelectorAll(".version-withdrawal-detail,.version-withdrawal-help"),
       el => el.textContent.trim()).filter(Boolean);
     if (lifecycle.length) body.append(node("p", "rc-status-note", lifecycle.join("　")));
-    if (!compact) {
-      const stats = chartStats(item);
-      if (stats.childElementCount) body.append(stats);
-    }
     body.append(discussion(item), detailActions(item));
     return body;
   }
 
-  function selectedPane(item, id, repeated) {
+  function selectedPane(item, id, repeated, individual) {
     const pane = node("div", "rc-pane");
     pane.id = id;
     pane.setAttribute("role", "tabpanel");
@@ -746,17 +761,19 @@
     row.classList.add("rc-chosen");
     const heading = node("div", "rc-chosen-heading");
     const title = node("div", "rc-chosen-name");
+    if (individual) title.append(node("span", "rc-song-context", item.title + " "));
     title.append(node("span", "rc-level", item.level), " ", item.name || item.edition);
     if (repeated) title.append(node("small", "rc-edition-tag", item.edition));
     const meta = node("div", "rc-chosen-meta");
     const author = node("span", "rc-author", item.author);
     author.title = "差分作者";
+    if (individual) meta.append(node("span", "rc-selected", "選択中"));
     meta.append(author, rowDate(view));
     const count = noteCount(item);
     if (count) meta.append(count);
     heading.append(title, meta);
     row.append(heading, ranking(item), progress(item, true), rowActions(view));
-    pane.append(row, supplement(item, true));
+    pane.append(row, supplement(item));
     return pane;
   }
 
@@ -770,7 +787,7 @@
     else if (box.top < bounds.top) list.scrollTop += box.top - bounds.top;
   }
 
-  function showPostDetail(items, root, newest, panel) {
+  function showPostDetail(items, root, newest, panel, selection) {
     const first = root || newest;
     // Only an unbranched work in progress offers its regular DL here.
     // Keep the original eligibility rule for the re-check just before saving.
@@ -784,7 +801,7 @@
       split.classList.add("rc-standalone");
       const stats = chartStats(first);
       if (stats.childElementCount) split.append(stats);
-      content.append(supplement(first, true));
+      content.append(supplement(first));
       split.append(content, control);
       panel.append(split);
       return;
@@ -811,12 +828,29 @@
 
     function choose(index, focus = false) {
       const pane = panes[index];
+      if (selection && selection.item !== items[index]) {
+        const next = items[index];
+        if (!window.BmsChartDetail.selectVersion(next.chartId, next.version.id)) return;
+        selection.item = next;
+      }
       tabs.forEach((tab, i) => {
         tab.tabIndex = i === index ? 0 : -1;
         tab.setAttribute("aria-selected", String(i === index));
         panes[i].hidden = i !== index;
       });
       select.selectedIndex = index;
+      if (selection && selection.target !== pane.firstElementChild) {
+        const previous = selection.target;
+        previous?.removeAttribute("aria-current");
+        previous?.removeAttribute("aria-describedby");
+        previous?.classList.remove("is-detail-target");
+        previous?.querySelector(".rc-selection-notice")?.remove();
+        selection.target = pane.firstElementChild;
+        selection.target.tabIndex = -1;
+        selection.target.classList.add("is-detail-target");
+        selection.target.setAttribute("aria-current", "true");
+        fitSelectedTitle(panel.closest(".selected-chart-card-slot"));
+      }
       if (focus) tabs[index].focus({ preventScroll: true });
       revealChoice(tabs[index]);
       window.BmsRecentActivity?.refresh(pane);
@@ -870,7 +904,7 @@
       option.setAttribute("aria-label", choiceLabel);
       option.value = item.version.id;
       select.append(option);
-      const pane = selectedPane(item, id, repeated);
+      const pane = selectedPane(item, id, repeated, Boolean(selection));
       pane.setAttribute("aria-labelledby", tab.id);
       panes.push(pane);
       content.append(pane);
@@ -885,7 +919,8 @@
       choose(next, true);
     });
     select.addEventListener("change", () => choose(select.selectedIndex));
-    first.showNewest = () => choose(items.indexOf(newest));
+    // Home always reopens at the latest update. A shared link keeps its chosen version.
+    first.showSelection = () => choose(items.indexOf(selection?.item || newest));
   }
 
   function renderEntry(entry, group, items, selected) {
@@ -894,7 +929,7 @@
     const byPath = new Map(items.filter(item => item.version.branchPath).map(item => [item.version.branchPath, item]));
     const ordered = Array.from(group.querySelectorAll(".version-row[data-version-id]"),
       row => byId.get(row.dataset.versionId)).filter(Boolean);
-    const { first, root, newest, changes, rest } = versionPlan(ordered);
+    const { first, root, newest, changes } = versionPlan(ordered);
     if (!first) {
       group.classList.add("rc-empty");
       return;
@@ -903,10 +938,8 @@
       || item.version.displayVersion;
     for (const item of ordered) {
       item.idPrefix = selected ? "selected-" : "recent-";
-      item.selected = item === selected;
+      item.selected = item === selected && !newest;
       item.graph = density(item.map, window.getProgressThumbnailBlockRanges?.(item.version.id));
-      item.isChild = item !== first;
-      item.latest = item === newest && changes.length > 1;
       if (!changes.length) continue;
       item.edition = item === root ? "初版" : "更新版 " + versionLabel(item);
       item.label += "（" + item.edition + "）";
@@ -926,68 +959,86 @@
     if (root && newest) first.updatedAt = newest.date;
     const panel = node("div", "rc-inline");
     panel.id = first.idPrefix + "versions-" + first.chartId;
+    const selection = selected ? { item: selected, target: null } : null;
     const row = makeRow(first, group, panel, () => {
-      if (selected) panel.append(supplement(first));
       if (ordered.length < entry.versions.length || !root) {
         panel.append(node("p", "rc-unavailable", root ? "現在表示できない版があります。" : "初版は現在表示できないため、公開中の更新版を表示しています。"));
       }
-      if (!selected) return showPostDetail(ordered, root, newest, panel);
-      const hosts = new Map([[first, { container: panel, group }]]);
-      const branches = branchLayout(first, rest);
-      const depth = branches.reduce((max, branch) => Math.max(max, branch.depth), 0);
-      if (depth > 1) group.style.setProperty("--rc-steps", String(depth - 1));
-      for (const { item, parent, depth, continues } of branches) {
-        const host = hosts.get(parent);
-        const branch = node("div", "rc-branch");
-        branch.style.setProperty("--rc-depth", String(depth));
-        branch.classList.toggle("rc-continues", Boolean(continues));
-        branch.classList.toggle("rc-detached", !host);
-        branch.setAttribute("role", "group");
-        branch.setAttribute("aria-label", item.label);
-        const note = node("div", "rc-inline");
-        note.id = item.idPrefix + "note-" + item.version.id;
-        branch.append(makeRow(item, branch, note, () => note.append(supplement(item))), note);
-        // A version's comment disclosure must never hide its descendants.
-        host?.group.classList.add("rc-fork");
-        (host?.container ?? panel).append(branch);
-        hosts.set(item, { container: branch, group: branch });
-      }
+      showPostDetail(ordered, root, newest, panel, selection);
     });
     group.prepend(row, panel);
     group.classList.add("rc-entry");
     group.classList.toggle("rc-has-updates", changes.length > 0);
     group.classList.toggle("rc-has-finished", finished.length > 0);
     group.setAttribute("aria-label", first.label);
-    if (selected) {
-      // The first disclosure creates all descendant rows. Open only the requested
-      // supplement below it, leaving unrelated siblings compact.
-      const reveal = message => {
+    if (selection) {
+      selection.reveal = message => {
         if (!group.classList.contains("rc-expanded")) first.expand(true);
-        if (selected !== first) selected.expand(true);
-        if (message && selected !== first && !selected.notice) {
-          // The original live status stays in the document for screen readers.
-          selected.notice = node("div", "rc-selection-notice", message);
-          selected.notice.setAttribute("aria-hidden", "true");
-          selected.summary.querySelector(".rc-song").prepend(selected.notice);
+        const target = selection.target || row;
+        if (message && target !== row && !target.querySelector(".rc-selection-notice")) {
+          const notice = node("div", "rc-selection-notice", message);
+          notice.setAttribute("aria-hidden", "true");
+          target.querySelector(".rc-chosen-heading").prepend(notice);
         }
-        return selected.summary;
+        return target;
       };
-      selectedRows.set(group, { id: selected.version.id, reveal });
-      reveal();
+      selectedRows.set(group, selection);
+      selection.reveal();
+    }
+  }
+
+  // One search hit represents one version. Its actions and disclosure must stay
+  // on that version even if the same chart appears elsewhere on the page.
+  function renderSearchHit(group, version, model, catalog) {
+    const source = document.createElement("div");
+    const graphMap = window.BmsSearchProgress?.register(version);
+    const blocks = window.getProgressThumbnailBlockRanges?.(version.id);
+    const root = version.branchPath === "root" || version.versionLabel === "BASE";
+    const edition = root ? "初版" : "更新版 " + (version.versionLabel || "—");
+    const item = {
+      ...description({ song: { title: version.title, artist: version.artist } }, version),
+      version, model, catalog, row: source, chartId: version.chartId, idPrefix: "search-",
+      graph: density(graphMap, blocks), date: catalog.date, edition,
+      level: version.difficulty || "未入力", author: version.author || "未入力",
+      percent: model.progress.value, state: versionState(version, model)
+    };
+    item.label += "（" + edition + "）";
+    if (isFinished(item)) item.finishedLabel = version.isRejected ? "没譜面" : "進捗100%";
+    if (version.miniView?.available && version.miniView.url === "/api/versions/" + encodeURIComponent(version.id) + "/mini-view") {
+      source.dataset.miniviewUrl = new URL(version.miniView.url, catalog.apiBase).href;
+    }
+    const panel = node("div", "rc-inline");
+    panel.id = "search-details-" + version.id;
+    source.append(...group.childNodes);
+    try {
+      const favorite = window.BmsSearchFavorites?.create(version, model);
+      if (favorite) source.append(favorite);
+      const row = makeRow(item, group, panel, () => showPostDetail([item], item, null, panel));
+      // Keep the comment controls in the document so replies made from the menu
+      // also update the collapsed version's count and latest comment.
+      showPostDetail([item], item, null, panel);
+      item.liveControls = panel;
+      group.replaceChildren(row, panel);
+      group.classList.add("rc-entry");
+      group.setAttribute("aria-label", item.label);
+    } catch (error) {
+      group.replaceChildren(...source.childNodes);
+      throw error;
     }
   }
 
   function mount() {
-    const recent = document.getElementById("chartList");
+    const catalog = document.getElementById("compactVersionList");
+    const recent = catalog || document.getElementById("chartList");
     const columns = document.getElementById("recentColumns");
     const dialog = document.getElementById("recentDetails");
-    if (!recent || !columns || !dialog || !window.BmsChartRenderPipeline) return;
+    if (!recent || !columns || !dialog || (!catalog && !window.BmsChartRenderPipeline)) return;
     const picker = document.getElementById("recentIrPicker");
     if (picker) window.BmsRecentIr?.mount(picker);
     const slot = document.getElementById("selectedChartCardSlot");
     window.revealRecentVersionRow = (target, versionId, message) => {
       const current = selectedRows.get(target.querySelector(":scope > .rc-entry"));
-      return current?.id === versionId ? current.reveal(message) : null;
+      return current?.item.version.id === versionId ? current.reveal(message) : null;
     };
     dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
     dialog.addEventListener("close", () => {
@@ -1009,6 +1060,7 @@
         if (slot) {
           fitComments(slot);
           fitSelectedTitle(slot);
+          slot.querySelectorAll(".rc-choice[aria-selected=true]").forEach(revealChoice);
         }
         document.querySelectorAll("canvas.rc-density").forEach(draw);
       });
@@ -1016,6 +1068,19 @@
     window.addEventListener("resize", redraw);
     window.addEventListener("bms:themechange", redraw);
     window.addEventListener("pageshow", redraw);
+    if (catalog) {
+      window.BmsSearchRows = {
+        render: renderSearchHit,
+        refresh() {
+          columns.hidden = !catalog.querySelector(".rc-entry");
+          if (picker) picker.hidden = columns.hidden || !window.BmsRecentIr;
+          closeDetachedDialog();
+          window.scheduleChartMiniViewMount?.(catalog);
+          redraw();
+        }
+      };
+      return;
+    }
     const filter = document.getElementById("recentCompletionFilter");
     const notice = document.getElementById("recentCompletionNotice");
     const counter = document.getElementById("recentCount");

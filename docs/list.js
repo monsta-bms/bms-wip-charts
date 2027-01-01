@@ -26,6 +26,7 @@
   const dateError = document.getElementById("compactDateError");
   const dateShortcuts = document.getElementById("compactDateShortcuts");
   const dateHeading = document.getElementById("compactDateHeading");
+  const fallbackHeading = document.getElementById("compactFallbackHeading");
   const favoriteOnlyInput = document.getElementById("compactFavoriteOnly");
   const activeFilters = document.getElementById("compactActiveFilters");
   const summary = document.getElementById("compactListSummary");
@@ -538,6 +539,24 @@
       } else {
         comment.textContent = fullComment || `—`;
       }
+      // A cached response from the earlier API still has valid legacy actions.
+      if (!window.BmsSearchRows || !Object.hasOwn(item, "progressPreview")) return;
+      const version = {
+        ...item, id: item.versionId, displayVersion: item.versionLabel,
+        comment: fullComment
+      };
+      const model = buildSharedVersionUiModel(version, { hasProgressMap: true });
+      if (!model?.canShowActions) return;
+      try {
+        window.BmsSearchRows.render(row, version, model, {
+          apiBase: API_BASE_URL, buildModel: buildSharedVersionUiModel, date: parseCreatedAt(item.createdAt)
+        });
+      } catch (error) {
+        // Keep the original links, controls and status if an optional preview is malformed.
+        console.warn("[compact-version-list/preview] could not enhance version", {
+          versionId: version.id, reason: error.name
+        });
+      }
     });
   }
 
@@ -549,7 +568,7 @@
   function getEmptyMessage() {
     if (state.favoriteOnly) {
       if (state.favoriteIdCount === 0) {
-        return "お気に入りはありません。投稿一覧で曲名を開き、版の横の☆を押すと、このブラウザに保存できます。";
+        return "お気に入りはありません。曲名を押して詳細を開き、「☆ お気に入り」を押すとこのブラウザに保存できます。";
       }
       if (state.query || state.status !== "all" || state.dateFrom || state.dateTo) {
         return "条件に一致する公開中のお気に入りはありません。";
@@ -731,6 +750,10 @@
     dateFromInput.value = state.draftDateFrom;
     dateToInput.value = state.draftDateTo;
     dateHeading.textContent = state.sort === "updated" ? "更新日" : "投稿日";
+    if (fallbackHeading) {
+      fallbackHeading.hidden = !state.items.length || list.getElementsByClassName("rc-entry").length > 0;
+      fallbackHeading.firstElementChild.textContent = dateHeading.textContent;
+    }
     favoriteOnlyInput.checked = state.favoriteOnly;
     dateError.textContent = state.dateError;
     dateError.hidden = !state.dateError;
@@ -749,6 +772,7 @@
   function renderCurrent() {
     list.setAttribute("aria-busy", state.loading ? "true" : "false");
     list.classList.toggle("is-stale", Boolean(state.errorCode && state.items.length > 0));
+    window.BmsSearchProgress?.clear();
     if (state.loading && state.items.length === 0) {
       list.innerHTML = '<p class="compact-list-state">読み込み中...</p>';
     } else if (state.items.length === 0) {
@@ -762,6 +786,7 @@
       applyCommentText();
       refreshRelativeTimeBadges();
     }
+    window.BmsSearchRows?.refresh();
     if (state.errorCode) retryButton.before(feedback);
     else list.after(feedback);
     retryButton.hidden = !state.errorCode;
@@ -789,7 +814,7 @@
   function buildRequest(favoriteVersionIds) {
     if (state.favoriteOnly) {
       return {
-        url: `${API_BASE_URL}/api/versions/query`,
+        url: `${API_BASE_URL}/api/versions/query?preview=1`,
         init: {
           method: "POST",
           headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -806,8 +831,8 @@
         }
       };
     }
-
     const params = new URLSearchParams({
+      preview: "1",
       sort: state.sort,
       status: state.status,
       page: String(state.page),
@@ -1110,11 +1135,19 @@
     loadVersions();
   });
 
-  window.addEventListener("storage", (event) => {
-    if (event.key === FAVORITES_STORAGE_KEY && state.favoriteOnly) {
+  function refreshFavorites() {
+    if (state.favoriteOnly) {
       state.page = 1;
       updateLocation({ replace: true });
       loadVersions();
+    } else {
+      window.BmsSearchFavorites?.refresh();
+    }
+  }
+  list.addEventListener("bms:favorite-change", refreshFavorites);
+  window.addEventListener("storage", (event) => {
+    if (event.key === FAVORITES_STORAGE_KEY || event.key === null) {
+      refreshFavorites();
     }
   });
 
@@ -1137,7 +1170,7 @@
       .find((item) => item.dataset.versionId === returnVersion);
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     if (row) {
-      row.querySelector(".compact-detail-link")?.focus({ preventScroll: true });
+      row.querySelector(".rc-title, .compact-detail-link")?.focus({ preventScroll: true });
       row.scrollIntoView({ block: "center", behavior: "instant" });
     } else {
       setFeedback("元の版がこのページに見つかりません。現在の検索結果を表示しています。");

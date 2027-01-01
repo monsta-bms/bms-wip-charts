@@ -1,11 +1,11 @@
 (() => {
   "use strict";
 
-  const section = document.querySelector("#selectedChartSection");
-  const status = document.querySelector("#selectedChartStatus");
-  const retryButton = document.querySelector("#selectedChartRetry");
-  const cardSlot = document.querySelector("#selectedChartCardSlot");
-  const backLink = document.querySelector("#selectedChartBackLink");
+  const section = document.getElementById("selectedChartSection");
+  const status = document.getElementById("selectedChartStatus");
+  const retryButton = document.getElementById("selectedChartRetry");
+  const cardSlot = document.getElementById("selectedChartCardSlot");
+  const backLink = document.getElementById("selectedChartBackLink");
 
   if (!section || !status || !retryButton || !cardSlot || !backLink
     || typeof window.BmsChartRenderPipeline?.renderInto !== "function") {
@@ -134,7 +134,7 @@
     url.searchParams.set("chartId", selection.chartId);
     url.searchParams.set("versionId", selection.versionId);
     url.searchParams.delete("appendVersionId");
-    url.hash = "list";
+    url.hash = appending ? "post" : "list";
     const method = historyMode === "push" ? "pushState" : "replaceState";
     window.history[method]({ chartId: selection.chartId, versionId: selection.versionId, sourceList }, "", url);
     updateBackLink();
@@ -194,7 +194,12 @@
     if (appending || window.location.hash.toLowerCase() === "#post" || document.querySelector(".submit-panel.is-append-mode")) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const summary = row.matches(".recent-summary");
-    const anchor = summary && !row.classList.contains("rc-show-song") ? section : row;
+    // Keep the version selector on screen along with the linked score, even on a phone.
+    const picker = row.closest(".rc-picker");
+    const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const fitsPicker = picker && row.getBoundingClientRect().bottom - picker.getBoundingClientRect().top
+      + header <= document.documentElement.clientHeight;
+    const anchor = summary && !row.classList.contains("rc-show-song") ? section : fitsPicker ? picker : row;
     anchor.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: summary ? "start" : "center" });
     row.focus({ preventScroll: true });
   }
@@ -409,7 +414,20 @@
     return loadDetail({ managementRefresh: true });
   }
 
+  function selectVersion(chartId, versionId) {
+    if (!detailReady || selection.chartId !== chartId || !isValidId(versionId)) return false;
+    if (versionId === selection.versionId) return true;
+    if (!Array.from(cardSlot.querySelectorAll(".rc-choice-select option")).some(option => option.value === versionId)) return false;
+    selection = { ...selection, versionId };
+    successMessage = "";
+    shouldFocusTarget = false;
+    setStatus("");
+    updateDetailUrl("replace");
+    return true;
+  }
+
   window.BmsChartDetail = {
+    selectVersion,
     getSelection: () => ({
       chartId: detailRequested ? selection.chartId : "",
       versionId: detailRequested ? selection.versionId : ""
