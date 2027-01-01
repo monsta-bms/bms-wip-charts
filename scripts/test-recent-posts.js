@@ -101,6 +101,63 @@ test("completion is available for a visible rejected chart or a visible 100% cha
   assert.equal(posts.isFinished(item({ progress: null })), false);
 });
 
+test("the bundle and the filled DL button require the same available, public, finished version", () => {
+  const eligible = overrides => posts.greenDownload({ model: build({ ...active, progress: 100, ...overrides }) });
+  assert.equal(eligible({}), true);
+  assert.equal(eligible({ isRejected: true, progress: 29 }), true);
+  for (const flags of [{ progress: 99 }, { progress: 70, completed: true }, { downloadBlocked: true },
+    { downloadAvailable: false }, { withdrawalDownloadBlocked: true }, { hidden: true }, { publicActionsHidden: true },
+    { publicDataRedacted: true }, { file: null }, { file: { downloadUrl: "https://other.invalid/api/files/x" } }]) {
+    assert.equal(eligible(flags), false, JSON.stringify(flags));
+  }
+});
+
+function zipHelper() {
+  const window = { zip: require("../docs/vendor/zip.min.js") };
+  vm.runInNewContext(readFileSync(join(__dirname, "../docs/zip-bms-reader.js"), "utf8"),
+    { document: { baseURI: "https://example.org/" }, window, URL, Blob, crypto: webcrypto });
+  return { helper: window.BmsZipReader, lib: window.zip };
+}
+
+test("bundle flattens ZIP uploads, prevents file collisions, and keeps binary score bytes intact", async () => {
+  const { helper, lib } = zipHelper();
+  const score = new Uint8Array([35, 84, 73, 84, 76, 69, 32, 0x82, 0xa0, 13, 10]);
+  const writer = new lib.ZipWriter(new lib.BlobWriter(), { useWebWorkers: false, level: 0 });
+  await writer.add("nested/同名.bms", new lib.Uint8ArrayReader(score));
+  await writer.add("nested/readme.txt", new lib.TextReader("not a score"));
+  const zipped = await writer.close();
+  const files = [];
+  for (const name of ["同名.bms", "nested.ZIP", "../CON:*?.bme", "別名.bml"]) {
+    const blob = name.endsWith("ZIP") ? zipped : new Blob([score]);
+    files.push({ name, blob, size: blob.size, sha256: hash(Buffer.from(await blob.arrayBuffer())) });
+  }
+  const output = await helper.createChartArchive("テスト", files, file => file.blob);
+  assert.equal(output.name, "テスト_完成版_4譜面.zip");
+  const reader = new lib.ZipReader(new lib.BlobReader(output.blob), { useWebWorkers: false });
+  try {
+    const entries = await reader.getEntries();
+    assert.deepEqual(entries.map(e => e.filename), ["01_同名.bms", "02_同名.bms", "03_CON___.bme", "04_別名.bml"]);
+    for (const entry of entries) {
+      assert.deepEqual(await entry.getData(new lib.Uint8ArrayWriter(), { checkSignature: true }), score);
+    }
+  } finally {
+    await reader.close();
+  }
+});
+
+test("no archive on missing, oversized, changed, invalid or partially downloaded files", async () => {
+  const { helper } = zipHelper();
+  const blob = new Blob(["a"]);
+  const file = { name: "1.bms", size: 1, sha256: hash("a") };
+  const make = (files, read = () => blob) => helper.createChartArchive("test", files, read);
+  await assert.rejects(make([]), { code: "ZIP_EMPTY" });
+  await assert.rejects(make([{ ...file, size: 2 ** 21 + 1 }]), { code: "ZIP_METADATA" });
+  await assert.rejects(make([file, { ...file, size: 2 }]), { code: "ZIP_SIZE" });
+  await assert.rejects(make([file, { ...file, sha256: hash("b") }]), { code: "ZIP_MISMATCH" });
+  await assert.rejects(make([{ ...file, name: "score.txt" }]), { code: "ZIP_INVALID_SCORE" });
+  await assert.rejects(make([file, file], (_, index) => { if (index) throw new Error("offline"); return blob; }), /offline/);
+});
+
 test("tree lines span later siblings only, and never imply a parent that is missing or shown out of order", () => {
   const root = {}, a = { parent: root }, b = { parent: root }, c = { parent: a }, d = { parent: a };
   const deeper = { parent: c };

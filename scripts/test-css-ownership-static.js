@@ -229,13 +229,13 @@ check("changed public UI, comment, and progress assets use their release cache k
     assert.match(html, /\.\/version-management-ui\.js\?v=recycle-ui-20261230/);
   }
   assert.ok(sources.index.includes("./turnstile-controller.js?v=public-ui-refinement-patch-02"));
-  for (const file of ["post-form-review-ui.js", "post-form-error-ui.js", "chart-metadata-extract.js", "zip-bms-reader.js", "tree-progress-polish.css"]) {
+  for (const file of ["post-form-review-ui.js", "post-form-error-ui.js", "chart-metadata-extract.js", "tree-progress-polish.css"]) {
     assert.ok(sources.index.includes("./" + file + "?v=recycle-ui-20261230"), file);
   }
-  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 15);
+  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 14);
   assert.match(sources.index, /\.\/post-form-ui\.js\?v=post-start-20261230/);
-  for (const file of ["recent-posts.css", "recent-posts.js"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=unified-pages-20261231"), file);
+  for (const file of ["recent-posts.css", "recent-posts.js", "zip-bms-reader.js"]) {
+    assert.ok(sources.index.includes("./" + file + "?v=recent-versions-20270101"), file);
   }
   assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 5);
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 1);
@@ -612,7 +612,7 @@ check("reviewed production JavaScript set includes recent posts, IR and ZIP reso
   assert.equal(productionJsFiles.length, 38);
   assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
   assert.equal(sha256(sources.progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
-  assert.equal(sha256(productionJsAggregate), "3868addd46e9409ac792bf28d91c789db2527fc07e8dd5bcbb09f5c627c6322a");
+  assert.equal(sha256(productionJsAggregate), "386e406f2f703f23d8926fe882935e0ec54cac8016e6f6b938e32b161d7b55ef");
 });
 
 check("all known CSS issues are documented as resolved", () => {
