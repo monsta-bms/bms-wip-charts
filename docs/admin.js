@@ -189,7 +189,7 @@
     const requestCell = createElement("div", "admin-cell");
     requestCell.append(
       createElement("p", "admin-primary", formatDateTime(item.createdAt)),
-      createElement("p", "admin-secondary", `申請ID: ${item.requestId}`)
+      createElement("p", "admin-secondary", `申請ID　${item.requestId}`)
     );
     const message = createElement("p", "admin-message", item.message || "理由なし");
     message.title = item.message || "理由なし";
@@ -198,18 +198,18 @@
     const versionCell = createElement("div", "admin-cell");
     versionCell.append(
       createElement("p", "admin-primary", `${item.songTitle} / ${item.chartName}`),
-      createElement("p", "admin-secondary", `版 ${item.versionLabel} · ${item.author} · progress ${item.progress}%`),
-      createElement("p", "admin-secondary", `version作成: ${formatDateTime(item.versionCreatedAt)}`)
+      createElement("p", "admin-secondary", `${window.BmsVersionUiModel.formatVersionLabel(item)} · ${item.author} · 進捗 ${item.progress}%`),
+      createElement("p", "admin-secondary", `投稿日　${formatDateTime(item.versionCreatedAt)}`)
     );
 
     const stateCell = createElement("div", "admin-cell");
     const stateList = createElement("p", "admin-state-list");
     addState(
       stateList,
-      `公開中の子 ${visibleChildVersionCount}`,
+      `公開中の更新版 ${visibleChildVersionCount}件`,
       visibleChildVersionCount > 0 ? "is-warning" : ""
     );
-    addState(stateList, `履歴上の子 ${totalChildVersionCount}`);
+    addState(stateList, `履歴上の更新版 ${totalChildVersionCount}件`);
     if (item.isHidden) {
       addState(stateList, "非表示済み", "is-hidden");
     }
@@ -221,7 +221,7 @@
     }
     stateCell.append(stateList);
     if (item.downloadBlockReason) {
-      stateCell.append(createElement("p", "admin-secondary", `理由: ${item.downloadBlockReason}`));
+      stateCell.append(createElement("p", "admin-secondary", `DL停止理由　${item.downloadBlockReason}`));
     }
 
     const actionCell = createElement("div", "admin-actions");
@@ -229,8 +229,8 @@
     approveButton.type = "button";
     approveButton.disabled = !item.canApprove;
     approveButton.title = item.canApprove
-      ? "削除申請を承認してversionを論理非表示にする"
-      : "派生versionがあるため承認できません";
+      ? "削除申請を承認して対象の版を非表示にする"
+      : "更新版があるため承認できません";
     approveButton.addEventListener("click", () => openDecision(item, "approve"));
     const rejectButton = createElement("button", "admin-reject-button", "却下");
     rejectButton.type = "button";
@@ -244,7 +244,7 @@
   function renderList() {
     listElement.replaceChildren();
     if (state.items.length === 0) {
-      listElement.append(createElement("p", "admin-empty", "pending削除申請はありません。"));
+      listElement.append(createElement("p", "admin-empty", "承認待ちの削除申請はありません。"));
     } else {
       state.items.forEach((item) => listElement.append(buildRequestRow(item)));
     }
@@ -257,7 +257,7 @@
 
   async function loadRequests() {
     if (!state.token) {
-      setStatus("ADMIN_TOKENを入力してください。", "error");
+      setStatus("管理トークンを入力してください。", "error");
       return;
     }
     setLoading(true);
@@ -269,12 +269,12 @@
       state.items = Array.isArray(body?.items) ? body.items : [];
       state.total = Number(body?.total || 0);
       renderList();
-      setStatus(`pending削除申請を${state.items.length}件読み込みました。`, "success");
+      setStatus(`承認待ちの削除申請を${state.items.length}件読み込みました。`, "success");
     } catch (error) {
       const code = error?.code || "REQUEST_FAILED";
       const message = error?.message || "削除申請一覧の取得に失敗しました。";
       const detail = error?.detail || "通信状態を確認してください。";
-      setStatus(`${message}\ncode: ${code}\n${detail}`, "error");
+      setStatus(`${message}\nエラーコード　${code}\n${detail}`, "error");
       if (code === "ADMIN_AUTH_REQUIRED") {
         state.token = "";
       }
@@ -288,32 +288,32 @@
     const requestCell = createElement("div", "admin-cell");
     requestCell.append(
       createElement("p", "admin-primary", formatDateTime(item.requestedAt)),
-      createElement("p", "admin-secondary", `申請ID: ${item.withdrawalId}`),
+      createElement("p", "admin-secondary", `申請ID　${item.withdrawalId}`),
       createElement("p", "admin-secondary", item.status === "pending" ? "管理者確認待ち" : String(item.status || "状態不明"))
     );
 
     const versionCell = createElement("div", "admin-cell");
     versionCell.append(
       createElement("p", "admin-primary", `${item.songTitle} / ${item.chartName}`),
-      createElement("p", "admin-secondary", `版 ${item.versionLabel} / ${item.versionId}`)
+      createElement("p", "admin-secondary", `${window.BmsVersionUiModel.formatVersionLabel(item)} / ${item.versionId}`)
     );
 
     const reasonCell = createElement("div", "admin-cell");
     reasonCell.append(
       createElement("p", "admin-primary", item.reason || "理由なし"),
-      createElement("p", "admin-secondary", `処理区分: ${item.handlingMode}`)
+      createElement("p", "admin-secondary", `処理区分　${item.handlingMode === "manual_review" ? "管理者確認" : item.handlingMode}`)
     );
 
     const dependencyCell = createElement("div", "admin-cell");
     const dependencyList = createElement("p", "admin-state-list");
     addState(
       dependencyList,
-      item.hasDependencies ? "派生版・参照あり" : "依存なし",
+      item.hasDependencies ? "更新版・参照あり" : "更新版・参照なし",
       item.hasDependencies ? "is-warning" : ""
     );
     dependencyCell.append(
       dependencyList,
-      createElement("p", "admin-secondary", `直接子 ${Number(item.directChildCount || 0)}件`),
+      createElement("p", "admin-secondary", `この版からの更新版 ${Number(item.directChildCount || 0)}件`),
       createElement("p", "admin-secondary", `折り畳み参照 ${Number(item.collapsedReferenceCount || 0)}件`),
       createElement("p", "admin-secondary", `旧削除申請 ${Number(item.legacyDeleteRequestCount || 0)}件`)
     );
@@ -348,7 +348,7 @@
       renderWithdrawalList();
     } catch (error) {
       const code = error?.code || "REQUEST_FAILED";
-      setStatus(`${error?.message || "取り下げ申請一覧の取得に失敗しました。"}\ncode: ${code}`, "error");
+      setStatus(`${error?.message || "取り下げ申請一覧の取得に失敗しました。"}\nエラーコード　${code}`, "error");
       if (code === "ADMIN_AUTH_REQUIRED") state.token = "";
     } finally {
       setWithdrawalLoading(false);
@@ -357,17 +357,17 @@
 
   function openDecision(item, decision) {
     if (decision === "approve" && !item.canApprove) {
-      setStatus("派生versionがある申請は承認できません。却下は可能です。", "error");
+      setStatus("更新版がある申請は承認できません。却下は可能です。", "error");
       return;
     }
     state.selected = item;
     state.decision = decision;
     dialog.classList.toggle("is-rejecting", decision === "reject");
-    decisionType.textContent = decision === "approve" ? "APPROVE" : "REJECT";
+    decisionType.textContent = decision === "approve" ? "非表示の確認" : "却下理由の確認";
     decisionTitle.textContent = decision === "approve" ? "削除申請を承認" : "削除申請を却下";
     decisionSong.textContent = item.songTitle;
     decisionChart.textContent = item.chartName;
-    decisionVersion.textContent = `${item.versionLabel} / ${item.versionId}`;
+    decisionVersion.textContent = `${window.BmsVersionUiModel.formatVersionLabel(item)} / ${item.versionId}`;
     const visibleChildVersionCount = Number(
       item.visibleChildVersionCount ?? item.childVersionCount ?? 0
     );
@@ -378,8 +378,8 @@
     decisionNote.value = "";
     decisionNote.required = decision === "reject";
     decisionHint.textContent = decision === "approve"
-      ? "承認するとversionを論理非表示にします。R2ファイルと進捗画像は削除しません。"
-      : "却下理由の管理メモは必須です。delete_requested由来のDL制限だけを解除します。";
+      ? "承認すると対象の版が非表示になります。R2の譜面ファイルと進捗画像は残ります。"
+      : "管理メモに却下理由を入力してください。削除申請によるDL制限だけを解除します。";
     decisionSubmit.textContent = decision === "approve" ? "承認する" : "却下する";
     decisionMessage.textContent = "";
     decisionMessage.hidden = true;
@@ -431,12 +431,12 @@
       closeDecision();
       await loadRequests();
       setStatus(
-        `${actionLabel}しました。requestId: ${body.requestId}\noutcome: ${body.outcome}`,
+        `${actionLabel}しました。申請ID　${body.requestId}\n処理結果　${body.outcome}`,
         "success"
       );
     } catch (error) {
       const code = error?.code || "REQUEST_FAILED";
-      decisionMessage.textContent = `${error?.message || "処理に失敗しました。"}\ncode: ${code}\n${error?.detail || ""}`;
+      decisionMessage.textContent = `${error?.message || "処理に失敗しました。"}\nエラーコード　${code}\n${error?.detail || ""}`;
       decisionMessage.hidden = false;
       if (code === "DELETE_REQUEST_HAS_DESCENDANTS" && state.selected) {
         state.selected.canApprove = false;
@@ -467,23 +467,23 @@
     const versionCell = createElement("div", "admin-cell");
     versionCell.append(
       createElement("p", "admin-primary", `${item.songTitle} / ${item.chartName}`),
-      createElement("p", "admin-secondary", `版 ${item.versionLabel} · ${item.author}`),
-      createElement("p", "admin-secondary", `versionId: ${item.versionId}`)
+      createElement("p", "admin-secondary", `${window.BmsVersionUiModel.formatVersionLabel(item)} · ${item.author}`),
+      createElement("p", "admin-secondary", `版ID　${item.versionId}`)
     );
 
     const hiddenCell = createElement("div", "admin-cell");
     hiddenCell.append(
       createElement("p", "admin-primary", item.hiddenReason || "理由不明"),
-      createElement("p", "admin-secondary", `非表示: ${formatDateTime(item.hiddenAt)}`),
-      createElement("p", "admin-secondary", `経過: ${Number(item.ageDays)}日`)
+      createElement("p", "admin-secondary", `非表示日時　${formatDateTime(item.hiddenAt)}`),
+      createElement("p", "admin-secondary", `経過　${Number(item.ageDays)}日`)
     );
 
     const fileCell = createElement("div", "admin-cell");
     fileCell.append(
       createElement("p", "admin-primary", item.fileName || "ファイル名不明"),
-      createElement("p", "admin-secondary", `${formatFileSize(item.fileSize)} · R2 key ${item.hasR2Key ? "登録あり" : "なし"}`),
-      createElement("p", "admin-cleanup-sha", `SHA-256: ${item.fileSha256 || "不明"}`),
-      createElement("p", "admin-secondary", `file_deleted_at: ${item.fileDeletedAt || "未設定"}`)
+      createElement("p", "admin-secondary", `${formatFileSize(item.fileSize)} · R2キー ${item.hasR2Key ? "登録あり" : "なし"}`),
+      createElement("p", "admin-cleanup-sha", `SHA-256　${item.fileSha256 || "不明"}`),
+      createElement("p", "admin-secondary", `ファイル削除日時　${item.fileDeletedAt || "未設定"}`)
     );
 
     const actionCell = createElement("div", "admin-cleanup-action");
@@ -492,10 +492,10 @@
     confirmation.placeholder = "DELETE_R2_FILE";
     confirmation.autocomplete = "off";
     confirmation.setAttribute("aria-label", `${item.versionId} の削除確認文字列`);
-    const deleteButton = createElement("button", "admin-cleanup-delete-button", "譜面ファイル削除");
+    const deleteButton = createElement("button", "admin-cleanup-delete-button", "譜面ファイルを削除");
     deleteButton.type = "button";
     deleteButton.disabled = true;
-    deleteButton.title = "譜面R2ファイルだけを削除します。progressImageは保持されます。";
+    deleteButton.title = "R2の譜面ファイルだけを削除します。進捗画像は残ります。";
     confirmation.addEventListener("input", () => {
       deleteButton.disabled = state.cleanupLoading || confirmation.value !== "DELETE_R2_FILE";
     });
@@ -503,7 +503,7 @@
       await deleteCleanupCandidate(item, confirmation.value, deleteButton, confirmation);
     });
     actionCell.append(
-      createElement("p", "admin-cleanup-preserve-note", "progressImageは保持"),
+      createElement("p", "admin-cleanup-preserve-note", "進捗画像は残ります"),
       confirmation,
       deleteButton
     );
@@ -515,12 +515,12 @@
   function renderCleanupList() {
     cleanupList.replaceChildren();
     if (state.cleanupItems.length === 0) {
-      cleanupList.append(createElement("p", "admin-empty", "cleanup候補はありません。"));
+      cleanupList.append(createElement("p", "admin-empty", "削除候補はありません。"));
     } else {
       state.cleanupItems.forEach((item) => cleanupList.append(buildCleanupRow(item)));
     }
     const pageCount = Math.max(1, Math.ceil(state.cleanupTotal / pageSize));
-    cleanupSummary.textContent = `${state.cleanupTotal}件 · hidden_atから${Number(cleanupOlderThanDays.value)}日以上 · progressImageは保持`;
+    cleanupSummary.textContent = `${state.cleanupTotal}件 · 非表示から${Number(cleanupOlderThanDays.value)}日以上 · 進捗画像は残ります`;
     cleanupPageStatus.textContent = `${state.cleanupPage} / ${pageCount}`;
     cleanupPreviousButton.disabled = state.cleanupLoading || state.cleanupPage <= 1;
     cleanupNextButton.disabled = state.cleanupLoading || state.cleanupPage >= pageCount;
@@ -535,7 +535,7 @@
 
   async function loadCleanupCandidates() {
     if (!state.token) {
-      setStatus("ADMIN_TOKENを入力してください。", "error");
+      setStatus("管理トークンを入力してください。", "error");
       return;
     }
     const olderThanDays = getCleanupAgeDays();
@@ -548,11 +548,11 @@
       state.cleanupItems = Array.isArray(body?.items) ? body.items : [];
       state.cleanupTotal = Number(body?.total || 0);
       renderCleanupList();
-      setStatus(`R2 cleanup候補を${state.cleanupItems.length}件読み込みました。`, "success");
+      setStatus(`譜面ファイルの削除候補を${state.cleanupItems.length}件読み込みました。`, "success");
     } catch (error) {
       const code = error?.code || "REQUEST_FAILED";
       setStatus(
-        `${error?.message || "R2 cleanup候補の取得に失敗しました。"}\ncode: ${code}\n${error?.detail || ""}`,
+        `${error?.message || "譜面ファイルの削除候補の取得に失敗しました。"}\nエラーコード　${code}\n${error?.detail || ""}`,
         "error"
       );
       if (code === "ADMIN_AUTH_REQUIRED") {
@@ -585,13 +585,13 @@
       state.cleanupPage = 1;
       await loadCleanupCandidates();
       setStatus(
-        `譜面ファイルcleanupを記録しました。\nversionId: ${body.versionId}\noutcome: ${body.outcome}\nprogressImage: 保持`,
+        `譜面ファイルの削除処理を記録しました。\n版ID　${body.versionId}\n処理結果　${body.outcome}\n進捗画像は残ります。`,
         "success"
       );
     } catch (error) {
       const code = error?.code || "REQUEST_FAILED";
       setStatus(
-        `${error?.message || "譜面ファイルcleanupに失敗しました。"}\ncode: ${code}\n${error?.detail || ""}`,
+        `${error?.message || "譜面ファイルの削除処理に失敗しました。"}\nエラーコード　${code}\n${error?.detail || ""}`,
         "error"
       );
       input.disabled = false;

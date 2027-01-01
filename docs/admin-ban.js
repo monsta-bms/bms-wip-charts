@@ -36,6 +36,15 @@
     return;
   }
 
+  const banTypeLabels = {
+    ip_hash: "IPハッシュ",
+    ua_hash: "UAハッシュ",
+    file_sha256: "ファイルのSHA-256"
+  };
+  const banStateLabels = new Map(Array.from(banState.options, option => [option.value, option.textContent]));
+  const actionLabels = { create_chart: "新規投稿", append_version: "追記" };
+  const resultLabels = { accepted: "受理", rejected: "拒否" };
+
   const state = {
     logPage: 1,
     logTotal: 0,
@@ -58,7 +67,7 @@
 
   function request(path, options) {
     if (typeof window.adminApiRequest !== "function") {
-      return Promise.reject({ code: "ADMIN_AUTH_REQUIRED", message: "ADMIN_TOKENで認証してください。" });
+      return Promise.reject({ code: "ADMIN_AUTH_REQUIRED", message: "管理トークンで認証してください。" });
     }
     return window.adminApiRequest(path, options);
   }
@@ -113,7 +122,7 @@
     state.selectedLog = item;
     state.selectedTargetType = targetType;
     createSource.textContent = item.postLogId;
-    createTarget.textContent = targetType === "ip_hash" ? "IP hash" : "file SHA-256";
+    createTarget.textContent = banTypeLabels[targetType] || targetType;
     createHash.textContent = targetType === "ip_hash" ? item.ipHashShort : item.fileSha256Short;
     createWarning.textContent = targetType === "ip_hash"
       ? "共有回線を利用する別ユーザーも投稿できなくなる可能性があります。"
@@ -128,10 +137,13 @@
   function buildLogRow(item) {
     const row = element("article", "admin-ban-log-row");
     const eventCell = element("div", "admin-cell");
+    const eventSummary = element("p", "admin-secondary",
+      `${actionLabels[item.action] || item.action} / ${resultLabels[item.result] || item.result}`);
+    eventSummary.title = `${item.action} / ${item.result}`;
     eventCell.append(
       element("p", "admin-primary", formatDate(item.createdAt)),
-      element("p", "admin-secondary", `${item.action} / ${item.result}`),
-      element("p", "admin-secondary", item.errorCode || "errorなし")
+      eventSummary,
+      element("p", "admin-secondary", item.errorCode || "エラーなし")
     );
     const targetCell = element("div", "admin-cell");
     targetCell.append(
@@ -140,24 +152,24 @@
     );
     const hashCell = element("div", "admin-cell admin-hash-list");
     hashCell.append(
-      element("p", "admin-secondary", `IP: ${item.ipHashShort || "なし"}`),
-      element("p", "admin-secondary", `UA: ${item.uaHashShort || "なし"}`),
-      element("p", "admin-secondary", `file: ${item.fileSha256Short || "なし"}`)
+      element("p", "admin-secondary", `IP　${item.ipHashShort || "なし"}`),
+      element("p", "admin-secondary", `UA　${item.uaHashShort || "なし"}`),
+      element("p", "admin-secondary", `ファイル　${item.fileSha256Short || "なし"}`)
     );
     const actionCell = element("div", "admin-ban-actions");
     const ipButton = element("button", "secondary-button", "IPをBAN");
     ipButton.type = "button";
     ipButton.disabled = !item.canBanIp;
     ipButton.title = item.canBanIp
-      ? "この投稿ログのIP hashをBAN"
-      : "IP hashがないか、unknown由来のためBANできません";
+      ? "この投稿ログのIPハッシュをBAN"
+      : "IPハッシュの記録がないか、IPが不明なためBANできません";
     ipButton.addEventListener("click", () => openCreateDialog(item, "ip_hash"));
     const fileButton = element("button", "secondary-button", "ファイルをBAN");
     fileButton.type = "button";
     fileButton.disabled = !item.hasFileSha256;
     fileButton.title = item.hasFileSha256
-      ? "この投稿ログのfile SHA-256をBAN"
-      : "file SHA-256が記録されていません";
+      ? "この投稿ログのファイルのSHA-256をBAN"
+      : "ファイルのSHA-256が記録されていません";
     fileButton.addEventListener("click", () => openCreateDialog(item, "file_sha256"));
     actionCell.append(ipButton, fileButton);
     row.append(eventCell, targetCell, hashCell, actionCell);
@@ -189,7 +201,7 @@
 
   function openLiftDialog(item) {
     state.selectedBan = item;
-    liftTarget.textContent = `${item.banType} / ${item.banValueShort}`;
+    liftTarget.textContent = `${banTypeLabels[item.banType] || item.banType} / ${item.banValueShort}`;
     liftNote.value = "";
     liftMessage.hidden = true;
     showDialog(liftDialog);
@@ -200,19 +212,19 @@
     const row = element("article", "admin-ban-row");
     const targetCell = element("div", "admin-cell");
     targetCell.append(
-      element("p", "admin-primary", item.banType),
+      element("p", "admin-primary", banTypeLabels[item.banType] || item.banType),
       element("p", "admin-secondary admin-hash", item.banValueShort)
     );
     const reasonCell = element("div", "admin-cell");
     reasonCell.append(
       element("p", "admin-primary", item.reason),
-      element("p", "admin-secondary", `作成: ${formatDate(item.createdAt)}`),
-      element("p", "admin-secondary", `期限: ${item.expiredAt ? formatDate(item.expiredAt) : "無期限"}`)
+      element("p", "admin-secondary", `作成　${formatDate(item.createdAt)}`),
+      element("p", "admin-secondary", `期限　${item.expiredAt ? formatDate(item.expiredAt) : "無期限"}`)
     );
     const stateCell = element("div", "admin-cell");
     stateCell.append(
-      element("span", `admin-state is-ban-${item.state}`, item.state),
-      element("p", "admin-secondary", item.disabledAt ? `解除: ${formatDate(item.disabledAt)}` : "")
+      element("span", `admin-state is-ban-${item.state}`, banStateLabels.get(item.state) || item.state),
+      element("p", "admin-secondary", item.disabledAt ? `解除　${formatDate(item.disabledAt)}` : "")
     );
     const actionCell = element("div", "admin-ban-actions");
     const liftButton = element("button", "admin-ban-lift-button", "解除");
@@ -229,7 +241,7 @@
     if (!items.length) banList.append(element("p", "admin-empty", "該当するBANはありません。"));
     else items.forEach((item) => banList.append(buildBanRow(item)));
     const pages = Math.max(1, Math.ceil(state.banTotal / pageSize));
-    banSummary.textContent = `${banState.value}: ${state.banTotal}件`;
+    banSummary.textContent = `${banStateLabels.get(banState.value) || banState.value}　${state.banTotal}件`;
     banPageStatus.textContent = `${state.banPage} / ${pages}`;
     setBansLoading(false);
   }
@@ -271,7 +283,7 @@
       state.banPage = 1;
       await Promise.all([loadBans(), loadLogs()]);
     } catch (error) {
-      createMessage.textContent = `${error?.message || "BANを作成できませんでした。"}\ncode: ${error?.code || "REQUEST_FAILED"}`;
+      createMessage.textContent = `${error?.message || "BANを作成できませんでした。"}\nエラーコード　${error?.code || "REQUEST_FAILED"}`;
       createMessage.hidden = false;
     } finally {
       createSubmit.disabled = false;
@@ -296,7 +308,7 @@
       closeDialog(liftDialog);
       await loadBans();
     } catch (error) {
-      liftMessage.textContent = `${error?.message || "BANを解除できませんでした。"}\ncode: ${error?.code || "REQUEST_FAILED"}`;
+      liftMessage.textContent = `${error?.message || "BANを解除できませんでした。"}\nエラーコード　${error?.code || "REQUEST_FAILED"}`;
       liftMessage.hidden = false;
     } finally {
       liftSubmit.disabled = false;

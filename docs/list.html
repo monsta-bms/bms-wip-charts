@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="./theme-init.js?v=site-theme-14"></script>
+    <script src="./theme-init.js?v=rc-unified-20270101"></script>
     <title>投稿一覧 | リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-touchup-03-patch1">
-    <link rel="stylesheet" href="./site-header.css?v=unified-pages-20261231">
-  <link rel="stylesheet" href="./list.css?v=shared-scores-20270101">
+    <link rel="stylesheet" href="./site-header.css?v=rc-unified-20270101">
+  <link rel="stylesheet" href="./list.css?v=rc-unified-20270101">
   <link rel="stylesheet" href="./version-management-ui.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./theme.css?v=unified-pages-20261231">
+    <link rel="stylesheet" href="./theme.css?v=rc-unified-20270101">
   <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./chart-miniview.css?v=post-form-miniview-01">
-    <link rel="stylesheet" href="./recent-posts.css?v=shared-scores-20270101">
+    <link rel="stylesheet" href="./recent-posts.css?v=rc-unified-20270101">
   </head>
   <body id="top" class="recent-home rc-catalog">
     <div class="page-shell">
@@ -57,20 +57,21 @@
                   <legend class="visually-hidden">状態</legend>
                   <div class="rc-switch compact-radio-group compact-status-options">
                     <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="all"><span data-copy-key="list-status-all">すべて</span></label>
-                    <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="finished"><span>完成済み</span></label>
-                    <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="incomplete"><span data-copy-key="list-status-incomplete">制作途中（すべて）</span></label>
-                    <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="no_completed_tree"><span data-copy-key="list-status-no-completed-tree">完成版のない譜面</span></label>
+                    <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="finished"><span>完成版</span></label>
+                    <label class="compact-radio-choice"><input type="radio" name="compactStatusGroup" value="incomplete"><span data-copy-key="list-status-incomplete">制作途中</span></label>
+                    <label class="compact-radio-choice" title="通常の完成版がない曲の、制作途中の初版のみ表示"><input type="radio" name="compactStatusGroup" value="no_completed_tree" aria-describedby="noCompletedTreeHint"><span data-copy-key="list-status-no-completed-tree">完成版なし</span></label>
                   </div>
+                  <span id="noCompletedTreeHint" class="compact-status-hint" hidden>通常の完成版がない曲を対象に、制作途中の初版だけを表示します。</span>
                 </fieldset>
               </div>
 
               <div class="compact-filter-row compact-finished-subtypes" id="compactFinishedSubtypes" aria-hidden="true" hidden>
-                <span class="compact-filter-label" aria-hidden="true">完成済みの種類</span>
+                <span class="compact-filter-label" aria-hidden="true">完成版の種類</span>
                 <fieldset class="compact-filter-fieldset">
-                  <legend class="visually-hidden">完成済みの種類</legend>
+                  <legend class="visually-hidden">完成版の種類</legend>
                   <div class="rc-switch compact-radio-group compact-status-options">
-                    <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="finished"><span data-copy-key="list-status-finished">完成＋没譜面</span></label>
-                    <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="complete"><span data-copy-key="list-status-complete">通常完成</span></label>
+                    <label class="compact-radio-choice" title="通常の完成版と没譜面を表示"><input type="radio" name="compactFinishedStatus" value="finished" aria-label="すべて（没譜面を含む）"><span data-copy-key="list-status-finished">すべて</span></label>
+                    <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="complete"><span data-copy-key="list-status-complete">通常の完成版</span></label>
                     <label class="compact-radio-choice"><input type="radio" name="compactFinishedStatus" value="rejected"><span data-copy-key="list-status-rejected">没譜面</span></label>
                   </div>
                 </fieldset>
@@ -141,7 +142,7 @@
           <div class="compact-list-head" id="compactFallbackHeading" aria-hidden="true" hidden>
             <span class="list-heading-date">投稿日</span>
             <span class="list-heading-chart">譜面</span>
-            <span class="list-heading-meta">難易度・作者</span>
+            <span class="list-heading-meta">難易度・差分作者</span>
             <span class="list-heading-progress">進捗</span>
             <span class="list-heading-comment">コメント</span>
             <span class="list-heading-actions">操作</span>
@@ -159,7 +160,7 @@
     <dialog class="version-management-dialog" id="versionManagementDialog" aria-labelledby="versionManagementTitle">
       <form class="version-management-panel" id="versionManagementForm" novalidate>
         <div class="version-management-header">
-          <h2 id="versionManagementTitle">削除確認</h2>
+          <h2 id="versionManagementTitle">削除・取り下げ</h2>
           <button class="version-management-close" type="button" data-version-management-close aria-label="閉じる">×</button>
         </div>
 
@@ -167,7 +168,7 @@
           <div><dt>曲名</dt><dd id="versionManagementSongTitle">-</dd></div>
           <div><dt>差分名</dt><dd id="versionManagementChartName">-</dd></div>
           <div><dt>版</dt><dd id="versionManagementVersion">-</dd></div>
-          <div><dt>作者</dt><dd id="versionManagementAuthor">-</dd></div>
+          <div><dt>差分作者</dt><dd id="versionManagementAuthor">-</dd></div>
           <div><dt>状態</dt><dd id="versionManagementState">-</dd></div>
           <div><dt>投稿日時</dt><dd id="versionManagementCreatedAt">-</dd></div>
           <div><dt>処理予定</dt><dd id="versionManagementSchedule">-</dd></div>
@@ -187,7 +188,7 @@
           <label class="field version-withdrawal-reason" id="versionWithdrawalReasonField" hidden>
             <span class="field-label">取り下げ理由 <span class="required-mark">*</span></span>
             <textarea id="versionWithdrawalReason" rows="4" minlength="10" maxlength="500"></textarea>
-            <span class="field-help">管理者確認や、申請期間中に派生版・参照が追加された場合の判断に使用します。</span>
+            <span class="field-help">管理者確認や、申請期間中に更新版・参照が追加された場合の判断に使用します。</span>
           </label>
           <div class="version-management-buttons">
             <button class="version-withdrawal-action-button" id="versionWithdrawalActionButton" type="button" disabled>確認中…</button>
@@ -203,18 +204,18 @@
 
     <script src="./theme-controller.js?v=public-ui-refinement-01"></script>
     <script src="./site-header.js?v=unified-pages-20261231"></script>
-    <script src="./version-ui-model.js?v=public-ui-touchup-03-patch1"></script>
+    <script src="./version-ui-model.js?v=rc-unified-20270101"></script>
     <script src="./version-link-ui.js?v=public-ui-refinement-01"></script>
-  <script src="./version-action-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./version-comment-ui.js?v=recycle-ui-20261230"></script>
+  <script src="./version-action-ui.js?v=rc-unified-20270101"></script>
+    <script src="./version-comment-ui.js?v=rc-unified-20270101"></script>
     <script src="./progress-layer-colors.js?v=progress-layer-sequence-01"></script>
-    <script src="./progress-thumbnail-list.js?v=shared-scores-20270101"></script>
-    <script src="./chart-miniview.js?v=shared-scores-20270101"></script>
+    <script src="./progress-thumbnail-list.js?v=rc-unified-20270101"></script>
+    <script src="./chart-miniview.js?v=rc-unified-20270101"></script>
     <script src="./zip-bms-reader.js?v=recent-download-20270101"></script>
-    <script src="./favorites-list.js?v=shared-scores-20270101"></script>
-    <script src="./recent-ir.js?v=recent-20261230-1"></script>
-    <script src="./recent-posts.js?v=shared-scores-20270101"></script>
-    <script src="./list.js?v=shared-scores-20270101"></script>
-    <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./favorites-list.js?v=rc-unified-20270101"></script>
+    <script src="./recent-ir.js?v=rc-unified-20270101"></script>
+    <script src="./recent-posts.js?v=rc-unified-20270101"></script>
+    <script src="./list.js?v=rc-unified-20270101"></script>
+    <script src="./version-management-ui.js?v=rc-unified-20270101"></script>
   </body>
 </html>

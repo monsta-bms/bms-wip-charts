@@ -644,7 +644,7 @@ button.secondary.append-policy-disabled-button:disabled:active {
    The comment and action group form a second line under the metadata. */
 @media (760px < width < 1280px) {
   .version-list {
-    --version-grid-columns: var(--group-gutter-width) minmax(186px, 1.15fr) minmax(68px, .36fr) minmax(64px, .62fr) minmax(56px, .34fr) clamp(180px, 100vw - 590px, 208px);
+    --version-grid-columns: var(--group-gutter-width) minmax(186px, 1.15fr) minmax(68px, .36fr) minmax(64px, .62fr) minmax(56px, .34fr) 208px;
   }
 
   .version-list-header {
@@ -811,9 +811,9 @@ button.secondary.append-policy-disabled-button:disabled:active {
   display: grid;
   gap: 6px;
   grid-template-areas:
-    "origin download append"
-    "comment comment delete";
-  grid-template-columns: auto auto max-content;
+    "origin origin download download append append"
+    "comment comment comment delete delete delete";
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: repeat(2, 32px);
   justify-content: center;
   justify-self: stretch;
@@ -837,6 +837,20 @@ button.secondary.append-policy-disabled-button:disabled:active {
   min-width: 0;
   padding: 5px 7px;
   width: auto;
+}
+
+@media (width > 760px) {
+  .version-actions > button.secondary,
+  .version-actions .version-download-control,
+  .version-actions .version-origin-link {
+    padding-inline: 3px;
+    width: 100%;
+  }
+
+  .version-actions > button.secondary.version-management-button {
+    padding-inline: 2px;
+    width: 100%;
+  }
 }
 
 .version-actions .append-disabled-note {

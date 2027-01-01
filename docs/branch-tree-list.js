@@ -143,7 +143,7 @@
     }
 
     const tooltip = hasChildVersions(version)
-      ? "24時間以内ですが、派生版があるため管理操作では即時非表示になりません"
+      ? "24時間以内ですが、更新版があるため管理操作では即時非表示になりません"
       : "管理操作により一覧から非表示になる可能性があります";
     return `
       <span class="version-posted-at">${html(postedAt)}</span>
@@ -161,35 +161,10 @@
     return getVersionId(version) || getBranchPath(version);
   }
 
-  function branchSegmentToNumber(segment) {
-    const value = String(segment || "").trim().toLowerCase();
-    if (!/^[a-z]+$/.test(value)) {
-      return value || "0";
-    }
-
-    let number = 0;
-    for (const character of value) {
-      number = number * 26 + (character.charCodeAt(0) - 96);
-    }
-    return String(number);
-  }
-
-  function buildVersionPathLabel(branchPath) {
-    const parts = String(branchPath || "root").split("/").filter(Boolean);
-    const pathParts = parts[0] === "root" ? parts.slice(1) : parts;
-    if (pathParts.length === 0) {
-      return "BASE";
-    }
-
-    return pathParts.map(branchSegmentToNumber).join("-");
-  }
+  const { branchSegmentToNumber, buildVersionPathLabel, formatVersionLabel } = window.BmsVersionUiModel;
 
   function buildFromLabel(parentVersion) {
-    if (!parentVersion) {
-      return "起点";
-    }
-
-    return `from ${buildVersionPathLabel(getBranchPath(parentVersion))}`;
+    return parentVersion ? formatVersionLabel(parentVersion) + "から" : "";
   }
 
   window.BmsVersionLabels = {
@@ -875,9 +850,9 @@
   function enhanceRow(row, node, options = {}) {
     const version = node.version;
     const branchPath = getBranchPath(version);
-    const displayVersionLabel = buildVersionPathLabel(branchPath);
+    const displayVersionLabel = formatVersionLabel(version);
     const versionChartName = getVersionChartName(version, options.entry);
-    const parentText = buildFromLabel(node.parent);
+    const parentText = buildFromLabel(node.parent) || (branchPath === "root" ? "" : "元の版は非公開");
     const supersededIntermediate = isSupersededIntermediateNode(node);
     const uiModel = makeVersionUiModel(version, {
       hasProgressMap: true,
@@ -944,8 +919,7 @@
     }
 
     if (tag) {
-      const leafText = node.hasChildren ? "" : " / 末端";
-      const titleText = `displayVersion: ${getDisplayVersion(version)} / branchPath: ${branchPath} / 差分名: ${versionChartName}${leafText}`;
+      const titleText = [displayVersionLabel, parentText, versionChartName].filter(Boolean).join(" / ");
       tag.classList.add("version-tree-tag");
       tag.style.setProperty("--tree-depth", String(node.depth));
       tag.title = titleText;
@@ -1026,7 +1000,7 @@
       <span class="group-gutter-header" title="中間履歴の開閉"></span>
       <span class="version-list-heading-version">版</span>
       <span class="version-list-heading-difficulty">難易度</span>
-      <span class="version-list-heading-author">作者</span>
+      <span class="version-list-heading-author">差分作者</span>
       <span class="version-list-heading-progress">進捗</span>
       <span class="version-list-heading-thumbnail">進捗サムネイル</span>
       <span class="version-list-heading-comment">コメント</span>
@@ -1116,25 +1090,24 @@
 
     const lookup = buildLookup(context.versions);
     const parent = getParentVersion(context.version, lookup);
-    const pathLabel = buildVersionPathLabel(getBranchPath(context.version));
-    const currentLabel = pathLabel === "BASE" ? pathLabel : "版" + pathLabel;
-    const fromLabel = buildFromLabel(parent);
-    const rawTitle = `displayVersion: ${getDisplayVersion(context.version)} / branchPath: ${getBranchPath(context.version)}`;
+    const currentLabel = formatVersionLabel(context.version);
+    const fromLabel = buildFromLabel(parent) || (getBranchPath(context.version) === "root" ? "" : "元の版は非公開");
+    const sourceTitle = [currentLabel, fromLabel].filter(Boolean).join(" / ");
     const appendContextTitle = document.querySelector("#appendContextTitle");
     const appendParentVersion = document.querySelector("#appendParentVersion");
     const appendParentChartName = document.querySelector("#appendParentChartName");
 
     if (appendContextTitle) {
-      appendContextTitle.textContent = `${currentLabel} から追記`;
-      appendContextTitle.title = rawTitle;
+      appendContextTitle.textContent = `${currentLabel}から追記`;
+      appendContextTitle.title = sourceTitle;
     }
 
     if (appendParentVersion) {
       appendParentVersion.innerHTML = `
         <span class="append-version-label">${html(currentLabel)}</span>
-        <span class="append-version-from">${html(fromLabel)}</span>
+        ${fromLabel ? `<span class="append-version-from">${html(fromLabel)}</span>` : ""}
       `;
-      appendParentVersion.title = rawTitle;
+      appendParentVersion.title = sourceTitle;
     }
 
     if (appendParentChartName) {

@@ -40,9 +40,9 @@ check("初期選択は制作途中", () => {
 check("制作途中の説明文", () => assert.ok(files.index.includes("制作途中の譜面として投稿します。")));
 check("完成版を表示", () => assert.match(files.index, /id="submissionStateCompleted"/u));
 check("初回完成版はdisabled", () => assert.match(files.index, /id="submissionStateCompleted"[^>]*disabled/u));
-check("初回完成版の説明文", () => assert.ok(files.index.includes("初回投稿では完成版にできません。")));
+check("初回完成版の説明文", () => assert.ok(files.index.includes("通常の完成版は追記のときに選べます。")));
 check("完成済み没譜面を選択可能", () => assert.match(files.index, /id="submissionStateRejected"[^>]*type="radio"/u));
-check("完成済み没譜面の説明文", () => assert.ok(files.index.includes("完成済みの没譜面として投稿します。")));
+check("完成済み没譜面の説明文", () => assert.ok(files.index.includes("進捗100%の完成版として扱います。")));
 check("旧没譜面checkboxを表示しない", () => assert.doesNotMatch(files.index, /id="isRejected"[^>]*type="checkbox"/u));
 check("互換isRejectedはhidden", () => assert.match(files.index, /id="isRejected"[^>]*type="hidden"/u));
 check("radioは同じnameで排他的", () => assert.equal((files.index.match(/name="submissionState"/gu) || []).length, 3));
@@ -150,7 +150,7 @@ check("RCトップリンクは44px", () => assert.match(files.difficultyHtml, /\
 check("error HTMLにもトップリンク", () => assert.match(files.difficultyHtml, /buildDifficultyTableErrorHtml[\s\S]*renderPageHeader\(table, theme\)/u));
 
 check("ガイドに4ルールを追記", () => {
-  for (const text of ["初回投稿では", "通常の完成版は追記投稿から", "追記受付が必須", "追記受付をON／OFFから選べます"]) {
+  for (const text of ["初版の投稿では", "「通常の完成版」は追記のときに", "追記受付が必須", "追記を受け付けるかどうかを選べます"]) {
     assert.ok(files.guide.includes(text), text);
   }
 });

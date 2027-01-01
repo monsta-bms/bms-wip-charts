@@ -55,37 +55,37 @@ const listSources = listScripts.map((item) => item.src);
 
 check("model, link, action, pipeline, and app load in contract order", () => {
   const ordered = [
-    "./version-ui-model.js?v=public-ui-touchup-03-patch1",
+    "./version-ui-model.js?v=rc-unified-20270101",
     "./version-link-ui.js?v=public-ui-refinement-01",
-    "./version-action-ui.js?v=recycle-ui-20261230",
+    "./version-action-ui.js?v=rc-unified-20270101",
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
-    "./app.js?v=recent-30-20261231"
+    "./app.js?v=rc-unified-20270101"
   ].map((src) => indexSources.indexOf(src));
   assert.ok(ordered.every((index) => index >= 0));
   assert.deepEqual(ordered, [...ordered].sort((left, right) => left - right));
 });
 check("version model loads before compact list", () => {
-  const modelIndex = listSources.indexOf("./version-ui-model.js?v=public-ui-touchup-03-patch1");
+  const modelIndex = listSources.indexOf("./version-ui-model.js?v=rc-unified-20270101");
   const linkIndex = listSources.indexOf("./version-link-ui.js?v=public-ui-refinement-01");
-  const actionIndex = listSources.indexOf("./version-action-ui.js?v=recycle-ui-20261230");
-  const commentIndex = listSources.indexOf("./version-comment-ui.js?v=recycle-ui-20261230");
+  const actionIndex = listSources.indexOf("./version-action-ui.js?v=rc-unified-20270101");
+  const commentIndex = listSources.indexOf("./version-comment-ui.js?v=rc-unified-20270101");
   assert.equal(linkIndex, modelIndex + 1);
   assert.equal(actionIndex, linkIndex + 1);
   assert.equal(commentIndex, actionIndex + 1);
-  assert.ok(commentIndex < listSources.indexOf("./list.js?v=shared-scores-20270101"));
+  assert.ok(commentIndex < listSources.indexOf("./list.js?v=rc-unified-20270101"));
 });
 check("model, link UI, and Action UI precede every index renderer consumer", () => {
-  const modelIndex = indexSources.indexOf("./version-ui-model.js?v=public-ui-touchup-03-patch1");
+  const modelIndex = indexSources.indexOf("./version-ui-model.js?v=rc-unified-20270101");
   const linkIndex = indexSources.indexOf("./version-link-ui.js?v=public-ui-refinement-01");
-  const actionIndex = indexSources.indexOf("./version-action-ui.js?v=recycle-ui-20261230");
+  const actionIndex = indexSources.indexOf("./version-action-ui.js?v=rc-unified-20270101");
   const consumers = [
     "./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01",
-    "./app.js?v=recent-30-20261231",
-    "./progress-thumbnail-list.js?v=shared-scores-20270101",
-    "./branch-append-ui.js?v=recycle-ui-20261230",
-    "./branch-tree-list.js?v=recycle-ui-20261230",
-    "./favorites-list.js?v=shared-scores-20270101",
-    "./version-management-ui.js?v=recycle-ui-20261230",
+    "./app.js?v=rc-unified-20270101",
+    "./progress-thumbnail-list.js?v=rc-unified-20270101",
+    "./branch-append-ui.js?v=rc-unified-20270101",
+    "./branch-tree-list.js?v=rc-unified-20270101",
+    "./favorites-list.js?v=rc-unified-20270101",
+    "./version-management-ui.js?v=rc-unified-20270101",
     "./chart-detail-link.js?v=shared-scores-20270101"
   ];
   assert.equal(linkIndex, modelIndex + 1);
@@ -157,7 +157,7 @@ check("listeners include range editing, keyboard and append navigation without d
 });
 check("public model global has only the requested API", () => {
   assert.match(modelSource, /window\.BmsVersionUiModel = api/);
-  const apiMatch = modelSource.match(/return freezeRecord\(\{\s*buildVersionUiModel,\s*normalizeExternalHttpUrl,\s*normalizeWorkerDownloadUrl,\s*normalizeLifecycleState\s*\}\);/);
+  const apiMatch = modelSource.match(/return freezeRecord\(\{\s*buildVersionUiModel,\s*branchSegmentToNumber,\s*buildVersionPathLabel,\s*formatVersionLabel,\s*normalizeExternalHttpUrl,\s*normalizeWorkerDownloadUrl,\s*normalizeLifecycleState\s*\}\);/);
   assert.ok(apiMatch);
 });
 check("public link UI global has only the requested API", () => {
@@ -303,35 +303,32 @@ check("HTML IDs remain unique", () => {
   assert.deepEqual(duplicateIds(listHtml), []);
 });
 check("changed scripts use their reviewed release cache keys", () => {
-  assert.ok(indexSources.includes("./app.js?v=recent-30-20261231"), "app.js cache key mismatch");
-  assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=shared-scores-20270101"), "progress-thumbnail-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./app.js?v=rc-unified-20270101"), "app.js cache key mismatch");
+  assert.ok(indexSources.includes("./progress-thumbnail-list.js?v=rc-unified-20270101"), "progress-thumbnail-list.js cache key mismatch");
   assert.ok(indexSources.includes("./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"));
   assert.ok(indexSources.includes("./chart-detail-link.js?v=shared-scores-20270101"));
-  assert.ok(indexSources.includes("./version-comment-ui.js?v=recycle-ui-20261230"), "version-comment-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./version-comment-ui.js?v=rc-unified-20270101"), "version-comment-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./progress-map-drag-hint.js?v=version-comment-progress-01"), "progress-map-drag-hint.js cache key mismatch");
   assert.ok(indexSources.includes("./version-link-ui.js?v=public-ui-refinement-01"), "version-link-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./version-management-ui.js?v=recycle-ui-20261230"), "version-management-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./version-management-ui.js?v=rc-unified-20270101"), "version-management-ui.js cache key mismatch");
   assert.ok(indexSources.includes("./submission-status-ui.js?v=append-completion-radio-01"), "submission-status-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./branch-append-ui.js?v=recycle-ui-20261230"), "branch-append-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./branch-tree-list.js?v=recycle-ui-20261230"), "branch-tree-list.js cache key mismatch");
-  assert.ok(indexSources.includes("./version-action-ui.js?v=recycle-ui-20261230"), "version-action-ui.js cache key mismatch");
-  assert.ok(indexSources.includes("./version-ui-model.js?v=public-ui-touchup-03-patch1"), "version-ui-model.js cache key mismatch");
-  assert.ok(indexSources.includes("./favorites-list.js?v=shared-scores-20270101"), "favorites-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./branch-append-ui.js?v=rc-unified-20270101"), "branch-append-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./branch-tree-list.js?v=rc-unified-20270101"), "branch-tree-list.js cache key mismatch");
+  assert.ok(indexSources.includes("./version-action-ui.js?v=rc-unified-20270101"), "version-action-ui.js cache key mismatch");
+  assert.ok(indexSources.includes("./version-ui-model.js?v=rc-unified-20270101"), "version-ui-model.js cache key mismatch");
+  assert.ok(indexSources.includes("./favorites-list.js?v=rc-unified-20270101"), "favorites-list.js cache key mismatch");
   ["version-ui-model.js", "version-link-ui.js", "version-action-ui.js", "version-comment-ui.js", "list.js", "version-management-ui.js"].forEach((name) => {
-    const cacheKey = name === "version-ui-model.js"
-        ? "public-ui-touchup-03-patch1"
-      : name === "list.js" ? "shared-scores-20270101"
-      : name === "version-link-ui.js" ? "public-ui-refinement-01" : "recycle-ui-20261230";
+    const cacheKey = name === "version-link-ui.js" ? "public-ui-refinement-01" : "rc-unified-20270101";
     assert.ok(listSources.includes(`./${name}?v=${cacheKey}`), `${name} compact cache key mismatch`);
   });
 });
 check("CSS files match the reviewed public UI state", () => {
   const expected = new Map([
     ["docs/style.css", "74615a4a8df249d09f3880e29561e939cd98af66c8810439363492259e9df727"],
-    ["docs/branch-tree-list.css", "467ddd326e94a86db24c6f57e7ad5914ccfa2ac1c7f9c040f71f0d48a996c5b5"],
+    ["docs/branch-tree-list.css", "66d88528608cd00bc4b1f3af128618638707d73218cf8237d113d8a6d04133e1"],
     ["docs/list-ui-refresh.css", "3b2ea9dcc7d2b1ab425caaf5dfb84659b37b50de5c73076771fb172bfd2124d2"],
-    ["docs/list.css", "168411943622874bf342f5afa396b7a3d178c636d813ad2d5a08a80e97f3ca47"],
-    ["docs/theme.css", "ac25c4d91ad7b2fd757d26bf92c57f77a470f7cef773e2d6065d554863111bdb"],
+    ["docs/list.css", "390c2bbae98626bdbe5f88a00b5fd2ea93d763c50483c274c74bf800de509361"],
+    ["docs/theme.css", "e43cc0ec04adea6818d29d35debe0cf62f938dcc1495db5ffafcdebe8baa616d"],
     ["docs/chart-detail-link.css", "e75ae39184a40af9eef22ba2b75e94eb069581729aa9501805f4a70bf7cd6ad8"],
     ["docs/favorites-list.css", "f9498bc2128e06da0a1de3a41e19949a3ee8afebfc46f266600026288d20cf7b"],
     ["docs/progress-thumbnail-list.css", "24d5a258fb4b737584cd54700544f6c496a8065639120d047ccc80135e1e3304"],
@@ -345,7 +342,7 @@ check("CSS files match the reviewed public UI state", () => {
 check("favorite and progress runtime styles are removed", () => {
   assert.doesNotMatch(favorites, /injectStyles|favoriteListStyles|createElement\(["']style["']\)|style\.textContent/);
   assert.doesNotMatch(progressThumbnail, /ensureProgressImageThumbnailStyle|progress-image-thumbnail-style|createElement\(["']style["']\)|style\.textContent|document\.head\.appendChild\(style\)/);
-  assert.equal(sha256(progressThumbnail), "dfb014eee3fc28b7ee30e109b5a027aaf6fdbae4b68d7754ea14c76c11b77bc5");
+  assert.equal(sha256(progressThumbnail), "93355de64dfdd38cd6ac1d618551bdcc307cba0aeabd26fab2a2cd84de2ec7c3");
 });
 check("DOM traversals stay bounded with range editing and list restoration", () => {
   const limits = new Map([

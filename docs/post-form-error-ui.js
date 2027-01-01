@@ -31,7 +31,7 @@
     progressMap: {
       target: "#progressMap",
       errorParent: ".progress-map-field",
-      describedBy: ["#progressMap"],
+      describedBy: ["#progressMap", "#progressMapBlocks"],
       ariaInvalid: ["#progressMap"],
       highlight: [".progress-map-field", "#progressMap"]
     },
@@ -89,7 +89,7 @@
     PROGRESS_MAP_UNCHANGED: "progressMap",
     ZIP_BMS_ANALYSIS_FAILED: "progressMap",
     ZIP_PROGRESS_MAP_MISMATCH: "progressMap",
-    INITIAL_COMPLETION_NOT_ALLOWED: "completion",
+    INITIAL_COMPLETION_NOT_ALLOWED: "progress",
     COMPLETION_ACTION_REQUIRED: "completion",
     COMPLETION_PROGRESS_TOO_LOW: "completion",
     FOLLOWUP_REJECTED_NOT_ALLOWED: "isRejected",
@@ -287,6 +287,23 @@
     return document.activeElement === element;
   }
 
+  function editableProgressBlock() {
+    return document.querySelector("#progressMapBlocks .progress-map-block[tabindex='0']:not(:disabled)")
+      || document.querySelector("#progressMapBlocks .progress-map-block:not(:disabled)");
+  }
+
+  function initialCompletionError() {
+    const hasMap = Boolean(editableProgressBlock());
+    const correction = hasMap
+      ? "進捗マップで未完成の区間の塗りを解除してください。"
+      : "進捗を0～99の整数で入力してください。";
+    return {
+      code: "INITIAL_COMPLETION_NOT_ALLOWED",
+      fieldKey: hasMap ? "progressMap" : "progress",
+      message: `「制作途中」で投稿するには、${correction}没譜面の場合は、投稿状態で「没譜面」を選んでください。`
+    };
+  }
+
   function findFocusTarget(fieldKey, target) {
     if (fieldKey === "file") return document.querySelector("#chartFileDropZone");
     if (fieldKey === "difficulty") {
@@ -295,7 +312,7 @@
         || document.querySelector("#difficultyManual");
     }
     if (fieldKey === "progressMap" || (fieldKey === "progress" && target.readOnly)) {
-      return document.querySelector("#progressMapBlocks .progress-map-block[tabindex='0']:not(:disabled)") || target;
+      return editableProgressBlock() || target;
     }
     if (fieldKey === "turnstile") {
       const retry = document.querySelector("#turnstileRetryButton");
@@ -387,8 +404,10 @@
 
   function showApiError(error, options = {}) {
     const code = String(error?.code || "REQUEST_FAILED");
-    const message = String(error?.message || "処理に失敗しました。");
-    const fieldKey = resolveApiField(code, options.mode);
+    const initialError = code === "INITIAL_COMPLETION_NOT_ALLOWED" ? initialCompletionError() : null;
+    const message = initialError?.message || window.BmsAppendPolicy?.errorMessage?.(code)
+      || String(error?.message || "処理に失敗しました。");
+    const fieldKey = initialError?.fieldKey || resolveApiField(code, options.mode);
     clearAll({ source: "api" });
     if (!fieldKey) {
       showSummary(`code: ${code}\nmessage: ${message}`, "api");
@@ -438,7 +457,7 @@
     if (fieldKey === "originUrl") return isValidOriginUrl(input.value);
     if (fieldKey === "progress") {
       const value = input.value.trim();
-      return value !== "" && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
+      return value !== "" && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= Number(input.max);
     }
     if (["isRejected", "allowAppend", "comment"].includes(fieldKey)) return true;
     if (fieldKey === "chartName") return input.value.trim() !== "" && Array.from(input.value.trim()).length <= 100;
@@ -473,6 +492,7 @@
     apiErrorFieldMap: { ...apiErrorFieldMap },
     clearAll,
     clearField,
+    initialCompletionError,
     isValidOriginUrl,
     revealField,
     showApiError,

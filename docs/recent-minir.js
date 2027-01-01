@@ -13,13 +13,35 @@
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function setReturnLinks(chartId, versionId) {
+    const valid = ir.validZipIds(chartId, versionId);
+    if (valid) {
+      const back = document.getElementById("backToVersion");
+      back.href = "./index.html?" + new URLSearchParams({ chartId, versionId }) + "#list";
+      back.hidden = false;
+    }
+    if (!document.referrer) return;
+    const list = new URL("./list.html", document.baseURI);
+    const from = new URL(document.referrer);
+    if (from.origin !== list.origin || from.pathname !== list.pathname) return;
+    for (const key of ["q", "page", "sort", "status", "favorites", "dateFrom", "dateTo"]) {
+      const value = from.searchParams.get(key);
+      if (value) list.searchParams.set(key, value);
+    }
+    if (valid) list.hash = "version-" + versionId;
+    const results = document.getElementById("backToResults");
+    results.href = list.href;
+    results.textContent = "投稿一覧の検索結果に戻る";
+  }
+
   async function resolve() {
     const query = new URLSearchParams(location.hash.slice(1));
     const chartId = query.get("chartId");
     const versionId = query.get("versionId");
+    setReturnLinks(chartId, versionId);
     retry.hidden = true;
     if (!ir.validZipIds(chartId, versionId)) {
-      status.textContent = "リンクを確認できません。最近の投稿から版を選び直してください。";
+      status.textContent = "譜面の情報が不足しています。投稿一覧か最近の投稿から版を選び直してください。";
       return;
     }
     status.textContent = "差分ZIPに入っている譜面を確認しています。";

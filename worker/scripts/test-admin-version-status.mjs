@@ -314,6 +314,23 @@ try {
     const text = await (await call("/api/admin/versions/status-review?suspiciousOnly=false&pageSize=100")).text();
     assert.doesNotMatch(text, /password_|requester_(?:ip|ua)_hash|password_hash/);
   });
+  await check("管理一覧は初版と多段の更新版に完全な経路と従来の版記号を返す", async () => {
+    const chart = await createChart("EditionPath");
+    const first = await createVersion(chart.chartId);
+    const next = await createVersion(chart.chartId, {
+      parentVersionId: first, branchPath: "root/a", branchLabel: "a"
+    });
+    const nested = await createVersion(chart.chartId, {
+      parentVersionId: next, branchPath: "root/a/b", branchLabel: "b", versionNumber: 3
+    });
+    const { body } = await json(await call("/api/admin/versions/status-review?q=EditionPath&suspiciousOnly=false"));
+    const byId = new Map(body.items.map(item => [item.versionId, item]));
+    assert.equal(byId.get(first).branchPath, "root");
+    assert.equal(byId.get(first).versionLabel, "BASE");
+    assert.equal(byId.get(next).branchPath, "root/a");
+    assert.equal(byId.get(nested).branchPath, "root/a/b");
+    assert.equal(byId.get(nested).versionLabel, "b");
+  });
 
   const correctionChart = await createChart("Correction Tree", "Tree Artist");
   const root = await createVersion(correctionChart.chartId, { progress: 50, branchPath: "root" });

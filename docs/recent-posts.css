@@ -822,6 +822,13 @@ body:has(#recentDetails[open]) { overflow: hidden; }
 #recentDetails .rc-name { display: inline-block; max-width: 100%; }
 #recentDetails p { margin: 0; }
 .rc-attribution { margin: 18px 0; justify-content: space-between; font-size: 15px; }
+.rc-attribution > p { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 5px 12px; min-width: 0; }
+.rc-attribution strong, .rc-dialog-edition { overflow-wrap: anywhere; }
+.rc-attribution .rc-ir-links { flex: none; }
+@media (max-width: 480px) {
+  .rc-attribution > p { grid-template-columns: minmax(0,1fr); color: var(--rc-muted); font-size: 13px; }
+  .rc-attribution strong { color: var(--rc-ink); font-size: 15px; }
+}
 .rc-analysis { border-block: 1px solid var(--rc-rule); padding: 20px 0 16px; }
 .rc-analysis .rc-meter { grid-template-columns: minmax(0,1fr) 74px; gap: 20px; }
 .rc-analysis canvas { height: 78px; }

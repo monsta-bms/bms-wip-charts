@@ -150,7 +150,7 @@ function domOptions(overrides = {}) {
 
 function managementOptions(overrides = {}) {
   return domOptions({
-    versionLabel: "BASE",
+    versionLabel: "初版",
     author: "譜面作者",
     withdrawn: false,
     deleteRequested: false,
@@ -166,7 +166,7 @@ function managementOptions(overrides = {}) {
 
 check("public comment control is available even when the count is zero", () => {
   const control = createCommentControl(model({ commentCount: 0 }), domOptions({
-    versionLabel: "BASE",
+    versionLabel: "初版",
     songTitle: "Song",
     chartName: "Chart",
     author: "Author",
@@ -177,7 +177,7 @@ check("public comment control is available even when the count is zero", () => {
   assert.equal(control.dataset.commentCount, "0");
   assert.equal(control.textContent, "💬0");
   assert.equal(control.children[0]?.getAttribute("aria-hidden"), "true");
-  assert.equal(control.getAttribute("aria-label"), "コメントを開く、0件（BASE）");
+  assert.equal(control.getAttribute("aria-label"), "コメントを開く、0件（初版）");
 });
 
 check("comment control carries only public display context", () => {
@@ -216,9 +216,9 @@ check("comment control carries only public display context", () => {
 });
 
 check("comment control keeps a two-digit count compact", () => {
-  const control = createCommentControl(model({ commentCount: 12 }), domOptions({ versionLabel: "BASE" }));
+  const control = createCommentControl(model({ commentCount: 12 }), domOptions({ versionLabel: "初版" }));
   assert.equal(control.textContent, "💬12");
-  assert.equal(control.getAttribute("aria-label"), "コメントを開く、12件（BASE）");
+  assert.equal(control.getAttribute("aria-label"), "コメントを開く、12件（初版）");
 });
 
 check("comment control keeps a one-digit count compact", () => {
@@ -277,17 +277,17 @@ check("missing version id management is hidden", () => assert.equal(createManage
 check("management class and public action text remain stable", () => {
   const button = createManagementControl(model(), managementOptions());
   assert.equal(button.className, "secondary version-management-button");
-  assert.equal(button.textContent, "削除");
+  assert.equal(button.textContent, "削除・取り下げ");
   assert.equal(button.type, "button");
 });
 check("management title and aria describe the public action", () => {
   const button = createManagementControl(model(), managementOptions());
-  assert.equal(button.title, "BASE の削除確認を開く");
-  assert.equal(button.getAttribute("aria-label"), "BASE の削除確認を開く");
+  assert.equal(button.title, "初版 の削除・取り下げを開く");
+  assert.equal(button.getAttribute("aria-label"), "初版 の削除・取り下げを開く");
 });
 check("management identity datasets remain compatible", () => {
   const button = createManagementControl(model(), managementOptions());
-  assert.deepEqual([button.dataset.versionId, button.dataset.chartId, button.dataset.versionLabel], ["version_01", "chart_01", "BASE"]);
+  assert.deepEqual([button.dataset.versionId, button.dataset.chartId, button.dataset.versionLabel], ["version_01", "chart_01", "初版"]);
 });
 check("management lifecycle datasets remain compatible", () => {
   const button = createManagementControl(model({ lifecycleStatus: "withdrawal_pending", handlingMode: "grace_auto_delete" }), managementOptions());
@@ -340,9 +340,9 @@ check("tombstoned lifecycle badge remains stable", () => assert.equal(createLife
 check("deleted lifecycle is identified without internal value", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "deleted" }), domOptions()).textContent, "削除済み"));
 check("unknown lifecycle is hidden", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "internal-secret" }), domOptions()), null));
 check("immediate detail remains stable", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "withdrawal_pending", handlingMode: "immediate_delete" }), domOptions({ variant: "detail" })).textContent, "削除処理待ち / 取消不可"));
-check("manual help remains stable", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "withdrawal_pending", handlingMode: "manual_review" }), domOptions({ variant: "help" })).textContent, "申請理由と派生版の状態を管理者が確認します。"));
+check("manual help remains stable", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "withdrawal_pending", handlingMode: "manual_review" }), domOptions({ variant: "help" })).textContent, "申請理由と更新版の状態を管理者が確認します。"));
 check("grace help uses a preformatted safe label", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "withdrawal_pending", handlingMode: "grace_auto_delete" }), domOptions({ variant: "help", scheduledLabel: "2026/07/25 12:00" })).textContent, "2026/07/25 12:00以降、追記や参照がなければ自動削除します。"));
-check("tombstoned detail remains stable", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "tombstoned" }), domOptions({ variant: "detail" })).textContent, "派生版を維持するため、版ツリー上の履歴だけ残っています。"));
+check("tombstoned detail remains stable", () => assert.equal(createLifecycleIndicator(model({ lifecycleStatus: "tombstoned" }), domOptions({ variant: "detail" })).textContent, "更新版を維持するため、版ツリー上の履歴だけ残っています。"));
 
 check("identical control is not replaced", () => {
   const existing = createAppendControl(model(), domOptions());
@@ -388,7 +388,7 @@ check("disabled difference triggers replacement", () => {
   assert.equal(existing.replaceCount, 1);
 });
 check("aria difference triggers replacement", () => {
-  const existing = createManagementControl(model(), managementOptions({ versionLabel: "BASE" }));
+  const existing = createManagementControl(model(), managementOptions({ versionLabel: "初版" }));
   const next = createManagementControl(model(), managementOptions({ versionLabel: "1" }));
   replaceControlIfChanged(existing, next);
   assert.equal(existing.replaceCount, 1);

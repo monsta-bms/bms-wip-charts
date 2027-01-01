@@ -128,16 +128,34 @@ button:disabled {
 }
 
 .admin-auth-form label,
-.admin-dialog-panel > label {
-  color: #5d6b75;
+.admin-dialog-panel > label,
+.admin-ban-filter label,
+.admin-cleanup-controls label,
+.admin-version-status-field label,
+.admin-version-status-targets legend,
+.admin-dialog-summary dt {
+  color: var(--rc-muted);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.admin-auth-form label {
   display: block;
-  font-size: 0.74rem;
-  font-weight: 800;
   margin-bottom: 5px;
 }
 
 .admin-auth-controls {
   gap: 8px;
+}
+
+.admin-auth-controls input {
+  flex: 1 1 0;
+}
+
+.admin-auth-controls button,
+.admin-queue-header button {
+  flex: none;
+  white-space: nowrap;
 }
 
 input,
@@ -275,32 +293,26 @@ select:focus {
 
 .admin-ban-list-controls,
 .admin-ban-filter {
-  align-items: end;
+  align-items: center;
   display: flex;
   gap: 8px;
 }
 
-.admin-ban-filter label {
-  color: #5d6b75;
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
 .admin-ban-filter select {
-  min-width: 120px;
+  min-width: 116px;
   width: auto;
 }
 
 .admin-state.is-ban-active {
-  background: #fff1d5;
-  border-color: #e4c77d;
-  color: #735300;
+  background: var(--warning-bg);
+  border-color: var(--warning);
+  color: var(--warning);
 }
 
 .admin-state.is-ban-expired,
 .admin-state.is-ban-disabled {
-  background: #eef2f4;
-  color: #667580;
+  background: var(--rc-head);
+  color: var(--rc-muted);
 }
 
 .admin-ban-lift-button {
@@ -340,12 +352,6 @@ select:focus {
   grid-template-columns: 92px auto;
 }
 
-.admin-cleanup-controls label {
-  color: #5d6b75;
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
 .admin-cleanup-controls input {
   grid-column: 1;
   width: 92px;
@@ -357,7 +363,7 @@ select:focus {
 }
 
 .admin-cleanup-sha {
-  color: #667580;
+  color: var(--rc-muted);
   font-family: Consolas, "Courier New", monospace;
   font-size: 0.68rem;
   line-height: 1.4;
@@ -371,7 +377,7 @@ select:focus {
 }
 
 .admin-cleanup-preserve-note {
-  color: #26735f;
+  color: var(--rc-green);
   font-size: 0.7rem;
   font-weight: 800;
   margin: 0;
@@ -455,7 +461,7 @@ select:focus {
   border: 1px solid #d7e0e5;
   border-radius: 999px;
   color: #5d6c77;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   font-weight: 800;
   padding: 3px 7px;
 }
@@ -467,8 +473,8 @@ select:focus {
 }
 
 .admin-state.is-hidden {
-  background: #edf0f4;
-  color: #4f5d69;
+  background: var(--rc-head);
+  color: var(--rc-muted);
 }
 
 .admin-actions {
@@ -508,8 +514,8 @@ select:focus {
 }
 
 .admin-pagination span {
-  color: #64727d;
-  font-size: 0.76rem;
+  color: var(--rc-muted);
+  font-size: 0.875rem;
   min-width: 64px;
   text-align: center;
 }
@@ -534,6 +540,7 @@ select:focus {
   border-radius: 7px;
   box-shadow: 0 24px 70px rgba(24, 39, 50, 0.22);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
   margin: 0;
   max-height: min(90vh, 720px);
@@ -553,8 +560,8 @@ select:focus {
 }
 
 .admin-dialog-type {
-  color: #64747e;
-  font-size: 0.7rem;
+  color: var(--rc-muted);
+  font-size: 0.8rem;
   font-weight: 800;
 }
 
@@ -584,12 +591,6 @@ select:focus {
   padding: 12px;
 }
 
-.admin-dialog-summary dt {
-  color: #6c7a84;
-  font-size: 0.68rem;
-  font-weight: 800;
-}
-
 .admin-dialog-summary dd {
   font-size: 0.85rem;
   font-weight: 800;
@@ -603,29 +604,36 @@ select:focus {
 
 .admin-version-status-filters {
   align-items: center;
-  border-top: 1px solid #dbe3e8;
+  border-top: 1px solid var(--rc-edge);
   display: grid;
-  gap: 8px;
-  grid-template-columns: auto minmax(180px, 1fr) auto auto auto minmax(150px, auto) auto;
+  gap: 10px 18px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(180px, auto) auto;
   padding: 12px 18px;
 }
 
-.admin-version-status-filters > label:not(.admin-version-status-check) {
-  color: #5d6b75;
-  font-size: 0.74rem;
-  font-weight: 800;
+.admin-version-status-field {
+  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.admin-ban-filter select,
+.admin-version-status-filters select {
+  border-radius: 5px;
+  min-height: 44px;
+  padding: 7px 9px;
 }
 
 .admin-version-status-filters select {
-  min-height: 40px;
-  padding: 7px 9px;
+  min-width: 0;
 }
 
 .admin-version-status-check {
   align-items: center;
   display: inline-flex;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 650;
   gap: 7px;
   min-height: 44px;
 }
@@ -638,11 +646,17 @@ select:focus {
 }
 
 .admin-version-status-message {
-  background: #fff0f2;
-  border-block: 1px solid #edc6ce;
-  color: #81384a !important;
+  background: var(--danger-bg);
+  border-block: 1px solid var(--danger);
+  color: var(--danger) !important;
   margin: 0 !important;
   padding: 10px 18px;
+}
+
+.admin-version-status-message[data-kind="success"] {
+  background: var(--success-bg);
+  border-color: var(--success);
+  color: var(--success) !important;
 }
 
 .admin-version-status-list {
@@ -674,8 +688,8 @@ select:focus {
 .admin-version-status-row p,
 .admin-version-status-meta,
 .admin-version-status-reasons {
-  color: #667580;
-  font-size: 0.74rem;
+  color: var(--rc-muted);
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -685,9 +699,12 @@ select:focus {
 }
 
 .admin-version-status-reasons {
-  color: #7b5220;
   margin: 0;
   padding-left: 18px;
+}
+
+.admin-version-status-reasons.is-warning {
+  color: var(--warning);
 }
 
 .admin-version-status-action {
@@ -695,18 +712,12 @@ select:focus {
 }
 
 .admin-version-status-targets {
-  border: 1px solid #d3dde3;
+  border: 1px solid var(--rc-edge);
   border-radius: 6px;
   display: grid;
   gap: 5px;
   margin: 0;
   padding: 10px 12px;
-}
-
-.admin-version-status-targets legend {
-  color: #5d6b75;
-  font-size: 0.74rem;
-  font-weight: 800;
 }
 
 .admin-version-status-targets label {
@@ -731,9 +742,9 @@ select:focus {
 }
 
 .admin-version-status-warning {
-  background: #fff7e4;
-  border: 1px solid #ead8aa;
-  color: #725700;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning);
+  color: var(--warning);
 }
 
 .admin-version-status-preview {
@@ -768,6 +779,7 @@ html[data-theme="dark"] .admin-version-status-preview {
   font-size: 0.8rem;
   padding: 9px 10px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .admin-dialog-actions {
@@ -798,7 +810,6 @@ html[data-theme="dark"] .admin-version-status-preview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .admin-version-status-filters,
   .admin-version-status-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -815,6 +826,16 @@ html[data-theme="dark"] .admin-version-status-preview {
   .admin-ban-actions {
     grid-column: 1 / -1;
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 820px) {
+  .admin-version-status-filters {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .admin-version-status-field:first-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -883,6 +904,15 @@ html[data-theme="dark"] .admin-version-status-preview {
   .admin-dialog-summary {
     grid-template-columns: 1fr;
   }
+
+  .admin-version-status-field:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .admin-dialog-actions {
+    flex-direction: column;
+  }
 }
 
 /* Keep administration separate from public navigation, with the same reading surface. */
@@ -929,10 +959,11 @@ body .admin-shell {
 .admin-shell .admin-auth { background: var(--rc-hover); border-bottom: 1px solid var(--rc-edge); }
 .admin-shell :is(.admin-auth h2,.admin-queue h2) { font-size: 1.1rem; font-weight: 650; }
 .admin-shell :is(.admin-auth,.admin-queue) p { font-size: .875rem; }
-.admin-shell .admin-queue-header { flex-wrap: wrap; }
+.admin-shell .admin-queue-header { flex-wrap: wrap; gap: 10px 18px; }
 .admin-shell .admin-queue-header > div { min-width: 0; }
 .admin-shell :is(.admin-withdrawal-list-header,.admin-list-header,.admin-ban-log-header,.admin-cleanup-list-header,.admin-ban-list-header) {
   color: var(--rc-muted);
+  font-size: .875rem;
   background: var(--rc-head);
   border-color: var(--rc-edge);
 }

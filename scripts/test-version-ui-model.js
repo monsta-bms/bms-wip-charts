@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const {
   buildVersionUiModel,
+  formatVersionLabel,
   normalizeExternalHttpUrl,
   normalizeWorkerDownloadUrl,
   normalizeLifecycleState
@@ -16,6 +17,15 @@ function check(name, action) {
   passed += 1;
   console.log(`ok ${passed} - ${name}`);
 }
+
+check("one edition name covers charts, list entries and nested branches", () => {
+  assert.equal(formatVersionLabel({ branchPath: "root" }), "初版");
+  assert.equal(formatVersionLabel({ versionLabel: "BASE" }), "初版");
+  assert.equal(formatVersionLabel({ branchPath: "root/a", displayVersion: "ver2.0-a" }), "更新版 1");
+  assert.equal(formatVersionLabel({ versionLabel: "2-27" }), "更新版 2-27");
+  assert.equal(formatVersionLabel({ branch_path: "root/b/aa", versionLabel: "aa" }), "更新版 2-27");
+  assert.equal(formatVersionLabel(null), "版不明");
+});
 
 function version(overrides = {}) {
   return {

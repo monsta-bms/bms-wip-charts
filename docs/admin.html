@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="./theme-init.js?v=site-theme-14"></script>
+    <script src="./theme-init.js?v=rc-unified-20270101"></script>
     <meta name="robots" content="noindex,nofollow">
     <title>管理 | リサイクルセンター</title>
-    <link rel="stylesheet" href="./admin.css?v=unified-pages-20261231">
-    <link rel="stylesheet" href="./theme.css?v=unified-pages-20261231">
+    <link rel="stylesheet" href="./admin.css?v=rc-unified-20270101">
+    <link rel="stylesheet" href="./theme.css?v=rc-unified-20270101">
   </head>
   <body>
     <main class="admin-shell">
@@ -17,7 +17,7 @@
           <h1>管理</h1>
         </div>
         <div class="admin-header-tools">
-          <span class="admin-environment">manual operations</span>
+          <span class="admin-environment">手動管理</span>
           <div data-theme-control></div>
         </div>
       </header>
@@ -25,10 +25,10 @@
       <section class="admin-auth" aria-labelledby="adminAuthTitle">
         <div>
           <h2 id="adminAuthTitle">管理者認証</h2>
-          <p>ADMIN_TOKENはこのページのメモリ内だけに保持されます。</p>
+          <p>管理トークンはこのページのメモリ内でのみ保持します。</p>
         </div>
         <form id="adminAuthForm" class="admin-auth-form">
-          <label for="adminToken">ADMIN_TOKEN</label>
+          <label for="adminToken">管理トークン（ADMIN_TOKEN）</label>
           <div class="admin-auth-controls">
             <input id="adminToken" name="adminToken" type="password" autocomplete="off" required>
             <button type="submit">読み込む</button>
@@ -41,7 +41,7 @@
       <section class="admin-queue" aria-labelledby="adminQueueTitle">
         <div class="admin-queue-header">
           <div>
-            <h2 id="adminQueueTitle">pending削除申請</h2>
+            <h2 id="adminQueueTitle">承認待ちの削除申請</h2>
             <p id="adminQueueSummary">認証後に一覧を読み込みます。</p>
           </div>
           <button id="adminRefreshButton" type="button" class="secondary-button" disabled>再読み込み</button>
@@ -49,8 +49,8 @@
 
         <div class="admin-list-header" aria-hidden="true">
           <span>申請</span>
-          <span>対象version</span>
-          <span>現在状態</span>
+          <span>対象の版</span>
+          <span>現在の状態</span>
           <span>処理</span>
         </div>
         <div id="adminRequestList" class="admin-request-list"></div>
@@ -65,13 +65,13 @@
       <section class="admin-queue" aria-labelledby="adminWithdrawalTitle">
         <div class="admin-queue-header">
           <div>
-            <h2 id="adminWithdrawalTitle">取り下げ・管理者確認待ち</h2>
+            <h2 id="adminWithdrawalTitle">管理者確認待ちの取り下げ申請</h2>
             <p id="adminWithdrawalSummary">認証後に一覧を読み込みます。</p>
           </div>
           <button id="adminWithdrawalRefreshButton" type="button" class="secondary-button" disabled>再読み込み</button>
         </div>
         <div class="admin-list-header admin-withdrawal-list-header" aria-hidden="true">
-          <span>申請</span><span>対象version</span><span>申請理由</span><span>依存</span>
+          <span>申請</span><span>対象の版</span><span>申請理由</span><span>更新版・参照</span>
         </div>
         <div id="adminWithdrawalList" class="admin-request-list"></div>
         <nav class="admin-pagination" aria-label="管理者確認待ち取り下げ申請ページ">
@@ -84,25 +84,25 @@
       <section class="admin-queue admin-cleanup" aria-labelledby="adminCleanupTitle">
         <div class="admin-queue-header admin-cleanup-header">
           <div>
-            <h2 id="adminCleanupTitle">R2 cleanup</h2>
-            <p id="adminCleanupSummary">論理削除から30日以上経過した譜面ファイルを1件ずつ削除します。progressImageは保持します。</p>
+            <h2 id="adminCleanupTitle">譜面ファイルの削除（R2）</h2>
+            <p id="adminCleanupSummary">非表示から30日以上経過した譜面ファイルを1件ずつ削除します。進捗画像は残ります。</p>
           </div>
           <div class="admin-cleanup-controls">
             <label for="adminCleanupOlderThanDays">保持日数</label>
             <input id="adminCleanupOlderThanDays" type="number" min="30" step="1" value="30">
-            <button id="adminCleanupRefreshButton" type="button" class="secondary-button" disabled>cleanup候補を読み込み</button>
+            <button id="adminCleanupRefreshButton" type="button" class="secondary-button" disabled>削除候補を読み込む</button>
           </div>
         </div>
 
         <div class="admin-cleanup-list-header" aria-hidden="true">
-          <span>対象version</span>
+          <span>対象の版</span>
           <span>非表示状態</span>
           <span>譜面ファイル</span>
-          <span>1件cleanup</span>
+          <span>削除の確認</span>
         </div>
         <div id="adminCleanupList" class="admin-cleanup-list"></div>
 
-        <nav class="admin-pagination" aria-label="R2 cleanup候補ページ">
+        <nav class="admin-pagination" aria-label="譜面ファイルの削除候補ページ">
           <button id="adminCleanupPreviousPage" type="button" class="secondary-button" disabled>前へ</button>
           <span id="adminCleanupPageStatus">1 / 1</span>
           <button id="adminCleanupNextPage" type="button" class="secondary-button" disabled>次へ</button>
@@ -138,10 +138,10 @@
           <div class="admin-ban-filter">
             <label for="adminBanState">状態</label>
             <select id="adminBanState">
-              <option value="active">active</option>
-              <option value="expired">expired</option>
-              <option value="disabled">disabled</option>
-              <option value="all">all</option>
+              <option value="active">有効</option>
+              <option value="expired">期限切れ</option>
+              <option value="disabled">解除済み</option>
+              <option value="all">すべて</option>
             </select>
             <button id="adminBansRefresh" type="button" class="secondary-button" disabled>再読み込み</button>
           </div>
@@ -161,25 +161,29 @@
         <div class="admin-queue-header admin-version-status-header">
           <div>
             <h2 id="adminVersionStatusTitle">投稿状態の修正</h2>
-            <p>投稿状態が誤っているversionを検索し、制作途中・完成版・完成済み没譜面へ修正します。</p>
+            <p>対象の版を検索し、投稿状態を「制作途中」「通常の完成版」「没譜面」のいずれかに修正します。</p>
           </div>
           <button id="adminVersionStatusRefresh" type="button" class="secondary-button" disabled>再読み込み</button>
         </div>
         <form id="adminVersionStatusFilters" class="admin-version-status-filters" role="search">
-          <label for="adminVersionStatusQuery">検索</label>
-          <input id="adminVersionStatusQuery" type="search" maxlength="100" placeholder="曲名・作者・version ID・chart ID">
+          <div class="admin-version-status-field">
+            <label for="adminVersionStatusQuery">検索</label>
+            <input id="adminVersionStatusQuery" type="search" maxlength="100" placeholder="曲名・差分作者・版ID・譜面ID">
+          </div>
           <label class="admin-version-status-check" for="adminVersionStatusSuspiciousOnly">
             <input id="adminVersionStatusSuspiciousOnly" type="checkbox" checked>
             <span>要確認のみ</span>
           </label>
-          <label for="adminVersionStatusState">状態</label>
-          <select id="adminVersionStatusState">
-            <option value="all">すべて</option>
-            <option value="incomplete">制作途中</option>
-            <option value="completed">完成版</option>
-            <option value="rejected_completed">完成済み没譜面</option>
-            <option value="inconsistent">不整合</option>
-          </select>
+          <div class="admin-version-status-field">
+            <label for="adminVersionStatusState">状態</label>
+            <select id="adminVersionStatusState">
+              <option value="all">すべて</option>
+              <option value="incomplete">制作途中</option>
+              <option value="completed">通常の完成版</option>
+              <option value="rejected_completed">没譜面</option>
+              <option value="inconsistent">不整合</option>
+            </select>
+          </div>
           <button type="submit">検索</button>
         </form>
         <p id="adminVersionStatusMessage" class="admin-version-status-message" role="status" hidden></p>
@@ -195,27 +199,27 @@
     <dialog id="adminVersionStatusDialog" class="admin-dialog admin-version-status-dialog">
       <form id="adminVersionStatusForm" class="admin-dialog-panel">
         <header class="admin-dialog-header">
-          <div><p class="admin-dialog-type">VERSION STATUS</p><h2>投稿状態を修正</h2></div>
+          <h2>投稿状態を修正</h2>
           <button type="button" class="dialog-close" data-version-status-close aria-label="閉じる">×</button>
         </header>
         <dl class="admin-dialog-summary admin-version-status-summary">
           <div><dt>曲名</dt><dd id="adminVersionStatusSong"></dd></div>
           <div><dt>差分名</dt><dd id="adminVersionStatusChart"></dd></div>
-          <div><dt>version</dt><dd id="adminVersionStatusVersion"></dd></div>
-          <div><dt>作者</dt><dd id="adminVersionStatusAuthor"></dd></div>
-          <div><dt>現在状態</dt><dd id="adminVersionStatusCurrent"></dd></div>
-          <div><dt>現在progress</dt><dd id="adminVersionStatusCurrentProgress"></dd></div>
-          <div><dt>マップ算出progress</dt><dd id="adminVersionStatusMapProgress"></dd></div>
-          <div><dt>child数</dt><dd id="adminVersionStatusChildren"></dd></div>
+          <div><dt>版・版ID</dt><dd id="adminVersionStatusVersion"></dd></div>
+          <div><dt>差分作者</dt><dd id="adminVersionStatusAuthor"></dd></div>
+          <div><dt>現在の投稿状態</dt><dd id="adminVersionStatusCurrent"></dd></div>
+          <div><dt>現在の進捗</dt><dd id="adminVersionStatusCurrentProgress"></dd></div>
+          <div><dt>進捗マップの算出値</dt><dd id="adminVersionStatusMapProgress"></dd></div>
+          <div><dt>この版からの更新版数</dt><dd id="adminVersionStatusChildren"></dd></div>
           <div><dt>現在の追記受付</dt><dd id="adminVersionStatusCurrentAppend"></dd></div>
         </dl>
         <fieldset class="admin-version-status-targets">
           <legend>修正先</legend>
           <label><input type="radio" name="adminVersionStatusTarget" value="incomplete"> 制作途中</label>
-          <label><input type="radio" name="adminVersionStatusTarget" value="completed"> 完成版</label>
-          <label><input type="radio" name="adminVersionStatusTarget" value="rejected_completed"> 完成済み没譜面</label>
+          <label><input type="radio" name="adminVersionStatusTarget" value="completed"> 通常の完成版</label>
+          <label><input type="radio" name="adminVersionStatusTarget" value="rejected_completed"> 没譜面</label>
         </fieldset>
-        <label for="adminVersionStatusProgress">progress</label>
+        <label for="adminVersionStatusProgress">進捗（%）</label>
         <input id="adminVersionStatusProgress" type="number" min="0" max="100" step="1" required>
         <label class="admin-version-status-check" for="adminVersionStatusAllowAppend">
           <input id="adminVersionStatusAllowAppend" type="checkbox">
@@ -225,8 +229,8 @@
         <textarea id="adminVersionStatusReason" rows="4" minlength="5" maxlength="500" required></textarea>
         <p id="adminVersionStatusWarning" class="admin-version-status-warning" hidden></p>
         <div class="admin-version-status-preview" aria-live="polite">
-          <p><strong>変更前:</strong> <span id="adminVersionStatusBefore"></span></p>
-          <p><strong>変更後:</strong> <span id="adminVersionStatusAfter"></span></p>
+          <p><strong>変更前</strong>　<span id="adminVersionStatusBefore"></span></p>
+          <p><strong>変更後</strong>　<span id="adminVersionStatusAfter"></span></p>
         </div>
         <p id="adminVersionStatusDialogMessage" class="admin-dialog-message" role="alert" hidden></p>
         <div class="admin-dialog-actions">
@@ -248,9 +252,9 @@
 
         <dl class="admin-dialog-summary">
           <div><dt>曲名</dt><dd id="adminDecisionSong"></dd></div>
-          <div><dt>差分</dt><dd id="adminDecisionChart"></dd></div>
-          <div><dt>版</dt><dd id="adminDecisionVersion"></dd></div>
-          <div><dt>直接子</dt><dd id="adminDecisionChildren"></dd></div>
+          <div><dt>差分名</dt><dd id="adminDecisionChart"></dd></div>
+          <div><dt>版・版ID</dt><dd id="adminDecisionVersion"></dd></div>
+          <div><dt>この版からの更新版数</dt><dd id="adminDecisionChildren"></dd></div>
         </dl>
 
         <label for="adminDecisionNote">管理メモ</label>
@@ -268,8 +272,8 @@
     <dialog id="adminBanCreateDialog" class="admin-dialog">
       <form id="adminBanCreateForm" class="admin-dialog-panel">
         <header class="admin-dialog-header">
-          <div><p class="admin-dialog-type">CREATE BAN</p><h2>BANを作成</h2></div>
-          <button type="button" class="dialog-close" data-ban-create-close aria-label="閉じる">x</button>
+          <h2>BANを作成</h2>
+          <button type="button" class="dialog-close" data-ban-create-close aria-label="閉じる">×</button>
         </header>
         <dl class="admin-dialog-summary">
           <div><dt>投稿ログ</dt><dd id="adminBanSourceLog"></dd></div>
@@ -297,8 +301,8 @@
     <dialog id="adminBanLiftDialog" class="admin-dialog">
       <form id="adminBanLiftForm" class="admin-dialog-panel">
         <header class="admin-dialog-header">
-          <div><p class="admin-dialog-type">LIFT BAN</p><h2>BANを解除</h2></div>
-          <button type="button" class="dialog-close" data-ban-lift-close aria-label="閉じる">x</button>
+          <h2>BANを解除</h2>
+          <button type="button" class="dialog-close" data-ban-lift-close aria-label="閉じる">×</button>
         </header>
         <p id="adminBanLiftTarget" class="admin-primary"></p>
         <label for="adminBanLiftNote">解除理由</label>
@@ -312,8 +316,9 @@
     </dialog>
 
     <script src="./theme-controller.js?v=site-theme-14"></script>
-    <script src="./admin.js?v=submission-status-admin-correction-01"></script>
-    <script src="./admin-ban.js?v=ban-01"></script>
-    <script src="./admin-status.js?v=submission-status-admin-correction-01"></script>
+    <script src="./version-ui-model.js?v=rc-unified-20270101"></script>
+    <script src="./admin.js?v=rc-unified-20270101"></script>
+    <script src="./admin-ban.js?v=rc-unified-20270101"></script>
+    <script src="./admin-status.js?v=rc-unified-20270101"></script>
   </body>
 </html>

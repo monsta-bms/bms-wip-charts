@@ -421,7 +421,7 @@
   }
 
   function parseMeasureRangePart(value) {
-    const cleanValue = String(value || "").replace(/^小節:\s*/, "").trim();
+    const cleanValue = String(value || "").replace(/^小節[:：]?\s*/, "").trim();
     const match = cleanValue.match(/^(\d{1,3})(?:\s*-\s*(\d{1,3}))?/);
     if (!match) {
       return [null, null];
@@ -434,10 +434,10 @@
 
   function blockFromElement(blockElement, fallbackIndex) {
     const ariaLabel = blockElement.getAttribute("aria-label") || "";
-    const parts = ariaLabel.split(",").map((part) => part.trim()).filter(Boolean);
-    const notesMatch = ariaLabel.match(/notes:\s*(\d+)/i);
-    const measurePart = parts.find((part) => /^小節:/.test(part) || /^\d{3}(?:\s*-\s*\d{3})?$/.test(part));
-    const timePart = parts.find((part) => /^time:/.test(part) || /^\d+:\d{2}/.test(part));
+    const parts = ariaLabel.split(/[,、]/).map((part) => part.trim()).filter(Boolean);
+    const notesMatch = ariaLabel.match(/(?:notes:|ノーツ[:：]?)\s*(\d+)/i);
+    const measurePart = parts.find((part) => /^小節/.test(part) || /^\d{3}(?:\s*-\s*\d{3})?$/.test(part));
+    const timePart = parts.find((part) => /^(?:time:|時間)/.test(part) || /^\d+:\d{2}/.test(part));
     const [startMeasure, endMeasure] = parseMeasureRangePart(measurePart);
     const [startTimeSec, endTimeSec] = parseTimeRangePart(timePart);
     const index = Number.isInteger(Number(blockElement.dataset.blockIndex))

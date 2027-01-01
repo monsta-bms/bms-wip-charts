@@ -425,13 +425,13 @@
     const startMeasure = formatMeasure(block.startMeasure);
     const endMeasure = formatMeasure(block.endMeasure);
     const measureLine = startMeasure === endMeasure ? startMeasure : `${startMeasure}-${endMeasure}`;
-    const lines = [measureLine];
+    const lines = [`小節 ${measureLine}`];
 
     if (Number.isFinite(Number(block.startTimeSec)) || Number.isFinite(Number(block.endTimeSec))) {
-      lines.push(`${formatSeconds(block.startTimeSec)}-${formatSeconds(block.endTimeSec)}`);
+      lines.push(`時間 ${formatSeconds(block.startTimeSec)}-${formatSeconds(block.endTimeSec)}`);
     }
 
-    lines.push(`notes: ${Number(block.playNotes) || 0}`);
+    lines.push(`ノーツ ${Number(block.playNotes) || 0}`);
     return lines;
   }
 
@@ -482,9 +482,8 @@
 
     const lines = getBlockDetailLines(block);
     progressMapPopover.innerHTML = `
-      <div class="progress-map-popover-title">${html(lines[0])}</div>
-      <div class="progress-map-popover-line">time: ${html(lines[1] || "?")}</div>
-      <div class="progress-map-popover-line">${html(lines[2] || "notes: 0")}</div>
+      <div class="progress-map-popover-title">区間 ${block.index + 1}</div>
+      ${lines.map((line) => `<div class="progress-map-popover-line">${html(line)}</div>`).join("")}
     `;
     positionFloatingBox(progressMapPopover, event);
   }
@@ -758,7 +757,7 @@
   function restoreCompletionSnapshot() {
     const snapshot = appendState.completionRestoreSnapshot;
     if (!snapshot?.progressMap || !Array.isArray(snapshot.progressMap.blocks)) {
-      showText("完成版の状態を確認できません。譜面ファイルを選択し直してください。");
+      showText("通常の完成版の指定を確認できません。譜面ファイルを選択し直してください。");
       return false;
     }
 
@@ -819,7 +818,7 @@
     }
 
     if (appendState.layerKind === "completion_fill") {
-      showText("完成版指定中は進捗範囲を編集できません。編集する場合は完成版を解除してください。");
+      showText("「通常の完成版」では進捗を編集できません。「制作途中」に戻すと区間を編集できます。");
       return;
     }
     const currentPainted = appendState.currentPainted.has(blockIndex);
@@ -906,7 +905,7 @@
     window.BmsPostFormUi?.setSending?.(nextValue);
     if (submitButton) {
       submitButton.disabled = nextValue;
-      submitButton.textContent = nextValue ? "送信中" : appendState.active ? "追記投稿する" : "投稿する";
+      submitButton.textContent = nextValue ? "送信中" : appendState.active ? "追記投稿する" : "この内容で投稿する";
     }
     if (cancelAppendButton) {
       cancelAppendButton.disabled = nextValue;
@@ -926,7 +925,7 @@
     }
     if (chartNameHelp) {
       chartNameHelp.textContent = active
-        ? "親の差分名を引き継いでいます。必要な場合だけ変更してください。"
+        ? "追記元の差分名を引き継いでいます。必要な場合だけ変更してください。"
         : "一覧で差分を区別する名前です。";
     }
   }
@@ -1002,9 +1001,7 @@
     }
 
     const parentIsRejected = parentVersion.isRejected === true || parentVersion.is_rejected === true;
-    const labels = window.BmsVersionLabels;
-    const pathLabel = labels?.buildVersionPathLabel(labels.getBranchPath(parentVersion));
-    const targetLabel = !pathLabel || pathLabel === "BASE" ? "BASE" : "版" + pathLabel;
+    const targetLabel = window.BmsVersionUiModel.formatVersionLabel(parentVersion);
     const warnings = [];
     if (!parentIsRejected && Number(parentVersion.progress) === 100) warnings.push("この版の進捗は100%です。");
     if (window.BmsPostFormUi?.isDirty?.()) warnings.push("投稿フォームの入力内容と選択中のファイルは破棄されます。");
@@ -1039,7 +1036,7 @@
       appendContext.hidden = false;
     }
     if (appendContextTitle) {
-      appendContextTitle.textContent = targetLabel + " から追記";
+      appendContextTitle.textContent = targetLabel + "から追記";
     }
     if (appendParentVersion) {
       appendParentVersion.textContent = targetLabel;
@@ -1126,7 +1123,7 @@
 
     submitPanel?.classList.remove("is-append-mode");
     if (submitTitle) submitTitle.textContent = "投稿フォーム";
-    if (formModeBadge) formModeBadge.textContent = "初回投稿 ver1.0";
+    if (formModeBadge) formModeBadge.textContent = "新規投稿";
     if (appendContext) appendContext.hidden = true;
     if (cancelAppendButton) cancelAppendButton.hidden = true;
     setAppendFieldMode(false);
@@ -1251,9 +1248,9 @@
       if (appendState.fileGridMismatch) {
         window.BmsFormMiniView?.setUnavailable("block格子不一致のためミニビュー非表示");
         if (typeof setProgressMapMessage === "function") {
-          setProgressMapMessage("選択した譜面の進捗ブロック格子が追記元と一致しません", "unavailable");
+          setProgressMapMessage("選択した譜面の区間構成が追記元と一致しません", "unavailable");
         }
-        window.BmsPostFileUi?.setError?.("追記元と進捗ブロックの構成が一致しません。", file);
+        window.BmsPostFileUi?.setError?.("選択した譜面の区間構成が追記元と一致しません。", file);
         setAppendFileAnalysisState("error", { progress: calculateProgress() });
         clearMessage();
         return;
@@ -1385,7 +1382,7 @@
         && policyState?.hasValidAppendFile
       );
       if (!completionStateValid) {
-        addError("completion", "完成版の状態を確認できません。譜面ファイルを選択し直してください。", "COMPLETION_ACTION_REQUIRED");
+        addError("completion", "通常の完成版の指定を確認できません。譜面ファイルを選択し直してください。", "COMPLETION_ACTION_REQUIRED");
       }
     }
 
@@ -1399,11 +1396,11 @@
       }
     }
     if (appendState.fileGridMismatch && appendState.fileAnalysisStatus !== "error") {
-      addError("progressMap", "選択した譜面の進捗ブロック格子が追記元と一致しません。", "PROGRESS_MAP_BLOCK_COUNT_MISMATCH");
+      addError("progressMap", "選択した譜面の区間構成が追記元と一致しません。", "PROGRESS_MAP_BLOCK_COUNT_MISMATCH");
     }
     const policyState = window.BmsAppendPolicy?.snapshot?.();
     if (!policyState?.isCompleted && window.BmsAppendPolicy?.effectiveValue?.() === false) {
-      addError("allowAppend", "追記未完成版では追記受付を停止できません。", "APPEND_POLICY_LOCKED_FOR_INCOMPLETE");
+      addError("allowAppend", "制作途中の譜面は追記受付を停止できません。", "APPEND_POLICY_LOCKED_FOR_INCOMPLETE");
     }
 
     if (errors.length > 0) {
@@ -1582,7 +1579,7 @@
         const difficulty = version.difficulty || "未入力";
         const progress = Number.isFinite(Number(version.progress)) ? Number(version.progress) : 0;
         const thumbnail = renderProgressThumbnail(version);
-        const displayVersionLabel = String(version.displayVersion || "ver?.?");
+        const displayVersionLabel = window.BmsVersionUiModel.formatVersionLabel(version);
         const uiModel = makeVersionUiModel(version, {
           hasProgressMap: isUsableProgressMap(version.progressMap)
         });
@@ -1602,7 +1599,7 @@
 
         return `
           <div class="version-row">
-            <div class="version-tag">${html(version.displayVersion || "ver?.?")}</div>
+            <div class="version-tag">${html(displayVersionLabel)}</div>
             <div class="meta-block">
               <span class="meta-label">想定難易度</span>
               <span class="meta-value">${html(difficulty)}</span>
@@ -1612,7 +1609,7 @@
               <span class="meta-value">${html(version.author || "未入力")}</span>
             </div>
             <div class="meta-block">
-              <span class="meta-label">進捗度</span>
+              <span class="meta-label">進捗</span>
               <span class="progress-pill">${html(progress)}%</span>
               ${rejectedBadge}
             </div>
@@ -1620,7 +1617,7 @@
               ${thumbnail || ""}
             </div>
             <div class="meta-block">
-              <span class="meta-label">コメント</span>
+              <span class="meta-label">投稿者コメント</span>
               <span class="meta-value">${html(version.comment || "")}</span>
             </div>
             <div class="version-actions">
@@ -1641,7 +1638,7 @@
               <span class="chart-artist">${html(song.artist || "Unknown Artist")}</span>
             </div>
             <div class="chart-origin-name">
-              <span class="chart-origin-name-label">起点差分名：</span>
+              <span class="chart-origin-name-label">初版の差分名　</span>
               <span class="chart-origin-name-value" title="${html(chart.name || "差分名未入力")}">${html(chart.name || "差分名未入力")}</span>
             </div>
           </div>

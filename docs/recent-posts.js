@@ -421,19 +421,19 @@
     close.setAttribute("aria-label", "閉じる");
     close.append(icon("close"));
     bar.append(node("span", "rc-level", item.level), node("span", "", dateLabel(item.date)),
-      node("span", "", item.version.displayVersion || ""), close);
+      node("span", "rc-dialog-edition", window.BmsVersionUiModel.formatVersionLabel(item.version)), close);
     const title = node("h2");
     title.id = "recentDetailTitle";
     addTitle(title, item);
     const author = node("div", "rc-attribution");
-    const credit = node("p", "", "差分作者　");
+    const credit = node("p", "", "差分作者");
     credit.append(node("strong", "", item.author));
     author.append(credit, ranking(item));
     const analysis = node("div", "rc-analysis");
     analysis.append(progress(item));
     if (item.graph) analysis.append(node("p", "", analysis.querySelector("canvas").title));
     panel.append(bar, title, node("p", "rc-artist", item.artist), author, analysis,
-      node("h3", "", "投稿者コメント"), node("p", "rc-comment", item.version.comment || "コメントはありません。"));
+      node("h3", "", "投稿者コメント"), node("p", "rc-comment", item.version.comment || "投稿者コメントはありません。"));
     const links = node("div", "rc-detail-links");
     if (item.model.originLink.available) {
       const origin = link("", item.model.originLink.url, "原曲");
@@ -611,7 +611,7 @@
 
   function versionState(version, model) {
     if (model.lifecycle.state === "withdrawal_pending") return "取り下げ申請中";
-    return version.isRejected ? "没譜面" : version.completed ? "完成" : "制作途中";
+    return version.isRejected ? "没譜面" : version.completed ? "完成版" : "制作途中";
   }
 
   function getItems(entry, group) {
@@ -934,20 +934,18 @@
       group.classList.add("rc-empty");
       return;
     }
-    const versionLabel = item => item.row.querySelector(".version-main-label")?.textContent.trim()
-      || item.version.displayVersion;
     for (const item of ordered) {
       item.idPrefix = selected ? "selected-" : "recent-";
       item.selected = item === selected && !newest;
       item.graph = density(item.map, window.getProgressThumbnailBlockRanges?.(item.version.id));
       if (!changes.length) continue;
-      item.edition = item === root ? "初版" : "更新版 " + versionLabel(item);
+      item.edition = window.BmsVersionUiModel.formatVersionLabel(item.version);
       item.label += "（" + item.edition + "）";
       if (item !== root) {
         const parent = item.version.parentVersionId ? byId.get(item.version.parentVersionId)
           : byPath.get(item.row.dataset.parentBranchPath);
         item.parent = parent;
-        item.source = parent ? (parent === root ? "初版" : "更新版 " + versionLabel(parent)) + "から" : "元の版は非公開";
+        item.source = parent ? window.BmsVersionUiModel.formatVersionLabel(parent.version) + "から" : "元の版は非公開";
       }
     }
     const finished = ordered.filter(isFinished);
@@ -993,8 +991,7 @@
     const source = document.createElement("div");
     const graphMap = window.BmsSearchProgress?.register(version);
     const blocks = window.getProgressThumbnailBlockRanges?.(version.id);
-    const root = version.branchPath === "root" || version.versionLabel === "BASE";
-    const edition = root ? "初版" : "更新版 " + (version.versionLabel || "—");
+    const edition = window.BmsVersionUiModel.formatVersionLabel(version);
     const item = {
       ...description({ song: { title: version.title, artist: version.artist } }, version),
       version, model, catalog, row: source, chartId: version.chartId, idPrefix: "search-",

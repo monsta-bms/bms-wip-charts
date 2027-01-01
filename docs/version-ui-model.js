@@ -87,6 +87,37 @@
     });
   }
 
+  function branchSegmentToNumber(segment) {
+    const value = String(segment || "").trim().toLowerCase();
+    if (!/^[a-z]+$/.test(value)) {
+      return value || "0";
+    }
+
+    let number = 0;
+    for (const character of value) {
+      number = number * 26 + (character.charCodeAt(0) - 96);
+    }
+    return String(number);
+  }
+
+  function buildVersionPathLabel(branchPath) {
+    const parts = String(branchPath || "root").split("/").filter(Boolean);
+    const pathParts = parts[0] === "root" ? parts.slice(1) : parts;
+    if (pathParts.length === 0) {
+      return "BASE";
+    }
+
+    return pathParts.map(branchSegmentToNumber).join("-");
+  }
+
+  // API labels and branch paths are identifiers. Only their visible text is localized.
+  function formatVersionLabel(version) {
+    const path = version?.branchPath || version?.branch_path;
+    const label = path ? buildVersionPathLabel(path) : String(version?.versionLabel || "").trim();
+    if (label === "BASE") return "初版";
+    return label ? "更新版 " + label : "版不明";
+  }
+
   function normalizeExternalHttpUrl(value) {
     if (typeof value !== "string" || !value.trim()) {
       return null;
@@ -408,6 +439,9 @@
 
   return freezeRecord({
     buildVersionUiModel,
+    branchSegmentToNumber,
+    buildVersionPathLabel,
+    formatVersionLabel,
     normalizeExternalHttpUrl,
     normalizeWorkerDownloadUrl,
     normalizeLifecycleState

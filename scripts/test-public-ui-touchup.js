@@ -68,18 +68,18 @@ check("compact progress and comment are sibling columns", () => {
 });
 check("compact comments receive the expanded flexible track", () => assert.match(sources.listCss, /62px minmax\(360px, 1\.95fr\) 204px/u));
 check("compact actions fill only the narrow shared desktop track", () => assert.match(sources.listCss, /204px[\s\S]*\.compact-actions-cell\s*\{[\s\S]*width:\s*100%;/u));
-check("compact actions retain exactly two desktop rows", () => assert.match(sources.listCss, /"origin download append"\s*\n\s*"comment comment delete"[\s\S]*grid-template-rows:\s*repeat\(2, 32px\)/u));
+check("compact actions retain exactly two desktop rows", () => assert.match(sources.listCss, /"origin origin download download append append"\s*\n\s*"comment comment comment delete delete delete"[\s\S]*grid-template-rows:\s*repeat\(2, 32px\)/u));
 check("mobile actions remain two columns and 44 pixels tall", () => assert.match(sources.listCss, /@media \(max-width: 820px\)[\s\S]*repeat\(2, minmax\(0, 1fr\)\)[\s\S]*min-height:\s*44px;[\s\S]*width:\s*100%;/u));
 check("top assets use the corresponding release cache key", () => {
   for (const asset of ["style.css", "branch-tree-list.css", "version-management-ui.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js", "branch-tree-list.js"]) {
-    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${asset === "style.css" ? "public-ui-touchup-03-patch1" : asset.endsWith(".js") || ["branch-tree-list.css", "list.css"].includes(asset) ? "rc-unified-20270101" : "recycle-ui-20261230"}`, "u"));
   }
 });
 check("list assets use the corresponding release cache key", () => {
   for (const asset of ["style.css", "list.css", "version-management-ui.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "shared-scores-20270101" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${asset === "style.css" ? "public-ui-touchup-03-patch1" : asset.endsWith(".js") || ["branch-tree-list.css", "list.css"].includes(asset) ? "rc-unified-20270101" : "recycle-ui-20261230"}`, "u"));
   }
-  assert.match(sources.listHtml, /\.\/list\.js\?v=shared-scores-20270101/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=rc-unified-20270101/u);
 });
 check("changelog records the public touchup without operational details", () => {
   assert.match(sources.changelog, /CHANGELOG_20260807[\s\S]*投稿者コメント[\s\S]*進捗率の色[\s\S]*コメントを広く、操作をコンパクト/u);

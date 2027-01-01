@@ -127,11 +127,11 @@ check("tree and compact rerenders remount the same author-comment component", ()
   assert.match(compact, /createCommentControl/);
 });
 check("compact list exposes the two-stage completed and rejected filters", () => {
-  assert.match(compactHtml, /name="compactStatusGroup" value="finished"[^>]*><span>完成済み<\/span>/u);
-  assert.match(compactHtml, /name="compactStatusGroup" value="incomplete"[^>]*><span data-copy-key="list-status-incomplete">制作途中（すべて）<\/span>/u);
-  assert.match(compactHtml, /name="compactStatusGroup" value="no_completed_tree"[^>]*><span data-copy-key="list-status-no-completed-tree">完成版のない譜面<\/span>/u);
-  assert.match(compactHtml, /name="compactFinishedStatus" value="finished"[^>]*><span data-copy-key="list-status-finished">完成＋没譜面<\/span>/u);
-  assert.match(compactHtml, /name="compactFinishedStatus" value="complete"[^>]*><span data-copy-key="list-status-complete">通常完成<\/span>/u);
+  assert.match(compactHtml, /name="compactStatusGroup" value="finished"[^>]*><span>完成版<\/span>/u);
+  assert.match(compactHtml, /name="compactStatusGroup" value="incomplete"[^>]*><span data-copy-key="list-status-incomplete">制作途中<\/span>/u);
+  assert.match(compactHtml, /name="compactStatusGroup" value="no_completed_tree"[^>]*><span data-copy-key="list-status-no-completed-tree">完成版なし<\/span>/u);
+  assert.match(compactHtml, /name="compactFinishedStatus" value="finished"[^>]*><span data-copy-key="list-status-finished">すべて<\/span>/u);
+  assert.match(compactHtml, /name="compactFinishedStatus" value="complete"[^>]*><span data-copy-key="list-status-complete">通常の完成版<\/span>/u);
   assert.match(compactHtml, /name="compactFinishedStatus" value="rejected"[^>]*><span data-copy-key="list-status-rejected">没譜面<\/span>/u);
   assert.match(compact, /validStatuses = new Set\(\["all", "incomplete", "complete", "rejected", "finished", "no_completed_tree"\]\)/u);
 });

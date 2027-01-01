@@ -1073,9 +1073,9 @@
   display: grid;
   gap: 6px;
   grid-template-areas:
-    "origin download append"
-    "comment comment delete";
-  grid-template-columns: auto auto max-content;
+    "origin origin download download append append"
+    "comment comment comment delete delete delete";
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: repeat(2, 32px);
   justify-content: center;
   justify-self: end;
@@ -1382,10 +1382,10 @@
 }
 @media (min-width: 821px) {
   .compact-actions-cell {
-    grid-template-columns: repeat(3,minmax(0,1fr));
     justify-content: stretch;
   }
   .compact-actions-cell > :is(a,button,.compact-link-control) { width: 100%; padding-inline: 3px; }
+  .compact-actions-cell > button.secondary.version-management-button { width: 100%; padding-inline: 2px; }
   .compact-filter-row:last-of-type { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
   .compact-filter-row:has(.compact-sort-options), .compact-date-filter-row:not([open]) { border: 0; }
   .compact-radio-choice, .compact-favorite-filter { min-height: 38px; }
@@ -1435,6 +1435,12 @@
 .rc-catalog .rc-permalink:hover { text-decoration: underline; }
 .rc-catalog .rc-song-meta .compact-state-badge { font: 550 12px/1.4 var(--rc-font); }
 .rc-catalog .rc-date .compact-relative-time-badge { margin: 0; width: fit-content; }
+.rc-catalog .compact-status-hint:not([hidden]) {
+  display: inline-block;
+  margin: 4px 0 4px 10px;
+  color: var(--rc-muted);
+  font: 500 13px/1.5 var(--rc-font);
+}
 .rc-catalog #recentIrPicker { padding: 0; margin: 0 0 12px; }
 .rc-catalog #recentIrPicker[hidden] { display: none; }
 .rc-catalog .rc-switch button[data-date-shortcut] { padding-inline: 14px; }
@@ -1455,7 +1461,8 @@
 @media (max-width:820px) {
   .rc-catalog .compact-filter-row { grid-template-columns: minmax(0,1fr); gap: 6px; }
   .rc-catalog .compact-radio-group.rc-switch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; white-space: normal; }
-  .rc-catalog .compact-finished-subtypes .rc-switch { grid-template-columns: 1.4fr 1fr 1fr; }
+  .rc-catalog .compact-finished-subtypes .rc-switch { grid-template-columns: 1fr 1.7fr 1fr; }
+  .rc-catalog .compact-status-hint:not([hidden]) { margin: 6px 0 0; }
   .rc-catalog .rc-switch label > span { text-align: center; padding: 4px 3px; }
   .rc-catalog .compact-filter-panel .rc-switch > label:nth-child(3):not(:last-child) { border-left: none; }
   .rc-catalog .compact-status-options:has(:nth-child(4)) > label:nth-child(n+3) { border-top: 1px solid var(--rc-edge); }

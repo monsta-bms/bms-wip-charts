@@ -90,7 +90,7 @@ function buildBrowserFixture(theme) {
     request,
     table: starTable,
     theme: difficultyTableHtml.getDifficultyTableHtmlTheme(request),
-    models: [makeModel(1), makeModel(3), makeModel(2)]
+    models: [makeModel(1), makeModel(3, { postComment: "短い投稿者コメントです。" }), makeModel(2)]
   });
 }
 
@@ -494,9 +494,10 @@ async function runTests(fixtures) {
     assert.match(doubleBody, /<h1 id="table-description-heading">RC★★ 難易度表<\/h1>/u);
   });
   await check("20 explanation defines published states and link roles", () => {
-    for (const value of ["完成版", "完成済み没譜面", "BMS-IR", "原曲", "差分ファイル", "投稿者コメント"]) {
+    for (const value of ["公開中でDLできる完成版（没譜面を含む）", "BMS-IR", "原曲", "差分ファイル", "投稿者コメント"]) {
       assert.ok(starBody.includes(value), value);
     }
+    assert.ok(!starBody.includes("完成済み没譜面"));
   });
   await check("21 total count reflects the selected table", () => {
     assert.match(starBody, /<strong>全4譜面<\/strong>/u);
@@ -515,7 +516,7 @@ async function runTests(fixtures) {
   });
   await check("RC star has one public-site home link", () => {
     assert.equal(countMatches(starBody, /class="home-link"/gu), 1);
-    assert.match(starBody, /href="https:\/\/monsta-bms\.github\.io\/bms-wip-charts\/">/u);
+    assert.match(starBody, /href="https:\/\/monsta-bms\.github\.io\/bms-wip-charts\/\?theme=default">/u);
   });
   await check("RC double-star has one public-site home link", () => {
     assert.equal(countMatches(doubleBody, /class="home-link"/gu), 1);
@@ -536,17 +537,36 @@ async function runTests(fixtures) {
       const header = html.match(/<header class="page-header">([\s\S]*?)<\/header>/u)?.[1];
       assert.ok(header);
       assert.equal(countMatches(header, /class="post-link"/gu), 1);
-      assert.ok(header.includes('index.html#post">差分を投稿</a>'));
+      assert.ok(header.includes('index.html?theme=default#post">差分を投稿</a>'));
       const menus = [...header.matchAll(/<nav class="switches"[^>]*>([\s\S]*?)<\/nav>/gu)];
       assert.equal(menus.length, 2);
       assert.equal(menus[0][1], menus[1][1]);
       for (const name of ["guide", "list", "changelog", "links"]) {
-        assert.ok(menus[0][1].includes(`href="https://monsta-bms.github.io/bms-wip-charts/${name}.html"`));
+        assert.ok(menus[0][1].includes(`href="https://monsta-bms.github.io/bms-wip-charts/${name}.html?theme=default"`));
       }
       assert.equal(countMatches(header, /popovertarget="table-menu"/gu), 2);
       assert.equal(countMatches(header, /id="table-menu" popover="auto"/gu), 1);
       assert.ok(html.includes("@supports not selector(:popover-open)"));
       assert.ok(!header.includes("<script"));
+    }
+  });
+  await check("both RC tables pass only their active theme to Pages links and preserve #post", async () => {
+    for (const id of ["rc-star", "rc-double-star"]) {
+      for (const query of ["white", "default", "dark", "neon"]) {
+        const theme = query === "neon" ? "default" : query;
+        const html = await (await route(`/difficulty-tables/${id}?theme=${query}&unrelated=skip`)).text();
+        const links = [...html.matchAll(/href="([^"]+)"/gu)].map((match) => match[1]);
+        const pages = links.filter((link) => link.startsWith(difficultyTableHtml.PUBLIC_SITE_HOME_URL));
+        assert.equal(pages.length, 10); // Logo, post, four links in each of two menus.
+        for (const link of pages) {
+          const url = new URL(link);
+          assert.equal(url.search, `?theme=${theme}`);
+          assert.equal(url.hash, url.pathname.endsWith("/index.html") ? "#post" : "");
+        }
+        const resources = links.filter((link) => link.startsWith("http") && !pages.includes(link));
+        assert.ok(resources.every((link) => !new URL(link).searchParams.has("theme")));
+        assert.ok(!html.includes("unrelated"));
+      }
     }
   });
   await check("25 level sections follow header level order", () => {
@@ -566,19 +586,19 @@ async function runTests(fixtures) {
   });
   await check("28 all seven columns are present in fixed order", () => {
     const headers = [...starBody.matchAll(/<th[^>]*>([^<]+)<\/th>/gu)].slice(0, 7).map((match) => match[1]);
-    assert.deepEqual(headers, ["難易度", "曲名", "アーティスト", "作者一覧", "コメント", "原曲", "DL"]);
+    assert.deepEqual(headers, ["難易度", "曲名", "アーティスト", "差分作者一覧", "元難易度・投稿者コメント", "原曲", "DL"]);
   });
   await check("29 empty selection produces a complete empty state without a table", async () => {
     const emptyEnv = {
       ...env,
       DB: { prepare: () => ({ all: async () => ({ results: [] }) }) }
     };
-    const response = await route("/difficulty-tables/rc-star", {}, emptyEnv);
+    const response = await route("/difficulty-tables/rc-star?theme=white", {}, emptyEnv);
     const body = await response.text();
     assert.ok(body.includes("現在、この難易度に掲載されている譜面はありません。"));
     assert.equal(countMatches(body, /<table\b/gu), 0);
     assert.ok(body.includes("header.json") && body.includes("data.json"));
-    assert.ok(body.includes("投稿一覧を見る"));
+    assert.match(body, /href="https:\/\/monsta-bms\.github\.io\/bms-wip-charts\/list\.html\?theme=white">投稿一覧を見る/u);
   });
   await check("30 unavailable metadata falls back to stored display fields", () => {
     assert.ok(starBody.includes("Unavailable Stored [TEST]"));
@@ -641,19 +661,56 @@ async function runTests(fixtures) {
   });
 
   await check("43 original difficulty is always visible", () => {
-    assert.ok(starBody.includes("元: ★1"));
-    assert.ok(starBody.includes("元: ★2"));
+    assert.match(starBody, /class="original-difficulty">.*?元難易度<\/span>.*?元<\/span> ★1<\/span>/u);
+    assert.match(starBody, /class="original-difficulty">.*?元難易度<\/span>.*?元<\/span> ★2<\/span>/u);
   });
   await check("44 no post comment means no details in that row", () => {
     const fallbackRow = starBody.match(/<tr class="chart-row" role="row">[\s\S]*?Unavailable Stored[\s\S]*?<\/tr>/u)?.[0] ?? "";
     assert.ok(!fallbackRow.includes("<details"));
   });
   await check("45 post comment adds native details", () => {
-    assert.match(starBody, /<details class="row-comment"><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
+    assert.match(starBody, /<details class="row-comment"><summary aria-label="Stored Featured \[Nebula\]の投稿者コメント" aria-controls="level-2-heading-comment-\d+" title="投稿者コメントを開閉">/u);
   });
   await check("46 details uses native keyboard-operable summary without inline handlers", () => {
-    assert.match(starBody, /<details[^>]*><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
+    assert.match(starBody, /<details class="row-comment"><summary [^>]+><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary><\/details>/u);
     assert.ok(!starBody.includes("onclick="));
+  });
+  await check("comment rows follow their own chart, span every column, and skip empty posts", () => {
+    const html = difficultyTableHtml.buildDifficultyTableHtml({
+      request: new Request("http://127.0.0.1:4178/difficulty-tables/rc-star"),
+      table: starTable,
+      theme: "default",
+      models: [
+        makeModel(1, { postComment: "投稿者コメント1 <b>改行</b>\n行2" }),
+        makeModel(3, { postComment: " \t\n　" }),
+        makeModel(5, { postComment: "投稿者コメント2" }),
+        makeModel(2, { postComment: "投稿者コメント3" })
+      ]
+    });
+    const groups = [...html.matchAll(/<tbody role="rowgroup">([\s\S]+?)<\/tbody>/gu)].map((match) => match[1]);
+    assert.equal(groups.length, 4);
+    const ids = new Set();
+    for (const [index, group] of groups.entries()) {
+      const chart = group.match(/<tr class="chart-row" role="row">[\s\S]*?<\/tr>/u)?.[0];
+      assert.ok(chart && !chart.includes('class="comment-body"'));
+      if (index === 1) {
+        assert.doesNotMatch(group, /<details|<summary|comment-row|comment-body/u);
+        continue;
+      }
+      const id = chart.match(/aria-controls="(level-\d+-heading-comment-\d+)"/u)?.[1];
+      assert.ok(id && !ids.has(id));
+      ids.add(id);
+      assert.equal(countMatches(group, /class="comment-body"/gu), 1);
+      assert.ok(group.trim().startsWith(`${chart}<tr class="comment-row" role="row" id="${id}">`));
+      assert.match(group, /<td role="cell" colspan="7">/u);
+      assert.ok(group.includes(`<div class="comment-body">投稿者コメント${ids.size}`));
+    }
+    assert.ok(html.includes("投稿者コメント1 &lt;b&gt;改行&lt;/b&gt;\n行2"));
+    assert.ok(html.includes(".chart-row:not(:has(.row-comment[open])) + .comment-row { display: none; }"));
+    assert.ok(html.includes(".comment-detail { grid-template-columns: minmax(0, 1fr); }"));
+    assert.ok(html.includes(".row-comment { display: none; }"));
+    assert.ok(html.includes("@supports selector(:has(*))"));
+    assertNoExecutableInjection(html);
   });
   await check("47 comment newlines are preserved structurally", () => {
     assert.ok(starBody.includes("line 1\nline 2 🎵"));
@@ -694,9 +751,9 @@ async function runTests(fixtures) {
   await check("58 title attributes remain fixed and cannot be injected", () => {
     const titles = [...starBody.matchAll(/\stitle="([^"]*)"/gu)].map((match) => match[1]);
     assert.ok(titles.length > 0);
-    assert.ok(titles.every((value) => ["BMS-IRで譜面情報を開く", "コメントを表示", "テーマの切替"].includes(value)));
+    assert.ok(titles.every((value) => ["BMS-IRで譜面情報を開く", "投稿者コメントを開閉", "テーマの切替"].includes(value)));
     assert.equal(titles.filter((value) => value === "テーマの切替").length, 1);
-    assert.ok(titles.includes("コメントを表示"));
+    assert.ok(titles.includes("投稿者コメントを開閉"));
   });
   await check("59 only the fixed copy script runs and the registration URL always identifies the current table", async () => {
     for (const id of ["rc-star", "rc-double-star"]) {
@@ -757,12 +814,14 @@ async function runTests(fixtures) {
       assert.ok(starBody.includes(`<table class="difficulty-table" role="table" aria-labelledby="level-${level}-heading">`));
     }
   });
-  await check("65 zebra selectors are scoped to chart rows and reset per tbody", () => {
-    assert.match(starBody, /\.difficulty-table tbody \.chart-row:nth-child\(odd\) \{ background: var\(--row\); \}/u);
-    assert.match(starBody, /\.difficulty-table tbody \.chart-row:nth-child\(even\) \{ background: var\(--row-alt\); \}/u);
+  await check("65 zebra stripes count charts independently of their optional comment rows", () => {
+    assert.match(starBody, /\.difficulty-table tbody:nth-of-type\(odd\) \.chart-row \{ background: var\(--row\); \}/u);
+    assert.match(starBody, /\.difficulty-table tbody:nth-of-type\(even\) \.chart-row \{ background: var\(--row-alt\); \}/u);
     assert.match(starBody, /\.difficulty-table tbody \.chart-row:hover \{ background: var\(--row-hover\); \}/u);
     const tableBodies = [...starBody.matchAll(/<tbody role="rowgroup">([\s\S]*?)<\/tbody>/gu)].map((match) => match[1]);
+    assert.equal(tableBodies.length, 4);
     assert.ok(tableBodies.every((body) => body.trimStart().startsWith('<tr class="chart-row" role="row">')));
+    assert.ok(tableBodies.every((body) => countMatches(body, /<tr class="chart-row"/gu) === 1));
   });
   await check("66 data cells use horizontal rules without vertical borders", () => {
     const style = starBody.match(/<style>([\s\S]*?)<\/style>/u)?.[1] ?? "";
@@ -783,9 +842,9 @@ async function runTests(fixtures) {
     assert.ok(starBody.includes("--action: #097354;"));
   });
   await check("69 compact comment summary keeps native details and an accessible icon", () => {
-    assert.match(starBody, /<div class="comment-summary"><span class="original-difficulty">元: ★2<\/span><details class="row-comment"><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
+    assert.match(starBody, /元<\/span> ★2<\/span><details class="row-comment"><summary aria-label="[^"]+の投稿者コメント" aria-controls="[^"]+" title="投稿者コメントを開閉"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
     assert.match(starBody, /\.row-comment summary[\s\S]*min-width: 40px;[\s\S]*min-height: 40px;/u);
-    assert.match(starBody, /\.comment-body \{[\s\S]*background: transparent;/u);
+    assert.match(starBody, /\.comment-row \{ background: var\(--surface\); \}/u);
   });
   await check("70 mobile keeps actions horizontal with 44px targets", () => {
     assert.match(starBody, /"origin download";/u);
@@ -849,7 +908,7 @@ async function runTests(fixtures) {
       assert.ok(body.includes("難易度表を読み込めませんでした。"));
       assert.ok(!body.includes("private SQL detail"));
       assert.equal(countMatches(body, /class="home-link"/gu), 1);
-      assert.match(body, /href="https:\/\/monsta-bms\.github\.io\/bms-wip-charts\/">/u);
+      assert.match(body, /href="https:\/\/monsta-bms\.github\.io\/bms-wip-charts\/\?theme=dark">/u);
       assert.equal(logs.length, 1);
       assert.deepEqual(logs[0], [
         "[difficulty-table-view] failed to build page",
@@ -877,7 +936,7 @@ async function runTests(fixtures) {
     const row = rows.find((candidate) => candidate.includes("Published Rejected Chart"));
     assert.ok(row);
     assert.match(row, /RC★★5/u);
-    assert.match(row, /元: st9\?/u);
+    assert.match(row, /元<\/span> st9\?/u);
     assert.doesNotMatch(starBody, /Published Rejected Chart/u);
   });
 

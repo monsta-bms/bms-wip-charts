@@ -114,7 +114,7 @@
     if (state.lifecycleStatus === "active" && state.canRequestWithdrawal) {
       if (state.requestPreview === "immediate_delete") return "24時間以内の投稿なので即時削除できます。";
       if (state.requestPreview === "grace_auto_delete") return "即時削除はできません。7日間に追記がなければ自動削除します。";
-      if (state.requestPreview === "manual_review") return "派生版があるため、DLを停止して管理者確認へ進みます。";
+      if (state.requestPreview === "manual_review") return "更新版があるため、DLを停止して管理者確認へ進みます。";
     }
     switch (state.lifecycleStatus) {
       case "withdrawal_pending":
@@ -169,7 +169,7 @@
     if (state.lifecycleStatus === "active" && state.canRequestWithdrawal) {
       if (state.requestPreview === "immediate_delete") {
         actionTitle.textContent = "即時削除";
-        description.textContent = "投稿から24時間以内で、派生版や参照がありません。取り下げると直ちに削除され、元に戻せません。";
+        description.textContent = "投稿から24時間以内で、更新版や参照がありません。取り下げると直ちに削除され、元に戻せません。";
         actionButton.textContent = "今すぐ削除する";
       } else if (state.requestPreview === "grace_auto_delete") {
         actionTitle.textContent = "DL停止・7日後に自動削除";
@@ -179,7 +179,7 @@
         reasonInput.required = true;
       } else {
         actionTitle.textContent = "DL停止・管理者確認";
-        description.textContent = "派生版または参照があるため、自動削除できません。ダウンロードを停止し、申請理由を管理者が確認します。版ツリーの関係を保つため、履歴が残る場合があります。";
+        description.textContent = "更新版または参照があるため、自動削除できません。ダウンロードを停止し、申請理由を管理者が確認します。版ツリーの関係を保つため、履歴が残る場合があります。";
         actionButton.textContent = "DLを停止して管理者確認を申請";
         reasonField.hidden = false;
         reasonInput.required = true;
@@ -190,7 +190,7 @@
     if (state.lifecycleStatus === "withdrawal_pending" && state.handlingMode !== "immediate_delete") {
       if (state.handlingMode === "manual_review") {
         actionTitle.textContent = "DL停止・管理者確認待ち";
-        description.textContent = "ダウンロードを停止しています。申請理由と派生版の状態を管理者が確認します。取り消すと、今回の申請によるDL停止を解除します。";
+        description.textContent = "ダウンロードを停止しています。申請理由と更新版の状態を管理者が確認します。取り消すと、今回の申請によるDL停止を解除します。";
       } else {
         actionTitle.textContent = "DL停止・自動削除待ち";
         description.textContent = `ダウンロードを停止しています。${formatDateTime(state.scheduledAt)}以降、申請後の追記や参照がなければ自動削除します。取り消すと、今回の申請によるDL停止を解除します。`;
@@ -216,7 +216,7 @@
       description.textContent = "この投稿は従来方式の取り下げ・削除処理中です。";
     } else if (state.lifecycleStatus === "tombstoned") {
       actionTitle.textContent = "投稿者により取り下げられました";
-      description.textContent = "派生版を維持するため、版ツリー上の履歴だけ残っています。";
+      description.textContent = "更新版を維持するため、版ツリー上の履歴だけ残っています。";
     } else {
       actionTitle.textContent = "投稿を取り下げる";
       description.textContent = "この投稿は現在取り下げできません。";
@@ -324,7 +324,7 @@
     state.lifecycleUnavailable = false;
     state.submitting = false;
 
-    title.textContent = `削除確認: ${state.versionLabel}`;
+    title.textContent = "削除・取り下げ";
     if (songValue) songValue.textContent = state.songTitle;
     if (chartValue) chartValue.textContent = state.chartName;
     versionValue.textContent = state.versionLabel;
@@ -449,7 +449,7 @@
         : outcome === "immediate_deleted"
           ? "投稿を削除しました。"
           : outcome === "tombstoned"
-            ? "投稿者により取り下げられました。派生版を維持するため、版ツリー上の履歴だけ残っています。"
+            ? "投稿者により取り下げられました。更新版を維持するため、版ツリー上の履歴だけ残っています。"
             : outcome === "processing"
               ? "取り下げ処理を受け付けました。処理完了までしばらくお待ちください。"
               : state.handlingMode === "manual_review"

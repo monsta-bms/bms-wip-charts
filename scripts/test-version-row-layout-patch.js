@@ -44,7 +44,7 @@ check("header and row share sizing and horizontal geometry", () => {
 
 check("desktop version actions are a fixed two-row grid", () => {
   assert.match(desktopActions, /display:\s*grid;/);
-  assert.match(desktopActions, /"origin download append"\s*\n\s*"comment comment delete"/);
+  assert.match(desktopActions, /"origin origin download download append append"\s*\n\s*"comment comment comment delete delete delete"/);
   assert.match(desktopActions, /grid-template-rows:\s*repeat\(2, 32px\);/);
 });
 
@@ -72,7 +72,7 @@ check("mobile version actions retain the explicit two-column card grid", () => {
 
 check("compact desktop actions also use the fixed two-row grid", () => {
   assert.match(compactActions, /display:\s*grid;/);
-  assert.match(compactActions, /"origin download append"\s*\n\s*"comment comment delete"/);
+  assert.match(compactActions, /"origin origin download download append append"\s*\n\s*"comment comment comment delete delete delete"/);
   assert.match(compactActions, /grid-template-rows:\s*repeat\(2, 32px\);/);
 });
 
@@ -119,17 +119,17 @@ check("empty comment regions remain collapsed", () => {
 
 check("changed index assets share the patch cache key", () => {
   for (const asset of ["style.css", "branch-tree-list.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js", "branch-tree-list.js"]) {
-    assert.match(indexHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`));
+    assert.match(indexHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${asset === "style.css" ? "public-ui-touchup-03-patch1" : asset.endsWith(".js") || ["branch-tree-list.css", "list.css"].includes(asset) ? "rc-unified-20270101" : "recycle-ui-20261230"}`));
   }
   assert.match(indexHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
 });
 
 check("changed list assets share the patch cache key", () => {
   for (const asset of ["style.css", "list.css", "version-comment-ui.css", "version-ui-model.js", "version-comment-ui.js"]) {
-    assert.match(listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "shared-scores-20270101" : "recycle-ui-20261230"}`));
+    assert.match(listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${asset === "style.css" ? "public-ui-touchup-03-patch1" : asset.endsWith(".js") || ["branch-tree-list.css", "list.css"].includes(asset) ? "rc-unified-20270101" : "recycle-ui-20261230"}`));
   }
   assert.match(listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
-  assert.match(listHtml, /\.\/list\.js\?v=shared-scores-20270101/);
+  assert.match(listHtml, /\.\/list\.js\?v=rc-unified-20270101/);
 });
 
 check("specification and test plan record the layout patch", () => {

@@ -430,7 +430,6 @@ body > .page-shell {
 }
 .quick-use-item > a {
   align-self: flex-start;
-  margin-top: auto;
   gap: .5em;
   padding-inline: 1em;
   border: 1px solid var(--rc-separator);

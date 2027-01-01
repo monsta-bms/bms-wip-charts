@@ -317,6 +317,10 @@
     return "";
   }
 
+  function dateCaption() {
+    return state.sort === "updated" ? "曲の更新日" : "投稿日";
+  }
+
   function renderRelativeTimeBadge(createdAt) {
     const source = String(createdAt || "");
     if (!source) {
@@ -324,7 +328,7 @@
     }
     const label = getRelativeTimeLabel(source);
     const absolute = formatCreatedAt(source).full;
-    return `<span class="compact-relative-time-badge" data-created-at="${escapeHtml(source)}" title="版の投稿日時: ${escapeHtml(absolute)}" aria-label="${escapeHtml(label ? `${label}、版の投稿日時: ${absolute}` : `版の投稿日時: ${absolute}`)}"${label ? "" : " hidden"}>${escapeHtml(label)}</span>`;
+    return `<span class="compact-relative-time-badge" data-created-at="${escapeHtml(source)}" title="${dateCaption()}　${escapeHtml(absolute)}" aria-label="${escapeHtml(label ? `${label}、${dateCaption()}　${absolute}` : `${dateCaption()}　${absolute}`)}"${label ? "" : " hidden"}>${escapeHtml(label)}</span>`;
   }
 
   function refreshRelativeTimeBadges() {
@@ -334,8 +338,8 @@
       const absolute = formatCreatedAt(createdAt).full;
       badge.hidden = !label;
       badge.textContent = label;
-      badge.title = `版の投稿日時: ${absolute}`;
-      badge.setAttribute("aria-label", label ? `${label}、版の投稿日時: ${absolute}` : `版の投稿日時: ${absolute}`);
+      badge.title = `${dateCaption()}　${absolute}`;
+      badge.setAttribute("aria-label", label ? `${label}、${dateCaption()}　${absolute}` : `${dateCaption()}　${absolute}`);
     });
   }
 
@@ -414,14 +418,15 @@
     const subtitle = String(item.subtitle || "").trim();
     const fullTitle = subtitle ? `${songTitle} ${subtitle}` : songTitle;
     const chartName = String(item.chartName || item.chart_name || "差分名未入力").trim();
-    const versionLabel = String(item.versionLabel || "版不明").trim();
+    const versionLabel = window.BmsVersionUiModel.formatVersionLabel(item);
     const difficulty = String(item.difficulty || "未入力").trim();
     const author = String(item.author || "未入力").trim();
     const commentPreview = item.hasComment === true ? String(item.commentPreview || "") : "";
     const latestComment = item.latestComment || item.latest_comment || null;
     const hasComment = Boolean(commentPreview.trim() || String(latestComment?.body ?? commentPreview).trim());
-    const displayedAt = formatCreatedAt(state.sort === "updated" ? item.chartUpdatedAt : item.createdAt);
-    const relativeTimeBadge = renderRelativeTimeBadge(item.createdAt);
+    const dateSource = state.sort === "updated" ? item.chartUpdatedAt : item.createdAt;
+    const displayedAt = formatCreatedAt(dateSource);
+    const relativeTimeBadge = renderRelativeTimeBadge(dateSource);
     const stateBadges = buildStateBadges(item);
     const versionChartName = formatVersionChartName(chartName);
     const fullLabel = `${fullTitle} / 差分名: ${versionChartName} / 版: ${versionLabel}`;
@@ -485,7 +490,7 @@
     return `
       <article class="compact-version-row${hasComment ? " has-comment" : ""}" data-finished="${finished}" data-version-id="${escapeHtml(item.versionId || "")}">
         <div class="compact-date-cell">
-          <time class="compact-date" datetime="${escapeHtml(displayedAt.datetime)}" title="${escapeHtml(displayedAt.full)}">${escapeHtml(displayedAt.short)}</time>
+          <time class="compact-date" datetime="${escapeHtml(displayedAt.datetime)}" title="${dateCaption()}　${escapeHtml(displayedAt.full)}">${escapeHtml(displayedAt.short)}</time>
           ${relativeTimeBadge}
         </div>
         <div class="compact-sheet-cell compact-title-cell" title="${escapeHtml(fullLabel)}">
@@ -506,7 +511,7 @@
         </div>
         <div class="compact-meta-cell">
           <div class="compact-difficulty"><span class="compact-field-label">難易度</span><span>${escapeHtml(difficulty)}</span></div>
-          <div class="compact-author"><span class="compact-field-label">作者</span><span title="${escapeHtml(author)}">${escapeHtml(author)}</span></div>
+          <div class="compact-author"><span class="compact-field-label">差分作者</span><span title="${escapeHtml(author)}">${escapeHtml(author)}</span></div>
         </div>
         <div class="compact-progress"><span class="compact-field-label">進捗</span><span class="progress-pill${completedProgressTone ? " is-completed" : ""}">${escapeHtml(progress)}%</span></div>
         <div class="compact-comment"></div>
@@ -532,7 +537,7 @@
           versionId: String(item.versionId || ""),
           songTitle: String(item.title || `曲名不明`),
           chartName: String(item.chartName || `差分名不明`),
-          versionLabel: String(item.versionLabel || `版不明`),
+          versionLabel: window.BmsVersionUiModel.formatVersionLabel(item),
           author: String(item.author || `未入力`),
           latestComment: item.latestComment || item.latest_comment || null
         });
@@ -591,11 +596,11 @@
     jumpResults.textContent = draft ? "検索結果へ" : "結果へ";
     showResults.textContent = state.loading ? "更新中…"
       : draft ? "入力内容で検索"
-      : state.errorCode ? "取得状況を見る" : state.total + "件の結果を見る";
+      : state.errorCode ? "取得状況を見る" : state.total + "譜面の結果を見る";
   }
 
   function renderSummary() {
-    const count = state.loading ? "更新中" : state.errorCode ? "取得失敗" : state.total + "件";
+    const count = state.loading ? "更新中" : state.errorCode ? "取得失敗" : state.total + "譜面";
     updateResultsButtons();
     resultsHeading.textContent = "検索結果　" + count;
     if (state.loading && state.items.length === 0) {
@@ -614,22 +619,22 @@
     }
     if (state.total === 0) {
       const hidden = state.favoriteOnly && state.unavailableFavoriteCount > 0
-        ? ` 見つからないお気に入り ${state.unavailableFavoriteCount}件`
+        ? ` 見つからないお気に入り ${state.unavailableFavoriteCount}譜面`
         : "";
-      summary.textContent = `0件${hidden}`;
+      summary.textContent = `0譜面${hidden}`;
       return;
     }
 
     const start = ((state.page - 1) * PAGE_SIZE) + 1;
     const end = start + state.items.length - 1;
-    const range = state.total <= PAGE_SIZE ? count : `${state.total}件中 ${start}～${end}件`;
+    const range = state.total <= PAGE_SIZE ? count : `${state.total}譜面中 ${start}～${end}番目`;
     const queryPrefix = state.query ? "検索結果 " : "";
     if (state.favoriteOnly) {
       const conditionPrefix = state.query || state.status !== "all" || state.dateFrom || state.dateTo
         ? "条件に一致する"
         : "";
       const unavailable = state.unavailableFavoriteCount > 0
-        ? ` / 見つからないお気に入り ${state.unavailableFavoriteCount}件`
+        ? ` / 見つからないお気に入り ${state.unavailableFavoriteCount}譜面`
         : "";
       summary.textContent = `${queryPrefix}${conditionPrefix}公開中のお気に入り ${range}${unavailable}`;
       return;
@@ -639,11 +644,11 @@
 
   function statusLabel(status) {
     return ({
-      incomplete: "制作途中（すべて）",
-      finished: "完成＋没譜面",
-      complete: "通常完成",
+      incomplete: "制作途中",
+      finished: "完成版",
+      complete: "通常の完成版",
       rejected: "没譜面",
-      no_completed_tree: "完成版のない譜面"
+      no_completed_tree: "完成版なし"
     })[status] || "";
   }
 
@@ -745,11 +750,12 @@
       input.checked = input.value === (statusGroup(state.status) === "finished" ? state.status : "finished");
     });
     const showFinishedSubtypes = statusGroup(state.status) === "finished";
+    document.getElementById("noCompletedTreeHint").hidden = state.status !== "no_completed_tree";
     finishedSubtypes.hidden = !showFinishedSubtypes;
     finishedSubtypes.setAttribute("aria-hidden", String(!showFinishedSubtypes));
     dateFromInput.value = state.draftDateFrom;
     dateToInput.value = state.draftDateTo;
-    dateHeading.textContent = state.sort === "updated" ? "更新日" : "投稿日";
+    dateHeading.textContent = dateCaption();
     if (fallbackHeading) {
       fallbackHeading.hidden = !state.items.length || list.getElementsByClassName("rc-entry").length > 0;
       fallbackHeading.firstElementChild.textContent = dateHeading.textContent;

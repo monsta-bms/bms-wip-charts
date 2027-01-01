@@ -99,8 +99,11 @@
       const a = document.createElement("a");
       a.href = url;
       a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      const hint = key === "minir" && isZip(version.file) ? "（ZIPから譜面を確認）" : "";
+      const useResolver = key === "minir" && isZip(version.file);
+      // Only the same-site ZIP resolver needs the search page to offer a return link.
+      a.rel = useResolver ? "noopener" : "noopener noreferrer";
+      if (useResolver) a.referrerPolicy = "same-origin";
+      const hint = useResolver ? "（ZIPから譜面を確認）" : "";
       a.title = name + hint;
       a.setAttribute("aria-label", name + " で " + label + " のランキングを開く" + hint + "（別タブ）");
       a.append(logo(key));

@@ -128,28 +128,7 @@
   }
 
   function buildVersionLabel(version) {
-    if (window.BmsVersionLabels?.buildVersionPathLabel) {
-      return window.BmsVersionLabels.buildVersionPathLabel(getBranchPath(version));
-    }
-
-    const parts = getBranchPath(version).split("/").filter(Boolean);
-    const pathParts = parts[0] === "root" ? parts.slice(1) : parts;
-    if (pathParts.length === 0) {
-      return "BASE";
-    }
-
-    return pathParts.map((segment) => {
-      const value = String(segment || "").trim().toLowerCase();
-      if (!/^[a-z]+$/.test(value)) {
-        return value || "0";
-      }
-
-      let number = 0;
-      for (const character of value) {
-        number = number * 26 + (character.charCodeAt(0) - 96);
-      }
-      return String(number);
-    }).join("-");
+    return window.BmsVersionUiModel.formatVersionLabel(version);
   }
 
   function buildLookup(versions) {

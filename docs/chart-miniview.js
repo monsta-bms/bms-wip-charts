@@ -935,7 +935,7 @@
         : "クリックで固定・切替 / ←→で移動 / Escで閉じる";
     }
     target.setAttribute("aria-label", [
-      `進捗ブロック ${blockIndex + 1}/${ranges.length}`, measure, info, compact ? "" : "譜面範囲をプレビュー"
+      `区間 ${blockIndex + 1}/${ranges.length}`, measure, info, compact ? "" : "譜面範囲をプレビュー"
     ].filter(Boolean).join("、"));
     rangePreview.hidden = false;
     if (targetChanged || isFormPreview || isRecent) {

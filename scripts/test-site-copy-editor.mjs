@@ -14,6 +14,7 @@ import {
   parseChangelogTxt,
   parseGuideTxt,
   parseUiTxt,
+  resolveField,
   SiteCopyError,
   validateEditedCopies
 } from "./site-copy/site-copy-core.mjs";
@@ -457,7 +458,28 @@ test("repository manifest resolves UI, guide, and changelog definitions", () => 
   const exported = buildExport(root, manifest, "2026-07-31T00:00:00.000Z");
   assert.equal(parseChangelogTxt(exported.changelogTxt).entries.length, manifest.changelogEntries.length);
   assert.equal((exported.guideTxt.match(/\(LINK:[A-Z][A-Z0-9_]*\)/gu) ?? []).length, 7);
-  for (const id of ["POST_FORM", "LIST", "RC_STAR", "RC_DOUBLE_STAR"]) assert.match(exported.guideTxt, new RegExp(`LINK:${id}`, "u"));
+  for (const id of ["POST_FORM", "RECENT_POSTS", "LIST", "RC_STAR", "RC_DOUBLE_STAR"]) assert.match(exported.guideTxt, new RegExp(`LINK:${id}`, "u"));
+});
+
+test("repository JS copy resolves across checkout line endings with exact edit offsets", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const manifest = loadManifest(path.join(root, "site-copy", "site-copy-manifest.json"));
+  const fields = manifest.uiBlocks.flatMap(block => block.fields).filter(field => field.sourceType === "JS_LITERAL");
+  assert.ok(fields.length > 0);
+  for (const newline of ["\n", "\r\n"]) {
+    const cache = new Map();
+    for (const field of fields) {
+      if (!cache.has(field.sourcePath)) {
+        const text = fs.readFileSync(path.join(root, field.sourcePath), "utf8");
+        cache.set(field.sourcePath, text.replace(/\r?\n/gu, newline));
+      }
+      const target = resolveField(root, field, cache);
+      const text = cache.get(field.sourcePath);
+      assert.equal(text.slice(target.rangeStart, target.rangeEnd), target.raw);
+      assert.equal(text[target.rangeStart - 1], target.quote);
+      assert.equal(text[target.rangeEnd], target.quote);
+    }
+  }
 });
 
 test("guide has each data-copy-section exactly once", () => {

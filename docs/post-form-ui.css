@@ -968,9 +968,10 @@ button.difficulty-change-button {
   align-items: center;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(88px, 0.14fr) minmax(250px, 0.8fr) minmax(260px, 1.2fr);
+  grid-template-columns: minmax(7.5rem, 0.14fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
   min-width: 0;
   padding: 10px 0;
+  padding-inline-start: 12px;
 }
 
 .progress-policy-item + .progress-policy-item {
@@ -995,7 +996,6 @@ button.difficulty-change-button {
   line-height: 1.35;
   min-height: 44px;
   min-width: 0;
-  padding-inline-start: 5px;
 }
 
 .submission-state-choice input[type="radio"] {
@@ -1027,11 +1027,6 @@ button.difficulty-change-button {
 
 .submit-panel:not(.is-append-mode) #completeProgressButton {
   display: none;
-}
-
-.submit-panel.is-append-mode .incomplete-state-row .submission-state-choice,
-.submit-panel.is-append-mode .rejected-field .submission-state-choice {
-  opacity: 0.68;
 }
 
 .post-state-control,
@@ -1373,7 +1368,7 @@ button.difficulty-change-button {
 
   .progress-policy-item {
     gap: 4px;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .post-state-control,

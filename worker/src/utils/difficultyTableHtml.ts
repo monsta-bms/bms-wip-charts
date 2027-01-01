@@ -298,7 +298,7 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
   font-weight: 650;
   scroll-margin-top: 76px;
 }
-.table-shell { min-width: 0; border-bottom: 1px solid var(--edge); }
+.table-shell { min-width: 0; }
 .difficulty-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .difficulty-table caption {
   position: absolute !important;
@@ -320,19 +320,27 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
   overflow-wrap: anywhere;
   word-break: normal;
 }
-.difficulty-table tbody tr:last-child td { border-bottom: 0; }
+.difficulty-table tbody:last-of-type tr:last-child td { border-bottom-color: var(--edge); }
 .difficulty-table th { padding-block: .5rem; background: var(--table-head); color: var(--muted); font-size: .875rem; font-weight: 550; }
 .difficulty-table th:nth-last-child(-n+2) { text-align: center; }
-.difficulty-table tbody .chart-row:nth-child(odd) { background: var(--row); }
-.difficulty-table tbody .chart-row:nth-child(even) { background: var(--row-alt); }
+.difficulty-table tbody:nth-of-type(odd) .chart-row { background: var(--row); }
+.difficulty-table tbody:nth-of-type(even) .chart-row { background: var(--row-alt); }
 @media (hover: hover) { .difficulty-table tbody .chart-row:hover { background: var(--row-hover); } }
 .cell-difficulty { color: var(--link); font-weight: 650; white-space: nowrap; }
 .title-link { color: var(--text); font-weight: 650; text-decoration: underline; text-decoration-color: var(--edge); }
 .title-link:hover { text-decoration-color: currentColor; }
 .cell-artist { color: var(--muted); }
 .comment-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; }
-.original-difficulty { color: var(--muted); font-size: .875rem; white-space: nowrap; }
-.row-comment { display: inline-block; }
+.original-difficulty { min-width: 0; color: var(--muted); font-size: .875rem; }
+/* Each disclosure controls only the following row in its own row group.
+   Browsers without :has show the text without an unusable toggle. */
+.row-comment { display: none; }
+.comment-row { background: var(--surface); }
+@supports selector(:has(*)) {
+  .row-comment { display: inline-block; }
+  .difficulty-table .chart-row:not(:has(.row-comment[open])) + .comment-row { display: none; }
+  .difficulty-table tbody .chart-row:has(.row-comment[open]) { background: var(--row-hover); }
+}
 .row-comment summary {
   display: inline-flex;
   align-items: center;
@@ -353,12 +361,18 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
 .row-comment summary:hover { background: var(--row-hover); border-color: var(--link); }
 .row-comment summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .row-comment summary:active,
-.row-comment[open] summary { background: var(--row-hover); border-color: var(--link); }
+.row-comment[open] summary { background: var(--level-bg); border-color: var(--link); }
+.comment-detail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .25rem 1rem;
+  align-items: baseline;
+  padding-block: .25rem;
+}
+.comment-label { color: var(--muted); font-size: .875rem; font-weight: 600; }
 .comment-body {
-  margin-top: .25rem;
-  padding: .35rem .45rem;
-  border-top: 1px solid var(--border);
-  background: transparent;
+  max-width: 64em;
+  line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -401,7 +415,7 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
   col.col-difficulty { width: 5.5rem; }
   col.col-artist { width: 18%; }
   col.col-authors { width: 15%; }
-  col.col-comment { width: 16%; }
+  col.col-comment { width: max(12rem, 16%); }
   col.col-origin, col.col-download { width: 4.5rem; }
   .difficulty-table :is(.cell-origin, .cell-download) { padding-inline: .25rem; text-align: center; }
   .difficulty-table th:nth-last-child(-n+2) { white-space: nowrap; padding-inline: .25rem; }
@@ -416,7 +430,7 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
-  .difficulty-table tr {
+  .difficulty-table .chart-row {
     display: grid;
     grid-template-columns: minmax(6.5rem, .38fr) minmax(0, 1fr);
     grid-template-areas:
@@ -429,7 +443,12 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
     border-bottom: 1px solid var(--border);
     gap: .4rem .65rem;
   }
-  .difficulty-table tbody tr:last-child { border-bottom: 0; }
+  .difficulty-table .comment-row {
+    display: block;
+    padding: .5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .difficulty-table tbody:last-of-type tr:last-child { border-bottom-color: var(--edge); }
   .difficulty-table td {
     display: block;
     width: auto;
@@ -441,6 +460,9 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
   .cell-artist { grid-area: artist; }
   .cell-authors { grid-area: authors; }
   .cell-comment { grid-area: comment; }
+  .cell-comment .mobile-label { display: inline; margin: 0 .25rem 0 0; }
+  .original-difficulty .short-label { display: none; }
+  .comment-summary { justify-content: space-between; }
   .cell-origin { grid-area: origin; }
   .cell-download { grid-area: download; }
   .mobile-label { display: block; margin-bottom: .1rem; }
@@ -449,17 +471,14 @@ h1 { margin: 0; font-size: clamp(21px,2vw,25px); line-height: 1.35; font-weight:
   .cell-origin .action-link { border: 1px solid var(--edge); border-radius: 6px; }
 }
 @media (max-width: 599px) {
-  .difficulty-table tr {
+  .difficulty-table .chart-row {
     grid-template-columns: minmax(5.2rem, .7fr) minmax(0, 1.3fr);
     gap: .65rem .6rem;
     padding: .8rem .35rem;
   }
   .cell-title .mobile-label, .cell-difficulty .mobile-label { display: none; }
   .cell-title { font-size: 1rem; }
-  .difficulty-table .cell-comment { display: flex; align-items: baseline; gap: .75rem; }
-  .cell-comment .mobile-label { flex: none; }
-  .comment-summary { min-width: 0; }
-  .row-comment { max-width: 100%; }
+  .comment-detail { grid-template-columns: minmax(0, 1fr); }
   .cell-origin .mobile-label, .cell-download .mobile-label { display: inline; margin-right: .35rem; }
 }`;
 
@@ -557,10 +576,10 @@ function renderPageHeader(table: DifficultyTableHtmlDefinition, theme: Difficult
   const navigation = `<nav class="switches" aria-label="共通ナビゲーション">
         ${tableLink("rc-star", "RC★")}
         ${tableLink("rc-double-star", "RC★★")}
-        <a href="${PUBLIC_SITE_HOME_URL}guide.html">使い方</a>
-        <a href="${PUBLIC_SITE_HOME_URL}list.html">投稿一覧</a>
-        <a href="${PUBLIC_SITE_HOME_URL}changelog.html">更新履歴</a>
-        <a href="${PUBLIC_SITE_HOME_URL}links.html">他サイト</a>
+        <a href="${PUBLIC_SITE_HOME_URL}guide.html?theme=${theme}">使い方</a>
+        <a href="${PUBLIC_SITE_HOME_URL}list.html?theme=${theme}">投稿一覧</a>
+        <a href="${PUBLIC_SITE_HOME_URL}changelog.html?theme=${theme}">更新履歴</a>
+        <a href="${PUBLIC_SITE_HOME_URL}links.html?theme=${theme}">他サイト</a>
       </nav>`;
   const themes = `<nav class="theme-options" aria-label="テーマの切替">
         ${themeLink("white", "ホワイト")}
@@ -569,13 +588,13 @@ function renderPageHeader(table: DifficultyTableHtmlDefinition, theme: Difficult
       </nav>`;
   return `<header class="page-header">
     <div class="page-header-inner">
-      <a class="home-link" aria-label="リサイクルセンターへ戻る" href="${PUBLIC_SITE_HOME_URL}">
+      <a class="home-link" aria-label="リサイクルセンターへ戻る" href="${PUBLIC_SITE_HOME_URL}?theme=${theme}">
         <svg aria-hidden="true" viewBox="0 0 32 26" fill="currentColor"><path d="M0 21h4v5H0zm7-5h4v10H7zm7-5h4v15h-4zm7-5h4v20h-4zm7-6h4v26h-4z"/></svg>リサイクルセンター</a>
       ${navigation}
       <button type="button" class="theme-menu" popovertarget="table-menu" aria-label="テーマの切替" title="テーマの切替">
         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1a11 11 0 0 0 0 22z" fill="currentColor"/></svg>
       </button>
-      <a class="post-link" href="${PUBLIC_SITE_HOME_URL}index.html#post">差分を投稿</a>
+      <a class="post-link" href="${PUBLIC_SITE_HOME_URL}index.html?theme=${theme}#post">差分を投稿</a>
       <button type="button" class="mobile-menu" popovertarget="table-menu" aria-label="メニュー">☰</button>
       <div class="mobile-panel" id="table-menu" popover="auto">${navigation}${themes}</div>
     </div>
@@ -586,7 +605,7 @@ function renderMissing(): string {
   return '<span class="missing" aria-label="情報なし">—</span>';
 }
 
-function renderModelRow(model: DifficultyTableViewModel, request: Request): string {
+function renderModelRow(model: DifficultyTableViewModel, request: Request, commentId: string): string {
   const displayTitle = model.displayTitle || "—";
   const escapedTitle = escapeHtml(displayTitle);
   const md5 = model.md5.toLowerCase();
@@ -601,18 +620,28 @@ function renderModelRow(model: DifficultyTableViewModel, request: Request): stri
   const downloadContent = downloadUrl
     ? `<a class="action-link" href="${escapeHtml(downloadUrl)}" aria-label="${escapeHtml(`${displayTitle}の譜面ファイルをダウンロード`)}">DL</a>`
     : renderMissing();
-  const commentDetails = model.postComment
-    ? `<details class="row-comment"><summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4.8 17A9 9 0 0 1 2 10.8C2 6 6.5 2.5 12 2.5s10 3.5 10 8.3-4.5 8.4-10 8.4a12 12 0 0 1-3-.4L3 22z"/></svg></summary><div class="comment-body">${escapeHtml(model.postComment)}</div></details>`
+  const hasComment = Boolean(model.postComment.trim());
+  const commentToggle = hasComment
+    ? `<details class="row-comment"><summary aria-label="${escapeHtml(`${displayTitle}の投稿者コメント`)}" aria-controls="${commentId}" title="投稿者コメントを開閉"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4.8 17A9 9 0 0 1 2 10.8C2 6 6.5 2.5 12 2.5s10 3.5 10 8.3-4.5 8.4-10 8.4a12 12 0 0 1-3-.4L3 22z"/></svg></summary></details>`
     : "";
-  return `<tr class="chart-row" role="row">
+  const commentRow = hasComment
+    ? `<tr class="comment-row" role="row" id="${commentId}">
+          <td role="cell" colspan="7">
+            <div class="comment-detail"><span class="comment-label">投稿者コメント</span><div class="comment-body">${escapeHtml(model.postComment)}</div></div>
+          </td>
+        </tr>`
+    : "";
+  return `<tbody role="rowgroup">
+        <tr class="chart-row" role="row">
           <td role="cell" class="cell-difficulty" data-label="難易度"><span class="mobile-label" aria-hidden="true">難易度</span>${escapeHtml(model.levelLabel)}</td>
           <td role="cell" class="cell-title" data-label="曲名"><span class="mobile-label" aria-hidden="true">曲名</span>${titleContent}</td>
           <td role="cell" class="cell-artist" data-label="アーティスト"><span class="mobile-label" aria-hidden="true">アーティスト</span>${model.displayArtist ? escapeHtml(model.displayArtist) : renderMissing()}</td>
-          <td role="cell" class="cell-authors" data-label="作者一覧"><span class="mobile-label" aria-hidden="true">作者一覧</span>${model.authorsText ? escapeHtml(model.authorsText) : renderMissing()}</td>
-          <td role="cell" class="cell-comment" data-label="コメント"><span class="mobile-label" aria-hidden="true">コメント</span><div class="comment-summary"><span class="original-difficulty">元: ${escapeHtml(model.originalDifficulty)}</span>${commentDetails}</div></td>
+          <td role="cell" class="cell-authors" data-label="差分作者一覧"><span class="mobile-label" aria-hidden="true">差分作者一覧</span>${model.authorsText ? escapeHtml(model.authorsText) : renderMissing()}</td>
+          <td role="cell" class="cell-comment" data-label="元難易度・投稿者コメント"><div class="comment-summary"><span class="original-difficulty"><span class="mobile-label" aria-hidden="true">元難易度</span><span class="short-label" aria-hidden="true">元</span> ${escapeHtml(model.originalDifficulty)}</span>${commentToggle}</div></td>
           <td role="cell" class="cell-origin" data-label="原曲">${originUrl ? "" : '<span class="mobile-label" aria-hidden="true">原曲</span>'}${originContent}</td>
           <td role="cell" class="cell-download" data-label="DL">${downloadUrl ? "" : '<span class="mobile-label" aria-hidden="true">DL</span>'}${downloadContent}</td>
-        </tr>`;
+        </tr>${commentRow}
+      </tbody>`;
 }
 
 function renderLevelSection(
@@ -632,11 +661,9 @@ function renderLevelSection(
             <col class="col-difficulty"><col class="col-title"><col class="col-artist"><col class="col-authors"><col class="col-comment"><col class="col-origin"><col class="col-download">
           </colgroup>
           <thead role="rowgroup"><tr role="row">
-            <th role="columnheader" scope="col">難易度</th><th role="columnheader" scope="col">曲名</th><th role="columnheader" scope="col">アーティスト</th><th role="columnheader" scope="col">作者一覧</th><th role="columnheader" scope="col">コメント</th><th role="columnheader" scope="col">原曲</th><th role="columnheader" scope="col">DL</th>
+            <th role="columnheader" scope="col">難易度</th><th role="columnheader" scope="col">曲名</th><th role="columnheader" scope="col">アーティスト</th><th role="columnheader" scope="col">差分作者一覧</th><th role="columnheader" scope="col">元難易度・投稿者コメント</th><th role="columnheader" scope="col">原曲</th><th role="columnheader" scope="col">DL</th>
           </tr></thead>
-          <tbody role="rowgroup">
-        ${models.map((model) => renderModelRow(model, request)).join("\n        ")}
-          </tbody>
+          ${models.map((model, index) => renderModelRow(model, request, `${id}-comment-${index + 1}`)).join("\n          ")}
         </table>
       </div>
     </section>`;
@@ -675,7 +702,7 @@ export function buildDifficultyTableHtml(input: DifficultyTableHtmlInput): strin
   });
   const content = sections.length > 0
     ? sections.join("\n    ")
-    : `<div class="empty-state"><p>現在、この難易度に掲載されている譜面はありません。</p><p><a href="${PUBLIC_SITE_HOME_URL}list.html">投稿一覧を見る</a></p></div>`;
+    : `<div class="empty-state"><p>現在、この難易度に掲載されている譜面はありません。</p><p><a href="${PUBLIC_SITE_HOME_URL}list.html?theme=${input.theme}">投稿一覧を見る</a></p></div>`;
   return `<!doctype html>
 <html lang="ja" data-theme="${input.theme}">
 ${renderHead(input.request, input.table, input.theme)}
@@ -688,7 +715,7 @@ ${renderHead(input.request, input.table, input.theme)}
         <h1 id="table-description-heading">${escapeHtml(input.table.symbol)} 難易度表</h1>
         <div class="stats" aria-label="掲載状況"><strong>全${input.models.length}譜面</strong><span>最終更新：${formatJstTimestamp(latestUpdatedAt)}</span></div>
       </div>
-      <p>完成版と完成済み没譜面を掲載しています。曲名はBMS-IR、原曲は本体・原曲配布先、DLは差分ファイル、コメントは投稿者コメントです。</p>
+      <p>公開中でDLできる完成版（没譜面を含む）を掲載しています。曲名からBMS-IR、原曲から本体の配布先を開けます。吹き出しで投稿者コメントを表示し、DLで差分ファイルを保存できます。</p>
       <div class="table-import">
         <label for="table-import-url">${escapeHtml(input.table.symbol)} 登録URL</label>
         <input id="table-import-url" type="text" readonly value="${escapeHtml(absoluteUrl(input.request, `/difficulty-tables/${input.table.id}`))}">

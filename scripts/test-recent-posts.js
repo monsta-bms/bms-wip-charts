@@ -266,7 +266,7 @@ test("MinIR for ZIP uses a same-site resolver only when downloads are permitted"
 
 const resolver = readFileSync(join(__dirname, "../docs/recent-minir.js"), "utf8");
 const hash = data => createHash("sha256").update(data).digest("hex");
-async function resolveFixture({ invalidId, blocked, mismatch, invalidZip, unavailable } = {}) {
+async function resolveFixture({ invalidId, blocked, mismatch, invalidZip, unavailable, referrer = "" } = {}) {
   const archive = Buffer.from("archive");
   const chart = Buffer.from("one single chart");
   const entry = { chart: { id: chartId }, versions: [{
@@ -275,6 +275,7 @@ async function resolveFixture({ invalidId, blocked, mismatch, invalidZip, unavai
   }] };
   const requests = [];
   const status = {}, retry = { addEventListener() {} };
+  const links = { backToVersion: { hidden: true }, backToResults: { href: "./list.html" } };
   const location = { hostname: "localhost", hash: invalidId ? "#chartId=bad" : url("minir", zip).split(".html")[1],
     replace(target) { this.target = target; } };
   let extracted = false;
@@ -286,8 +287,9 @@ async function resolveFixture({ invalidId, blocked, mismatch, invalidZip, unavai
         return { buffer: chart };
       }
     } },
-    setTimeout, clearTimeout, location, AbortController, crypto: webcrypto, URLSearchParams,
-    document: { querySelector: id => id === "#retry" ? retry : status },
+    setTimeout, clearTimeout, location, AbortController, crypto: webcrypto, URL, URLSearchParams,
+    document: { referrer, baseURI: "http://localhost/bms/recent-minir.html",
+      getElementById: id => links[id], querySelector: id => id === "#retry" ? retry : status },
     async fetch(target, options) {
       requests.push([target, options]);
       if (requests.length === 1) return Response.json({ charts: [entry] }, { status: unavailable ? 404 : 200 });
@@ -300,8 +302,20 @@ async function resolveFixture({ invalidId, blocked, mismatch, invalidZip, unavai
     assert.equal(options.credentials, "omit");
     assert.equal(options.redirect, "error");
   }
-  return { target: location.target, retry: !retry.hidden, count: requests.length, extracted, chart };
+  return { target: location.target, retry: !retry.hidden, count: requests.length, extracted, chart, links };
 }
+
+test("a failed MinIR handoff returns only to this chart and our own search result", async () => {
+  const result = await resolveFixture({ unavailable: true, referrer: "http://localhost/bms/list.html?q=search&sort=updated&other=ignore" });
+  assert.equal(result.links.backToResults.href, "http://localhost/bms/list.html?q=search&sort=updated#version-" + versionId);
+  assert.equal(result.links.backToVersion.href, "./index.html?chartId=" + chartId + "&versionId=" + versionId + "#list");
+  assert.equal(result.links.backToVersion.hidden, false);
+  for (const referrer of ["https://elsewhere.example/bms/list.html", "http://localhost/other/list.html", ""]) {
+    const direct = await resolveFixture({ invalidId: true, referrer });
+    assert.equal(direct.links.backToResults.href, "./list.html");
+    assert.equal(direct.links.backToVersion.hidden, true);
+  }
+});
 
 test("resolver checks archive integrity and redirects only with the inner chart hash", async () => {
   const result = await resolveFixture();

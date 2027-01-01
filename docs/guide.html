@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="./theme-init.js?v=site-theme-14"></script>
+    <script src="./theme-init.js?v=rc-unified-20270101"></script>
     <title>使い方 | リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-refinement-01">
-    <link rel="stylesheet" href="./site-header.css?v=unified-pages-20261231">
-    <link rel="stylesheet" href="./theme.css?v=unified-pages-20261231">
+    <link rel="stylesheet" href="./site-header.css?v=rc-unified-20270101">
+    <link rel="stylesheet" href="./theme.css?v=rc-unified-20270101">
   </head>
   <body id="top">
     <div class="page-shell">
@@ -29,13 +29,13 @@
           <h2 id="quickUseTitle">最短手順</h2>
           <div class="quick-use-grid">
           <article class="quick-use-item"><h3>新規投稿</h3>
-          <ol><li>ホーム上部の「投稿フォーム」でbms・bme・bml、またはzipを選択するか、直接ドロップ</li><li>曲情報、差分名、作者、難易度を確認し、必要なら修正</li><li>進捗範囲と管理パスワードを設定して投稿</li></ol>
+          <ol><li>ホーム上部の「投稿フォーム」で.bms・.bme・.bml、またはZIPを選択するか、直接ドロップ</li><li>曲情報、差分名、差分作者、難易度を確認し、必要なら修正</li><li>進捗マップで作成済みの区間を塗り、管理パスワードを設定して投稿</li></ol>
           <a href="./index.html#post">投稿フォームを開く</a></article>
           <article class="quick-use-item"><h3>続きを作る</h3>
           <ol><li>「最近の投稿」で曲名か「更新版 ○件」を押して最新版を確認。「完成版なし」を選ぶと、まだ完成版のない曲を探せます</li><li>左のツリーで初版や更新版を選ぶと詳細が切り替わります。スマホでは上の選択欄から選べます</li><li>続きを作る版の「追記」を押し、上部のフォームで追記元を確認して譜面と今回の作業範囲を送ります</li></ol>
-          <a href="./list.html">投稿一覧を見る</a></article>
+          <a href="./index.html#list">最近の投稿で探す</a></article>
           <article class="quick-use-item"><h3>探す・ダウンロードする</h3>
-          <ol><li>投稿一覧で曲名や作者を検索します。「最近の投稿」の「完成版あり」では、初版か更新版に没譜面または進捗100%の譜面がある曲を探せます</li><li>投稿一覧で曲名を押すと、その版のコメントやノーツ数が開きます。「DL」でその版を保存し、「リンクをコピー」で共有できます</li><li>ほかの版を選ぶときは「個別ページ」を開きます。版を切り替えると、ページのURLもその版に変わります</li><li>チェックマーク（✓）付きの完成版が1譜面なら「完成版をDL」で直接保存、複数なら「完成版を一括DL」でZIPにまとめて保存できます</li></ol>
+          <ol><li>投稿一覧で曲名や差分作者を検索します。「完成版」には通常の完成版と没譜面が含まれます</li><li>曲名を押すと、その版のコメントやノーツ数が開きます。「DL」でその版を保存し、「リンクをコピー」で共有できます</li><li>ほかの版を選ぶときは「個別ページ」を開きます。版を切り替えると、ページのURLもその版に変わります</li><li>チェックマーク（✓）付きの完成版が1譜面なら「完成版をDL」で直接保存、複数なら「完成版を一括DL」でZIPにまとめて保存できます</li></ol>
           <a href="./list.html">投稿を探す</a></article>
           </div>
         </section>
@@ -54,38 +54,38 @@
         <section class="content-section guide-anchor" id="posting" aria-labelledby="postingTitle" data-copy-section="GUIDE_POSTING">
           <p class="work-ticket-label">投稿・追記</p>
           <h3 id="postingTitle">新規投稿</h3>
-          <p>bms・bme・bmlは2MBまで、zipは5MBまでです。zip内の譜面は1件・2MBまでにしてください。曲情報を確認し、難易度、差分名、作者、進捗範囲、管理パスワードを入力します。</p>
-          <p>初回投稿では「制作途中」または「完成済み没譜面」を選びます。通常の完成版は追記投稿から作成できます。</p>
+          <p>.bms・.bme・.bmlは2MBまで、ZIPは5MBまでです。ZIPに入れられる譜面は2MBまでの1譜面です。曲情報、難易度、差分名、差分作者を確認し、進捗マップで作成済みの区間を塗ります。管理パスワードを設定して投稿します。</p>
+          <p>初版の投稿では「制作途中」か「没譜面」を選びます。「通常の完成版」は追記のときに選べます。</p>
           <ul>
             <li>制作途中は、ほかの人が続きを作れるよう追記受付が必須です。</li>
-            <li>完成済み没譜面は、追記受付をON／OFFから選べます。</li>
+            <li>没譜面は進捗100%の完成版として扱います。追記を受け付けるかどうかを選べます。</li>
           </ul>
           <h3>追記投稿</h3>
-          <p>元にする版の「追記」を押し、追記元を確認します。新しいファイルを選んで、今回の作業範囲だけを塗ります。同じ版から複数の人が続きを作ると、分岐版として登録されることがあります。</p>
+          <p>元にする版の「追記」を押し、追記元を確認します。新しいファイルを選んで、今回の作業範囲だけを塗ります。追記した譜面は「更新版」として登録されます。同じ版から複数の更新版を作れます。</p>
           <p>別の版を探すときは「追記をやめる」で戻れます。後で開きたい版は、投稿一覧で曲名を開き、「☆ お気に入り」を押すとこのブラウザのお気に入りに保存できます。</p>
-          <nav class="guide-inline-links" aria-label="投稿・追記の関連リンク"><a href="./index.html#post">新規投稿を始める</a><a href="./list.html">追記元を探す</a></nav>
+          <nav class="guide-inline-links" aria-label="投稿・追記の関連リンク"><a href="./index.html#post">新規投稿を始める</a><a href="./index.html#list">追記元を探す</a></nav>
         </section>
 
         <section class="content-section guide-anchor" id="progress" aria-labelledby="progressTitle" data-copy-section="GUIDE_PROGRESS">
           <p class="work-ticket-label">作業状況</p>
-          <h2 id="progressTitle">進捗マップとミニビュー</h2>
+          <h2 id="progressTitle">進捗グラフ・進捗マップとミニビュー</h2>
           <p>「最近の投稿」や投稿一覧、個別ページの進捗グラフにポインターを合わせるか、見たい場所をタップすると、小節・ノーツ数・作成状況が分かります。クリックで表示を固定し、左右キーで区間を移動できます。もう一度同じ位置を押すか、Escキーで閉じます。</p>
           <p>
             棒の高さがノーツの密度、下の帯が作成済みの範囲を示します。
-            初版は緑、追記はオレンジや青などで色分けし、未着手の区間は背景に近い色で表示します。
+            初版は緑、更新版はオレンジや青などで色分けし、未着手の区間は背景に近い色で表示します。
           </p>
-          <p>ドラッグのほか、「範囲を指定して塗る」で開始区間と終了区間を指定できます。キーボードでは左右の矢印キーで移動し、スペースキーで塗りと解除を切り替えます。</p>
+          <p>投稿フォームの進捗マップでは、ドラッグのほか、「範囲を指定して塗る」で開始区間と終了区間を指定できます。キーボードでは左右の矢印キーで移動し、スペースキーで塗りと解除を切り替えます。</p>
           <p>
-            対応する7key SP譜面では、進捗ブロックにポインターを合わせるかフォーカスすると、その範囲の譜面ミニビューを確認できます。
+            対応する7key SP譜面では、進捗マップの区間にポインターを合わせるかフォーカスすると、その範囲の譜面ミニビューを確認できます。
             ミニビューが使えない譜面でも投稿はできます。
           </p>
           <p class="guide-back-to-top"><a href="#top">ページ上部へ戻る</a></p>
         </section>
 
         <section class="content-section guide-anchor" id="difficulty" aria-labelledby="difficultyTitle" data-copy-section="GUIDE_DIFFICULTY">
-          <p class="work-ticket-label">完成譜面</p>
+          <p class="work-ticket-label">完成版</p>
           <h2 id="difficultyTitle">難易度表について</h2>
-          <p>RC★とRC★★では、完成版または没譜面で、公開中かつダウンロードできる譜面を難易度表形式で掲載しています。 BeMusicSeekerで読み取り可能です。</p>
+          <p>RC★とRC★★には、公開中でDLできる完成版（没譜面を含む）を掲載しています。BeMusicSeekerで読み込めます。</p>
           <nav class="guide-inline-links" aria-label="難易度表"><a href="https://bms-wip-charts-worker.monsta3228gsl.workers.dev/difficulty-tables/rc-star">RC★を開く</a><a href="https://bms-wip-charts-worker.monsta3228gsl.workers.dev/difficulty-tables/rc-double-star">RC★★を開く</a></nav>
           <p class="guide-back-to-top"><a href="#top">ページ上部へ戻る</a></p>
         </section>
@@ -93,17 +93,17 @@
         <section class="content-section guide-anchor" id="management" aria-labelledby="managementTitle" data-copy-section="GUIDE_MANAGEMENT">
           <p class="work-ticket-label">版の操作</p>
           <h2 id="managementTitle">投稿管理</h2>
-          <p>各版の「削除」から、投稿時に設定した管理パスワードを使って取り下げを申請できます。処理方法は、投稿からの経過時間や派生版・履歴上の参照の有無に応じて自動的に決まります。</p>
+          <p>対象の版の「…」を開いて「削除・取り下げ」を選びます。対象の版と処理方法を確認し、投稿時に設定した管理パスワードを入力します。投稿からの経過時間や、その版を元にした更新版・履歴の有無によって処理方法が決まります。</p>
           <div class="guide-info-grid">
           <article class="guide-info-block"><h3>24時間以内の投稿</h3>
-          <p>投稿から24時間以内で、派生版や参照など削除を妨げる関係がない場合は、すぐに削除できます。</p>
+          <p>投稿から24時間以内で、更新版や参照など削除を妨げる関係がない場合は、すぐに削除できます。</p>
           <p>即時削除では、譜面ファイルや進捗画像を含む対象の版が削除されます。処理後は元に戻せないため、内容を確認してから実行してください。</p></article>
           <article class="guide-info-block"><h3>7日後の自動削除</h3>
           <p>投稿から24時間を超えており、削除を妨げる関係がない場合は、ダウンロードを停止して7日後の自動削除を申請できます。申請時には、10文字以上500文字以内の取り下げ理由が必要です。</p>
-          <p>申請から7日間に新しい派生版や参照が追加されなければ、自動的に削除されます。期限前であれば申請を取り消せます。</p>
-          <p>期限までに派生版や参照が追加された場合は自動削除せず、管理者確認へ切り替わります。</p></article>
-          <article class="guide-info-block"><h3>派生版や参照がある投稿</h3>
-          <p>派生版や履歴上の参照がある場合は、投稿からの経過時間にかかわらず自動削除できません。</p>
+          <p>申請から7日間に新しい更新版や参照が追加されなければ、自動的に削除されます。期限前であれば申請を取り消せます。</p>
+          <p>期限までに更新版や参照が追加された場合は自動削除せず、管理者確認へ切り替わります。</p></article>
+          <article class="guide-info-block"><h3>更新版や参照がある投稿</h3>
+          <p>更新版や履歴上の参照がある場合は、投稿からの経過時間にかかわらず自動削除できません。</p>
           <p>ダウンロードを停止し、申請理由と版の関係を管理者が確認します。版ツリーや制作履歴を維持するため、元の投稿内容を削除せず、履歴として残す場合があります。</p></article>
           <article class="guide-info-block"><h3>申請中の表示</h3>
           <p>自動削除待ちまたは管理者確認待ちの投稿は、投稿一覧や版ツリーに状態つきで表示されます。ダウンロードは停止しますが、追記できるかどうかはその版の追記受付設定に従います。RC★・RC★★の難易度表には掲載されません。</p>
@@ -126,7 +126,7 @@
           <p>IPアドレスとブラウザ情報はそのまま保存せず、サイト専用の秘密情報を使って別々の照合用ハッシュへ変換します。生のIPアドレスやブラウザ情報、完全なハッシュ値は一般公開しません。</p>
           <p>記録した情報は、短時間の投稿回数制限、不正利用の判定、管理パスワード試行回数の制限などに使用します。</p></section>
           <section aria-labelledby="postingProtectionTitle"><h3 id="postingProtectionTitle">Bot・連続投稿対策</h3>
-          <p>初回投稿と追記投稿では、Cloudflare TurnstileによるBot対策を行います。Turnstileの確認結果に加えて、短時間の連続投稿制限や管理者による投稿制限を組み合わせています。</p>
+          <p>新規投稿と追記投稿では、Cloudflare TurnstileによるBot対策を行います。Turnstileの確認結果に加えて、短時間の連続投稿制限や管理者による投稿制限を組み合わせています。</p>
           <p>Turnstileのトークン、サイトの秘密情報、生のIPアドレスやブラウザ情報をログへ保存することはありません。</p>
           <p>通常の閲覧、検索、ダウンロード、投稿の取り下げにはTurnstile認証は必要ありません。</p></section>
           </div>

@@ -138,7 +138,7 @@ const requiredFieldChecks = [
   { name: "差分名", input: chartNameInput, isMissing: () => !chartNameInput.value.trim() },
   { name: "想定難易度", input: difficultyInput, isMissing: () => !difficultyInput.value.trim() },
   { name: "差分作者", input: authorInput, isMissing: () => !authorInput.value.trim() },
-  { name: "進捗度", input: progressInput, isMissing: () => !progressInput.value.trim() },
+  { name: "進捗", input: progressInput, isMissing: () => !progressInput.value.trim() },
   { name: "管理パスワード", input: passwordInput, isMissing: () => !passwordInput.value.trim() }
 ];
 
@@ -176,22 +176,28 @@ function escapeHtml(value) {
   });
 }
 
-function showError(error) {
-  const code = error?.code || "REQUEST_FAILED";
+function postActionErrorMessage(code) {
   const safeMessages = {
     INVALID_ALLOW_APPEND: "追記受付の設定が正しくありません。ページを再読み込みしてください。",
-    APPEND_POLICY_LOCKED_FOR_INCOMPLETE: "未完成版では追記受付を停止できません。",
-    INITIAL_COMPLETION_NOT_ALLOWED: "初回投稿では完成版にできません。追記投稿から完成版にしてください。",
+    APPEND_POLICY_LOCKED_FOR_INCOMPLETE: "制作途中の譜面は追記受付を停止できません。",
+    INITIAL_COMPLETION_NOT_ALLOWED: "通常の完成版は追記のときに選べます。",
+    PROGRESS_MAP_BLOCK_COUNT_MISMATCH: "進捗マップの区間数が一致しません。譜面ファイルを確認してください。",
     FOLLOWUP_REJECTED_NOT_ALLOWED: "追記投稿では没譜面にできません。",
-    COMPLETION_PROGRESS_TOO_LOW: "完成版の進捗情報を確認できません。もう一度ファイルを選択してください。",
-    COMPLETION_ACTION_REQUIRED: "完成版にする操作を使用してください。",
+    COMPLETION_PROGRESS_TOO_LOW: "通常の完成版の進捗を確認できません。もう一度ファイルを選択してください。",
+    COMPLETION_ACTION_REQUIRED: "投稿状態で「通常の完成版」を選んでください。",
     PARENT_APPEND_DISABLED: "この版からの追記受付は停止されています。ページを再読み込みして、別の版を選択してください。",
-    PARENT_APPEND_CONFLICT: "親版の状態が更新されたため追記できませんでした。ページを再読み込みして、もう一度確認してください。"
+    PARENT_APPEND_CONFLICT: "追記元の状態が更新されたため追記できませんでした。ページを再読み込みして、もう一度確認してください。"
   };
-  const message = safeMessages[code] || error?.message || "処理に失敗しました。";
+  return Object.hasOwn(safeMessages, code) ? safeMessages[code] : "";
+}
+
+function showError(error) {
+  const code = error?.code || "REQUEST_FAILED";
+  const actionMessage = postActionErrorMessage(code);
+  const message = actionMessage || error?.message || "処理に失敗しました。";
   const detail = error?.detail || "ブラウザの開発者ツールで通信状況を確認してください。";
 
-  errorBox.textContent = safeMessages[code]
+  errorBox.textContent = actionMessage
     ? `code: ${code}\nmessage: ${message}`
     : `code: ${code}\nmessage: ${message}\ndetail: ${detail}`;
   errorBox.hidden = false;
@@ -248,6 +254,7 @@ function updatePostStateUi() {
   const state = getPostStateSnapshot();
   const calculated = state.isRejected || state.isAppend || Boolean(progressMapState.analysis);
   progressInput.readOnly = calculated;
+  progressInput.max = calculated ? "100" : "99";
   progressInput.classList.toggle("readonly-input", calculated);
   progressInput.setAttribute("aria-readonly", String(calculated));
   const progressHelp = document.getElementById("progressHelp");
@@ -270,22 +277,22 @@ function updatePostStateUi() {
 
   if (!state.isAppend) {
     setPostStateBadge(completionStateBadge, "利用不可", "unavailable");
-    if (completionStateDescription) completionStateDescription.textContent = "初回投稿では完成版にできません。";
+    if (completionStateDescription) completionStateDescription.textContent = "通常の完成版は追記のときに選べます。";
   } else if (state.isCompleted && state.hasValidAppendFile) {
-    setPostStateBadge(completionStateBadge, "完成版指定中", "selected");
-    if (completionStateDescription) completionStateDescription.textContent = "完成版として投稿します。解除すると、進捗マップを指定直前の状態へ戻します。";
+    setPostStateBadge(completionStateBadge, "選択中", "selected");
+    if (completionStateDescription) completionStateDescription.textContent = "進捗100%で投稿します。「制作途中」に戻すと、選択前の区間の塗りを復元します。";
   } else if (!state.appendReadiness.fileSelected) {
     setPostStateBadge(completionStateBadge, "譜面未選択", "unavailable");
-    if (completionStateDescription) completionStateDescription.textContent = "譜面ファイルを選択し、解析が完了すると完成版を設定できます。";
+    if (completionStateDescription) completionStateDescription.textContent = "譜面ファイルの解析後に選べます。";
   } else if (state.appendReadiness.analysisStatus === "loading") {
     setPostStateBadge(completionStateBadge, "解析中", "unavailable");
-    if (completionStateDescription) completionStateDescription.textContent = "譜面を解析しています。解析完了後に完成版の条件を判定します。";
+    if (completionStateDescription) completionStateDescription.textContent = "譜面を解析しています。解析後に選択できるか確認します。";
   } else if (state.appendReadiness.analysisStatus === "error" || state.appendReadiness.hasAnalysisError || !state.appendReadiness.hasProgressMap) {
     setPostStateBadge(completionStateBadge, "解析失敗", "unavailable");
-    if (completionStateDescription) completionStateDescription.textContent = "譜面を解析できないため、完成版を設定できません。";
+    if (completionStateDescription) completionStateDescription.textContent = "譜面を解析できませんでした。ファイルを選び直してください。";
   } else {
     setPostStateBadge(completionStateBadge, "操作可能", "configurable");
-    if (completionStateDescription) completionStateDescription.textContent = "選択すると未塗り部分を自動で塗りつぶし、進捗度100%の完成版として投稿します。";
+    if (completionStateDescription) completionStateDescription.textContent = "選ぶと未完成の区間を自動で塗り、進捗100%にします。";
   }
 
   if (state.isAppend) {
@@ -295,8 +302,8 @@ function updatePostStateUi() {
     setPostStateBadge(rejectedStateBadge, "操作可能", "configurable");
     if (rejectedStateDescription) {
       rejectedStateDescription.textContent = state.isRejected
-        ? "完成済みの没譜面として投稿します。進捗度は100%として扱われます。"
-        : "完成済みの没譜面として投稿します。";
+        ? "進捗は100%に固定されます。"
+        : "進捗100%の完成版として扱います。";
     }
   }
 
@@ -310,19 +317,11 @@ function updatePostStateUi() {
     state.isAllowAppendConfigurable ? "configurable" : "automatic"
   );
   if (allowAppendStateDescription) {
-    if (!state.isAppend && !state.isRejected) {
-      allowAppendStateDescription.textContent = "初回の未完成版は追記受付が必須です。停止にはできません。";
-    } else if (!state.isAppend) {
-      allowAppendStateDescription.textContent = state.effectiveAllowAppend
-        ? "他の利用者による引継ぎ・改変を許可します。"
-        : "他の利用者による追記・改変を受け付けません。";
-    } else if (!state.isCompleted) {
-      allowAppendStateDescription.textContent = "未完成版は追記受付が必須です。停止にはできません。";
-    } else {
-      allowAppendStateDescription.textContent = state.effectiveAllowAppend
-        ? "他の利用者による追加の改変・分岐を許可します。"
-        : "この完成版からの新しい追記・分岐を停止します。";
-    }
+    allowAppendStateDescription.textContent = !state.isAllowAppendConfigurable
+      ? "制作途中の譜面は追記受付を停止できません。"
+      : state.effectiveAllowAppend
+        ? "ほかの利用者がこの版から追記できます。"
+        : "この版からの新しい追記を受け付けません。";
   }
 
   document.dispatchEvent(new Event("bms:post-state"));
@@ -350,6 +349,7 @@ function resetAllowAppendForForm(isRejected = false, { mode = "initial" } = {}) 
 
 window.BmsAppendPolicy = {
   resolve: resolveAllowAppend,
+  errorMessage: postActionErrorMessage,
   resetForForm: resetAllowAppendForForm,
   setMode: (mode) => resetAllowAppendForForm(false, { mode }),
   setAppendReadiness: (readiness = {}, options = {}) => {
@@ -390,7 +390,7 @@ function setSubmitting(nextValue) {
   isSubmitting = nextValue;
   window.BmsPostFormUi?.setSending?.(nextValue);
   submitButton.disabled = nextValue;
-  submitButton.textContent = nextValue ? "送信中" : "投稿する";
+  submitButton.textContent = nextValue ? "送信中" : "この内容で投稿する";
 }
 
 function getExtension(fileName) {
@@ -1088,12 +1088,12 @@ function getBlockDetailLines(block) {
     return [];
   }
 
-  const lines = [`小節: ${formatMeasureRange(block)}`];
+  const lines = [`小節 ${formatMeasureRange(block)}`];
   const timeRange = formatTimeRange(block);
   if (timeRange) {
-    lines.push(`time: ${timeRange}`);
+    lines.push(`時間 ${timeRange}`);
   }
-  lines.push(`notes: ${block.playNotes}`);
+  lines.push(`ノーツ ${block.playNotes}`);
   return lines;
 }
 
@@ -1241,7 +1241,7 @@ function showProgressMapPopover(blockElement, event) {
   }
 
   const lines = getBlockDetailLines(block).map((line) => `<div class="progress-map-popover-line">${escapeHtml(line)}</div>`).join("");
-  progressMapPopover.innerHTML = `<div class="progress-map-popover-title">ブロック ${block.index + 1}</div>${lines}`;
+  progressMapPopover.innerHTML = `<div class="progress-map-popover-title">区間 ${block.index + 1}</div>${lines}`;
   positionFloatingElement(progressMapPopover, event.clientX, event.clientY);
 }
 
@@ -1550,8 +1550,10 @@ function updateProgressFromMap({ updateBlocks = true } = {}) {
   progressInput.value = String(progressValue);
   setFieldInvalid(progressInput, false);
   window.BmsPostErrorUi?.clearField?.("progress");
-  window.BmsPostErrorUi?.clearField?.("progressMap");
-  if (progressValue < 100 || isRejectedInput.checked) window.BmsPostErrorUi?.clearField?.("completion");
+  if (progressValue < 100 || isRejectedInput.checked) {
+    window.BmsPostErrorUi?.clearField?.("progressMap");
+    window.BmsPostErrorUi?.clearField?.("completion");
+  }
   updateProgressSummary(progressValue);
 
   if (updateBlocks) {
@@ -1649,7 +1651,7 @@ function renderProgressBlocks() {
 function renderProgressMap() {
   const analysis = progressMapState.analysis;
   if (!analysis || analysis.standardBlocks.length === 0) {
-    setProgressMapMessage("プレイノートを検出できませんでした", "unavailable");
+    setProgressMapMessage("ノーツを検出できませんでした", "unavailable");
     return;
   }
 
@@ -1866,7 +1868,7 @@ async function fillMetaFromFile(file, analysisRevision) {
       }
     } else {
       window.BmsFormMiniView?.setUnavailable("ミニビュー非対応");
-      setProgressMapMessage("プレイノートを検出できませんでした。進捗度を数値で入力してください。", "unavailable");
+      setProgressMapMessage("ノーツを検出できませんでした。進捗を数値で入力してください。", "unavailable");
       if (progressControls) progressControls.hidden = false;
       updatePostStateUi();
     }
@@ -1910,7 +1912,7 @@ function isValidProgress(value) {
   }
 
   const numberValue = Number(value);
-  return Number.isInteger(numberValue) && numberValue >= 0 && numberValue <= 100;
+  return Number.isInteger(numberValue) && numberValue >= 0 && numberValue <= Number(progressInput.max);
 }
 
 function validateProgress() {
@@ -1923,7 +1925,7 @@ function validateProgress() {
 
   if (!valid) {
     window.BmsPostErrorUi?.showValidationErrors?.([
-      { fieldKey: "progress", message: "進捗度は0から100までの整数で入力してください。" }
+      { fieldKey: "progress", message: "「制作途中」の進捗は0～99の整数で入力してください。" }
     ], { source: "local", reveal: false, showSummary: false, replace: false });
     return false;
   }
@@ -1960,7 +1962,7 @@ function validateRequiredFields() {
     ["difficulty", difficultyInput, "想定難易度を選択または入力してください。"],
     ["chartName", chartNameInput, "差分名を入力してください。"],
     ["author", authorInput, "差分作者を入力してください。"],
-    ["progress", progressInput, "進捗度を入力してください。"],
+    ["progress", progressInput, "進捗を入力してください。"],
     ["password", passwordInput, "管理パスワードを入力してください。"]
   ];
   for (const [fieldKey, input, message] of requiredFields) {
@@ -1984,17 +1986,19 @@ function validateRequiredFields() {
     addError("originUrl", "原曲配布URLは認証情報を含まないHTTPまたはHTTPSのURLで入力してください。", "INVALID_ORIGIN_URL");
   }
 
-  if (progressInput.value.trim() && !isValidProgress(progressInput.value)) {
-    setFieldInvalid(progressInput, true);
-    addError("progress", "進捗度は0から100までの整数で入力してください。", "INVALID_PROGRESS");
-  }
-
   const state = getPostStateSnapshot();
-  if (selectedFile && fileState === "ready" && !state.isRejected && Number(progressInput.value) === 100) {
-    addError("completion", "初回投稿は完成版にできません。進捗度を99以下にするか、没譜面として投稿してください。", "INITIAL_COMPLETION_NOT_ALLOWED");
+  if (selectedFile && fileState === "ready" && !state.isAppend && !state.isRejected && Number(progressInput.value) === 100) {
+    errors.push(window.BmsPostErrorUi?.initialCompletionError?.() || {
+      fieldKey: progressMapState.analysis ? "progressMap" : "progress",
+      code: "INITIAL_COMPLETION_NOT_ALLOWED",
+      message: postActionErrorMessage("INITIAL_COMPLETION_NOT_ALLOWED")
+    });
+  } else if (progressInput.value.trim() && !isValidProgress(progressInput.value)) {
+    setFieldInvalid(progressInput, true);
+    addError("progress", "「制作途中」の進捗は0～99の整数で入力してください。", "INVALID_PROGRESS");
   }
   if (!state.isRejected && !state.effectiveAllowAppend) {
-    addError("allowAppend", "未完成版では追記受付を停止できません。", "APPEND_POLICY_LOCKED_FOR_INCOMPLETE");
+    addError("allowAppend", postActionErrorMessage("APPEND_POLICY_LOCKED_FOR_INCOMPLETE"), "APPEND_POLICY_LOCKED_FOR_INCOMPLETE");
   }
 
   if (errors.length > 0) {
@@ -2023,6 +2027,7 @@ function applyRejectedProgressState() {
     progressInput.classList.add("readonly-input");
     progressInput.setAttribute("aria-readonly", "true");
     setFieldInvalid(progressInput, false);
+    window.BmsPostErrorUi?.clearField?.("progress");
     return;
   }
 
@@ -2641,7 +2646,7 @@ fileInput.addEventListener("change", () => {
 for (const field of requiredFieldChecks) {
   const eventName = field.input === fileInput ? "change" : "input";
   field.input.addEventListener(eventName, () => {
-    if (!field.isMissing()) {
+    if (field.input !== progressInput && !field.isMissing()) {
       setFieldInvalid(field.input, false);
     }
   });

@@ -144,7 +144,7 @@
       fileDropFileName.textContent = selectedFile?.name || "選択したファイル";
       fileDropFileName.title = fileDropFileName.textContent;
       fileDropFileName.hidden = false;
-      fileDropHelp.textContent = "譜面情報と進捗ブロックを確認しています";
+      fileDropHelp.textContent = "譜面情報と進捗マップを確認しています";
       restoreRetainedPostError();
       return;
     }

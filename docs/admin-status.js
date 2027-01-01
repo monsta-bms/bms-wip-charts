@@ -49,16 +49,25 @@
 
   const stateLabels = {
     incomplete: "制作途中",
-    completed: "完成版",
-    rejected_completed: "完成済み没譜面"
+    completed: "通常の完成版",
+    rejected_completed: "没譜面"
+  };
+  const lifecycleLabels = {
+    active: "公開中",
+    withdrawal_pending: "取り下げ申請中",
+    processing: "取り下げ処理中",
+    tombstoned: "履歴のみ",
+    deleted: "削除済み",
+    legacy_withdrawn: "取り下げ済み",
+    legacy_delete_pending: "削除申請中"
   };
   const reasonLabels = {
     REJECTED_WITH_INCOMPLETE_PROGRESS_MAP: "没譜面ですが、進捗マップが未完成の可能性があります。",
     INCOMPLETE_WITH_FULL_PROGRESS: "制作途中扱いですが、進捗が100%です。",
-    COMPLETED_WITH_NON_FULL_PROGRESS: "完成版ですが、進捗が100%ではありません。",
-    REJECTED_WITH_COMPLETED_AT: "完成版と没譜面の内部状態が重複しています。",
+    COMPLETED_WITH_NON_FULL_PROGRESS: "通常の完成版ですが、進捗が100%ではありません。",
+    REJECTED_WITH_COMPLETED_AT: "通常の完成版と没譜面の両方に該当しています。",
     REJECTED_WITH_NON_FULL_PROGRESS: "没譜面ですが、進捗が100%ではありません。",
-    PROGRESS_MAP_MISMATCH: "保存進捗と進捗マップが一致していません。"
+    PROGRESS_MAP_MISMATCH: "保存した進捗と進捗マップの算出値が一致していません。"
   };
 
   function create(tagName, className, text) {
@@ -106,10 +115,18 @@
       : "不明";
   }
 
+  function versionIdentity(item) {
+    // 旧APIの更新版には分岐の末尾記号しかなく、親を含む版番号は復元できない。
+    const name = !item.branchPath && item.parentVersionId
+      ? (item.versionLabel ? `更新版（旧表記 ${item.versionLabel}）` : "更新版")
+      : window.BmsVersionUiModel.formatVersionLabel(item);
+    return `${name} / ${item.versionId}`;
+  }
+
   function renderItems() {
     elements.list.replaceChildren();
     if (state.items.length === 0) {
-      elements.list.append(create("p", "admin-empty", "該当するversionはありません。"));
+      elements.list.append(create("p", "admin-empty", "該当する譜面はありません。"));
     }
     for (const item of state.items) {
       const row = create("article", "admin-version-status-row");
@@ -117,18 +134,22 @@
       identity.append(
         create("h3", "", item.songTitle || "曲名なし"),
         create("p", "", `${item.artist || "アーティスト不明"} / ${item.chartName || "差分名なし"}`),
-        create("p", "admin-hash", `${item.versionLabel} / ${item.versionId}`),
-        create("p", "", `${item.author || "作者不明"} / ${formatDate(item.createdAt)}`)
+        create("p", "admin-hash", versionIdentity(item)),
+        create("p", "", `${item.author || "差分作者不明"} / ${formatDate(item.createdAt)}`)
       );
 
       const status = create("div", "admin-version-status-meta");
+      const lifecycle = lifecycleLabels[item.lifecycleStatus] || item.lifecycleStatus;
+      const visibility = item.isHidden
+        ? (item.lifecycleStatus === "active" ? "非表示" : `非表示（${lifecycle}）`)
+        : lifecycle;
       status.append(
         create("strong", "", stateLabels[item.currentState] || item.currentState),
-        create("span", "", `progress: ${item.progress}%`),
-        create("span", "", `マップ: ${item.mapProgressAvailable ? `${item.mapProgress}%` : "判定不可"}`),
-        create("span", "", `追記受付: ${item.allowAppend ? "ON" : "OFF"}`),
-        create("span", "", `公開状態: ${item.lifecycleStatus}`),
-        create("span", "", `parent: ${item.parentVersionId ? "あり" : "なし"} / child: ${item.childVersionCount}`)
+        create("span", "", `進捗　${item.progress}%`),
+        create("span", "", `進捗マップ　${item.mapProgressAvailable ? `${item.mapProgress}%` : "判定不可"}`),
+        create("span", "", `追記受付　${item.allowAppend ? "ON" : "OFF"}`),
+        create("span", "", `公開状態　${visibility}`),
+        create("span", "", `追記元${item.parentVersionId ? "あり" : "なし"} ／ この版からの更新版 ${item.childVersionCount}件`)
       );
 
       const review = create("div");
@@ -139,7 +160,8 @@
       for (const reason of item.suspiciousReasons || []) {
         reasons.append(create("li", "", reasonLabels[reason] || reason));
       }
-      if (reasons.childElementCount === 0) reasons.append(create("li", "", "要確認理由なし"));
+      if (reasons.childElementCount === 0) reasons.append(create("li", "", "要確認の項目なし"));
+      else reasons.classList.add("is-warning");
       review.append(reasons);
 
       const action = create("div", "admin-version-status-action");
@@ -186,7 +208,7 @@
   }
 
   function previewText(target, progress, allowAppend) {
-    return `${stateLabels[target] || target} / progress ${progress === "" ? "未入力" : progress}% / 追記${allowAppend ? "可" : "不可"}`;
+    return `${stateLabels[target] || target} / 進捗 ${progress === "" ? "未入力" : `${progress}%`} / 追記${allowAppend ? "可" : "不可"}`;
   }
 
   function updateDialogControls({ resetProgress = false } = {}) {
@@ -233,7 +255,7 @@
     state.returnFocus = button;
     elements.song.textContent = item.songTitle || "不明";
     elements.chart.textContent = item.chartName || "不明";
-    elements.version.textContent = `${item.versionLabel} / ${item.versionId}`;
+    elements.version.textContent = versionIdentity(item);
     elements.author.textContent = item.author || "不明";
     elements.current.textContent = stateLabels[item.currentState] || item.currentState;
     elements.currentProgress.textContent = `${item.progress}%`;
@@ -264,7 +286,7 @@
     const progress = targetState === "incomplete" ? Number(elements.progress.value) : 100;
     const reason = elements.reason.value.trim();
     if (!Number.isInteger(progress) || progress < 0 || progress > (targetState === "incomplete" ? 99 : 100)) {
-      setDialogMessage("progressを正しく入力してください。");
+      setDialogMessage("進捗を正しく入力してください。");
       return;
     }
     if ([...reason].length < 5 || [...reason].length > 500) {
@@ -288,8 +310,8 @@
       state.submitting = false;
       elements.submit.disabled = false;
       closeDialog();
-      setMessage("投稿状態を修正しました。", "success");
       await loadItems();
+      if (elements.message.hidden) setMessage("投稿状態を修正しました。", "success");
     } catch (error) {
       state.submitting = false;
       elements.submit.disabled = false;

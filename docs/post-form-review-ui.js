@@ -10,7 +10,7 @@
     { label: "ファイル", target: "chartFileDropZone", value: () => document.getElementById("chartFile")?.files?.[0]?.name || "未選択" },
     { label: "曲名", target: "title", value: () => valueOf("title") || "未入力" },
     { label: "差分名", target: "chartName", value: () => valueOf("chartName") || "未入力" },
-    { label: "作者", target: "author", value: () => valueOf("author") || "未入力" },
+    { label: "差分作者", target: "author", value: () => valueOf("author") || "未入力" },
     { label: "難易度", target: "difficultyPicker", focus: "difficultyManual", value: () => valueOf("difficulty") || "未選択" },
     { label: "投稿状態", target: "postStatePanelTitle", focus: "submissionStateIncomplete", value: submissionStateLabel },
     { label: "進捗", target: "progress", value: () => `${normalizeProgress(valueOf("progress"))}%` },
@@ -29,8 +29,8 @@
 
   function submissionStateLabel() {
     const selected = form.querySelector('input[name="submissionState"]:checked')?.value;
-    if (selected === "completed") return "完成版";
-    if (selected === "rejected_completed") return "完成済み没譜面";
+    if (selected === "completed") return "通常の完成版";
+    if (selected === "rejected_completed") return "没譜面";
     return "制作途中";
   }
 

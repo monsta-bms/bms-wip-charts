@@ -540,7 +540,7 @@ function createApiServer(homeCharts, homeRequests) {
         };
       });
       const respond = rows => json(response, 200, {
-        serverTime: "2026-07-25T03:00:00.000Z",
+        serverTime: "2026-07-25T04:30:00.000Z",
         items: rows,
         pagination: { page: 1, pageSize: 20, total: rows.length, hasNext: false },
         unavailableFavoriteCount: 0
@@ -2292,8 +2292,18 @@ async function checkCatalogRows(cdp, sessionId, staticPort) {
   await setTheme(cdp, sessionId, "default");
   await read(`document.querySelector('input[name="compactStatusGroup"][value="finished"]').click()`);
   await ready(`${loaded} && !document.getElementById("compactFinishedSubtypes").hidden`, "finished subtypes");
+  const catalogDate = () => read(`(() => {
+    const entry = ${first}.querySelector(".rc-date");
+    const time = entry.querySelector("time");
+    const relative = entry.querySelector(".compact-relative-time-badge");
+    return [time.dateTime, time.title, relative.title, relative.textContent];
+  })()`);
+  const posted = "投稿日　2026/07/25 10:00";
+  assert.deepEqual(await catalogDate(), ["2026-07-25T01:00:00.000Z", posted, posted, "3時間前"]);
   await read(`document.querySelector('input[name="compactSort"][value="updated"]').click()`);
-  await ready(`${loaded} && document.getElementById("compactDateHeading").textContent === "更新日"`, "updated sort");
+  await ready(`${loaded} && document.getElementById("compactDateHeading").textContent === "曲の更新日"`, "updated sort");
+  const updated = "曲の更新日　2026/07/25 11:00";
+  assert.deepEqual(await catalogDate(), ["2026-07-25T02:00:00.000Z", updated, updated, "2時間前"]);
   await read(`${first}.querySelector(".rc-title").click(); const fav = ${first}.querySelector(".favorite-version-button"); if (fav.getAttribute("aria-pressed") !== "true") fav.click();`);
   await read(`document.getElementById("compactFavoriteOnly").click()`);
   await ready(`${loaded} && location.search.includes("favorites=1") && ${rows}.length && ${first}.querySelector(".favorite-version-button").getAttribute("aria-pressed") === "true"`, "favorite query preview");
@@ -2781,24 +2791,38 @@ async function capturePostFormPointerUi(cdp, sessionId) {
           sectionTransform: sectionStyle.transform,
           sectionAnimationFillMode: sectionStyle.animationFillMode,
           radioInset: radioRect.left - rowRect.left,
-          labelPaddingInlineStart: getComputedStyle(radio.closest(".submission-state-choice")).paddingInlineStart,
+          contentInsets: [...row.querySelectorAll(".post-state-description, .post-state-badge")]
+            .map(child => child.getBoundingClientRect().left - rowRect.left),
           horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
         };
       })()`);
       assert.equal(entry.tooltipHidden, false, `${theme} ${width}px tooltip must be visible`);
-      assert.match(entry.tooltipText, /小節:/u);
-      assert.match(entry.tooltipText, /notes:/u);
+      assert.match(entry.tooltipText, /小節 \d+/u);
+      assert.match(entry.tooltipText, /ノーツ \d+/u);
       assert.ok(entry.tooltipOffset.x >= 8 && entry.tooltipOffset.x <= 20, `${theme} ${width}px tooltip x offset ${entry.tooltipOffset.x}`);
       assert.ok(entry.tooltipOffset.y >= 8 && entry.tooltipOffset.y <= 20, `${theme} ${width}px tooltip y offset ${entry.tooltipOffset.y}`);
       assert.equal(entry.tooltipWithinViewport, true, `${theme} ${width}px tooltip escaped viewport`);
       assert.equal(entry.sectionTransform, "none", `${theme} ${width}px progress section retained a transform`);
       assert.equal(entry.sectionAnimationFillMode, "none", `${theme} ${width}px reveal animation retained its final frame`);
-      assert.ok(entry.radioInset >= 5 && entry.radioInset <= 6, `${theme} ${width}px radio inset ${entry.radioInset}`);
-      assert.equal(entry.labelPaddingInlineStart, "5px");
+      assert.ok(entry.radioInset >= 12 && entry.radioInset <= 13, `${theme} ${width}px radio inset ${entry.radioInset}`);
+      assert.equal(entry.contentInsets.length, 2);
+      for (const inset of entry.contentInsets) {
+        assert.ok(inset >= 12 && (width > 760 || inset <= 13), `${theme} ${width}px status inset ${inset}`);
+      }
       assert.equal(entry.horizontalOverflow, false, `${theme} ${width}px post form overflowed horizontally`);
       matrix.push({ theme, width, ...entry });
     }
   }
+  await evaluate(cdp, sessionId, `document.querySelectorAll("#progressMapBlocks .progress-map-block:not(.is-current-painted)").forEach(block => block.click())`);
+  await waitFor(cdp, sessionId, 'document.querySelector("#progress").value === "100" && document.querySelector("#chartFileDropControl").dataset.state === "ready"', "paint whole initial chart");
+  await evaluate(cdp, sessionId, 'document.querySelector("#submitButton").click()');
+  const correction = 'document.querySelector("button[data-post-error-target=progressMap]")';
+  await waitFor(cdp, sessionId, `${correction}?.textContent.includes("進捗マップ") && !document.querySelector("button[data-post-error-target=completion]")`, "initial 100% error points at editable map");
+  await evaluate(cdp, sessionId, `${correction}.click()`);
+  await waitFor(cdp, sessionId, 'document.activeElement.matches("#progressMapBlocks .progress-map-block:not(:disabled)")', "map receives focus");
+  await evaluate(cdp, sessionId, 'document.activeElement.click()');
+  await waitFor(cdp, sessionId, `Number(document.querySelector("#progress").value) < 100 && !${correction}
+    && document.querySelector("#progressMap").getAttribute("aria-invalid") !== "true"`, "initial error cleared after correction");
   await evaluate(cdp, sessionId, `(() => {
     document.querySelector("#chartForm")?.reset();
     window.BmsPostFormUi?.markClean?.();
@@ -3881,7 +3905,7 @@ async function checkSupportingPages(cdp, sessionId, staticPort) {
         assert.equal(info.form && info.tableTheme, true, page);
       }
       if (page === "admin") assert.equal(info.kicker, "rgb(255, 255, 255)");
-      if (page === "recent-minir") assert.match(info.minir, /リンクを確認できません/u);
+      if (page === "recent-minir") assert.match(info.minir, /譜面の情報が不足しています。投稿一覧か最近の投稿から/u);
       for (const width of sizes) {
         await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false }, sessionId);
         const problems = await read(`(async () => {

@@ -60,7 +60,6 @@
       <div class="version-comment-dialog-panel">
         <header class="version-comment-dialog-header">
           <div>
-            <p class="version-comment-dialog-kicker">版コメント</p>
             <h2 id="versionCommentDialogTitle">この差分へのコメント</h2>
           </div>
           <button class="version-comment-dialog-close" type="button" data-version-comment-close aria-label="コメント画面を閉じる">×</button>
@@ -69,7 +68,7 @@
           <div><dt>曲名</dt><dd data-comment-target-song></dd></div>
           <div><dt>差分名</dt><dd data-comment-target-chart></dd></div>
           <div><dt>版</dt><dd data-comment-target-version></dd></div>
-          <div><dt>作者</dt><dd data-comment-target-author></dd></div>
+          <div><dt>差分作者</dt><dd data-comment-target-author></dd></div>
         </dl>
         <section class="version-comment-author" aria-labelledby="versionCommentAuthorTitle">
           <h3 id="versionCommentAuthorTitle">投稿者コメント</h3>
@@ -77,7 +76,7 @@
         </section>
         <section class="version-comment-public" aria-labelledby="versionCommentPublicTitle">
           <div class="version-comment-public-heading">
-            <h3 id="versionCommentPublicTitle">公開コメント <span data-comment-total>0</span>件</h3>
+            <h3 id="versionCommentPublicTitle">コメント <span data-comment-total>0</span>件</h3>
             <p data-comment-status role="status" aria-live="polite"></p>
           </div>
           <div class="version-comment-list" data-comment-list></div>
@@ -502,7 +501,7 @@
       const button = createElement("button", "author-comment-preview");
       button.type = "button";
       copyContextToDataset(button, { ...context, authorComment: body });
-      button.setAttribute("aria-label", "投稿者コメントの全文と版コメントを開く");
+      button.setAttribute("aria-label", "投稿者コメントの全文とコメントを開く");
       const quote = createElement("span", "author-comment-preview-icon", "“");
       quote.setAttribute("aria-hidden", "true");
       const label = createElement("span", "author-comment-preview-label visually-hidden", "投稿者コメント");

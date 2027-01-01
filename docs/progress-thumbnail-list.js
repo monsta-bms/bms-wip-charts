@@ -322,18 +322,18 @@
 
     const kind = String(layer?.kind || "").toLowerCase();
     if (versionId === "pending") {
-      return "今回追記";
+      return "今回の追記";
     }
     if (kind === "initial" || kind === "rejected_auto_fill" || index === 0) {
-      return "初回";
+      return "初版";
     }
     if (kind === "completion_fill") {
-      return "完成補完";
+      return "完成時の自動補完";
     }
     if (kind === "followup") {
-      return `追記${Math.max(1, index)}`;
+      return "追記分";
     }
-    return `layer ${index + 1}`;
+    return "差分作者不明";
   }
 
   function collectDensityValuesFromProgressMap(progressMap) {
@@ -639,7 +639,7 @@
           data-progress-block-navigator
           data-version-id="${html(versionId)}"
           data-selected-block="0"
-          aria-label="進捗ブロックの譜面範囲をプレビュー。左右キーでブロックを選択できます"
+          aria-label="進捗グラフの譜面をプレビュー。左右キーで区間を選択できます"
         ></button>`
       : "";
     const miniViewStatus = miniViewUnavailable

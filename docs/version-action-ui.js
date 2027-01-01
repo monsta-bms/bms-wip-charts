@@ -123,13 +123,13 @@
 
     const versionLabel = typeof options.versionLabel === "string" && options.versionLabel
       ? options.versionLabel
-      : "ver?.?";
+      : "版不明";
     const button = targetDocument.createElement("button");
     button.className = "secondary version-management-button";
     button.type = "button";
-    button.textContent = "削除";
-    button.title = `${versionLabel} の削除確認を開く`;
-    button.setAttribute("aria-label", `${versionLabel} の削除確認を開く`);
+    button.textContent = "削除・取り下げ";
+    button.title = `${versionLabel} の削除・取り下げを開く`;
+    button.setAttribute("aria-label", `${versionLabel} の削除・取り下げを開く`);
     button.dataset.versionId = versionId;
     button.dataset.chartId = typeof options.chartId === "string" ? options.chartId : "";
     button.dataset.songTitle = typeof options.songTitle === "string" ? options.songTitle : "";
@@ -214,12 +214,12 @@
       else if (state === "withdrawal_pending" && handlingMode === "manual_review") text = "DL停止・管理者確認待ち";
       else if (state === "withdrawal_pending" && handlingMode === "grace_auto_delete") text = "DL停止・自動削除待ち";
       else if (state === "processing") text = "取り下げ処理中";
-      else if (state === "tombstoned") text = "派生版を維持するため、版ツリー上の履歴だけ残っています。";
+      else if (state === "tombstoned") text = "更新版を維持するため、版ツリー上の履歴だけ残っています。";
       else if (state === "deleted") text = "削除済み";
     } else if (options.variant === "help") {
       className = "version-withdrawal-help";
       if (state === "withdrawal_pending" && handlingMode === "manual_review") {
-        text = "申請理由と派生版の状態を管理者が確認します。";
+        text = "申請理由と更新版の状態を管理者が確認します。";
       } else if (state === "withdrawal_pending" && handlingMode === "grace_auto_delete") {
         const scheduledLabel = typeof options.scheduledLabel === "string" && options.scheduledLabel
           ? options.scheduledLabel

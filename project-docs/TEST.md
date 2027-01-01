@@ -1,5 +1,35 @@
 # テスト手順
 
+## 2027-01-01　表示崩れ・用語・投稿の入力案内と難易度表の往復
+
+変更ファイル
+
+- `docs/admin-ban.js`、`docs/admin-status.js`、`docs/admin.css`、`docs/admin.html`、`docs/admin.js`
+- `docs/app.js`、`docs/branch-append-ui.js`、`docs/branch-tree-list.css`、`docs/branch-tree-list.js`、`docs/changelog.html`
+- `docs/chart-miniview.js`、`docs/favorites-list.js`、`docs/guide.html`、`docs/index.html`、`docs/links.html`
+- `docs/list.css`、`docs/list.html`、`docs/list.js`、`docs/post-form-error-ui.js`、`docs/post-form-review-ui.js`
+- `docs/post-form-ui.css`、`docs/post-form-ui.js`、`docs/progress-image-preview.js`、`docs/progress-thumbnail-list.js`、`docs/recent-ir.js`
+- `docs/recent-minir.html`、`docs/recent-minir.js`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/site-header.css`
+- `docs/theme-init.js`、`docs/theme.css`、`docs/version-action-ui.js`、`docs/version-comment-ui.js`、`docs/version-management-ui.js`
+- `docs/version-ui-model.js`
+- `scripts/site-copy/site-copy-core.mjs`、`scripts/test-chart-render-dead-code.js`、`scripts/test-css-browser-regression.js`
+- `scripts/test-css-ownership-static.js`、`scripts/test-public-ui-refinement.mjs`、`scripts/test-public-ui-touchup.js`
+- `scripts/test-recent-posts.js`、`scripts/test-site-copy-editor.mjs`、`scripts/test-submission-status-admin-correction.js`、`scripts/test-version-action-ui.js`
+- `scripts/test-version-comment-progress.js`、`scripts/test-version-render-pipeline-static.js`、`scripts/test-version-row-layout-patch.js`
+- `scripts/test-version-ui-model.js`
+- `site-copy/site-copy-manifest.json`
+- `worker/scripts/test-admin-version-status.mjs`、`worker/scripts/test-difficulty-table-html.mjs`、`worker/src/routes/adminVersionStatus.ts`
+- `worker/src/utils/difficultyTableHtml.ts`
+- `project-docs/SPEC.md`、`project-docs/TEST.md`
+
+確認手順
+
+1. ルート直下の `scripts` にある `test-*.js` と `test-*.mjs` をそれぞれ Node.js で実行する。`node scripts/test-css-browser-regression.js` ではホーム・個別・一覧の版選択、投稿日と曲の更新日、旧形式の応答、3配色の配置、新規投稿で全区間を塗ったときのエラー移動と修正を検査する。文章編集ツールの読込・出力と更新履歴も確認する。
+2. `worker` で `npm run deploy:check` と、`node scripts/test-admin-version-status.mjs`、`node scripts/test-difficulty-table-html.mjs`、`node scripts/test-difficulty-table-view-model.mjs`、`node scripts/test-version-list-links.mjs`、`node scripts/test-version-comments.mjs`、`node scripts/test-version-withdrawal-active.mjs` を実行する。状態補正の認証・判定、難易度表のリンクと登録情報、公開対象や非表示・DL停止の扱いを確認する。
+3. 「妹」で初版と更新版を切り替え、コメント、追記元、「…」の削除・取り下げで表示名と対象が一致することを確認する。更新版がない曲や「At Aqualand」のように複数ある曲も確認する。幅320pxの絞り込み、差分作者とメニュー、幅760px以下の投稿状態の余白、幅1080pxの未認証の管理画面、ダーク時の補足ラベルを確認する。投稿フォームはローカルの試験譜面で確認する。
+4. RC★★の長い投稿者コメントを幅980pxと1024pxで開閉し、曲名・DLが移動せず、該当行の下で本文を読めることを確認する。狭い画面でも横にあふれないことを確認する。ホームから難易度表へ進み、別の色に変えて投稿一覧へ戻る。再読込後の配色、検索条件、リンク先を確認し、元の配色に戻す。
+5. 使い方の「最近の投稿で探す」からホームの該当位置へ移ることと、MinIRの案内から版を選び直せることを確認する。公開後は配信ファイル、ヘルスチェック、RC★・RC★★の登録用JSONと掲載件数を読み取りで比較する。本番で試験用の投稿・コメント送信、取り下げ、管理変更は行わない。
+
 ## 2027-01-01　譜面の共通表示と個別ページの版選択
 
 変更ファイル

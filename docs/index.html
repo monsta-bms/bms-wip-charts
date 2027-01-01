@@ -3,23 +3,23 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="./theme-init.js?v=site-theme-14"></script>
+    <script src="./theme-init.js?v=rc-unified-20270101"></script>
     <meta name="turnstile-sitekey" content="0x4AAAAAAD0OJhR8c4dKkDrk">
     <title>リサイクルセンター</title>
     <link rel="stylesheet" href="./style.css?v=public-ui-touchup-03-patch1">
-    <link rel="stylesheet" href="./site-header.css?v=unified-pages-20261231">
-  <link rel="stylesheet" href="./branch-tree-list.css?v=recycle-ui-20261230">
+    <link rel="stylesheet" href="./site-header.css?v=rc-unified-20270101">
+  <link rel="stylesheet" href="./branch-tree-list.css?v=rc-unified-20270101">
     <link rel="stylesheet" href="./list-ui-refresh.css?v=recycle-ui-20261230">
     <link rel="stylesheet" href="./chart-miniview.css?v=post-form-miniview-01">
     <link rel="stylesheet" href="./tree-progress-polish.css?v=recycle-ui-20261230">
   <link rel="stylesheet" href="./version-management-ui.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./post-form-ui.css?v=post-start-20261230">
+    <link rel="stylesheet" href="./post-form-ui.css?v=rc-unified-20270101">
     <link rel="stylesheet" href="./chart-detail-link.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./theme.css?v=unified-pages-20261231">
+    <link rel="stylesheet" href="./theme.css?v=rc-unified-20270101">
     <link rel="stylesheet" href="./favorites-list.css?v=version-comment-progress-01">
     <link rel="stylesheet" href="./progress-thumbnail-list.css?v=progress-style-r4b2f-01">
   <link rel="stylesheet" href="./version-comment-ui.css?v=recycle-ui-20261230">
-    <link rel="stylesheet" href="./recent-posts.css?v=shared-scores-20270101">
+    <link rel="stylesheet" href="./recent-posts.css?v=rc-unified-20270101">
   </head>
   <body id="top" class="recent-home">
     <div class="page-shell">
@@ -42,7 +42,7 @@
               <span id="postQuickHelp">.bms / .bme / .bml は2MBまで<span>ZIPは5MBまで（譜面1件・2MBまで）</span></span>
             </div>
             <div class="post-form-launcher-actions">
-              <span class="version-badge" id="formModeBadge">初回投稿 ver1.0</span>
+              <span class="version-badge" id="formModeBadge">新規投稿</span>
               <button
                 class="post-form-toggle"
                 id="postFormToggle"
@@ -78,7 +78,7 @@
                   <dd id="appendParentChartName">-</dd>
                 </div>
               </dl>
-              <p class="append-context-note">楽曲情報は追記元を引き継ぎます。差分名は必要な場合だけ変更できます。今回追加した進捗範囲だけを塗って送信してください。</p>
+              <p class="append-context-note">楽曲情報は追記元を引き継ぎます。差分名は必要な場合だけ変更できます。進捗マップで今回追加した区間だけを塗ってください。</p>
             </div>
 
             <div class="form-sections">
@@ -220,12 +220,12 @@
                   </section>
 
                   <section class="diff-group author-details-group" aria-labelledby="authorDetailsHeading">
-                    <h4 class="diff-group-title" id="authorDetailsHeading">作者情報</h4>
+                    <h4 class="diff-group-title" id="authorDetailsHeading">差分作者の情報</h4>
                     <div class="author-field-stack">
                       <label class="field compact-text-field">
                         <span class="field-label">差分作者（別名義可） <span class="required-mark">*</span></span>
                         <input id="author" name="author" type="text" autocomplete="off" placeholder="例: tester / anonymous" required>
-                        <span class="field-help">一覧に表示する作者名です。別名義でも構いません。</span>
+                        <span class="field-help">投稿一覧の「差分作者」に表示する名前です。</span>
                       </label>
 
                       <label class="field checkbox-field save-author-field">
@@ -249,19 +249,19 @@
                   <div class="progress-map" id="progressMap" data-state="empty">
                     <p class="progress-map-status" id="progressMapStatus">譜面ファイル選択後に進捗マップを表示します</p>
                     <div class="progress-map-visual" id="progressMapGraphWrap" hidden>
-                      <div class="density-chart-wrap" aria-label="標準化ブロックごとのプレイノート密度">
+                      <div class="density-chart-wrap" aria-label="区間ごとのノーツ密度">
                         <canvas class="progress-map-canvas" id="progressMapCanvas" width="720" height="120"></canvas>
                         <button
                           class="form-miniview-navigator"
                           id="formMiniViewNavigator"
                           type="button"
                           data-form-miniview-navigator
-                          aria-label="進捗ブロックに対応する譜面ミニビュー"
+                          aria-label="選択した区間の譜面ミニビュー"
                           hidden
                         ></button>
                       </div>
                       <div class="progress-block-interaction">
-                        <div class="progress-block-layer" id="progressMapBlocks" role="group" aria-label="作成済みにする標準化ブロック"></div>
+                        <div class="progress-block-layer" id="progressMapBlocks" role="group" aria-label="作成済みにする区間"></div>
                         <span class="progress-map-drag-hint" id="progressMapDragHint" aria-hidden="true" hidden>ここをドラッグ</span>
                       </div>
                       <div class="progress-block-label-layer" id="progressMapLabels" aria-hidden="true" hidden></div>
@@ -287,12 +287,12 @@
                 <div class="progress-operation-row">
                   <div class="progress-controls" id="progressControls" hidden>
                     <label class="field progress-value-field">
-                      <span class="field-label">進捗度 <span class="required-mark">*</span></span>
+                      <span class="field-label">進捗 <span class="required-mark">*</span></span>
                       <span class="progress-value-control">
                         <input id="progress" name="progress" type="number" min="0" max="100" step="1" value="0" aria-describedby="progressHelp" required>
                         <span class="progress-unit" aria-hidden="true">%</span>
                       </span>
-                      <span class="field-help" id="progressHelp">0～100。没譜面は100固定です。</span>
+                      <span class="field-help" id="progressHelp">制作途中は0～99%、没譜面は100%です。</span>
                     </label>
                   </div>
                 </div>
@@ -312,21 +312,21 @@
                   <div class="progress-policy-item post-state-row submission-state-row completion-state-row" id="completionStateControl">
                     <label class="submission-state-choice" for="submissionStateCompleted">
                       <input id="submissionStateCompleted" name="submissionState" type="radio" value="completed" disabled aria-disabled="true">
-                      <span>完成版</span>
+                      <span>通常の完成版</span>
                     </label>
-                    <p class="post-state-description" id="completionStateDescription" aria-live="polite">初回投稿では完成版にできません。</p>
+                    <p class="post-state-description" id="completionStateDescription" aria-live="polite">通常の完成版は追記のときに選べます。</p>
                     <div class="post-state-message">
                       <span class="post-state-badge" id="completionStateBadge">利用不可</span>
-                      <p class="post-state-description completion-edit-notice" id="completionEditNotice" hidden>完成版指定中は進捗範囲を編集できません。編集する場合は完成版を解除してください。</p>
+                      <p class="post-state-description completion-edit-notice" id="completionEditNotice" hidden>進捗マップを編集するには「制作途中」を選んでください。</p>
                     </div>
                   </div>
 
                   <div class="progress-policy-item post-state-row submission-state-row rejected-field" id="rejectedProgressControl">
                     <label class="submission-state-choice" for="submissionStateRejected">
                       <input id="submissionStateRejected" name="submissionState" type="radio" value="rejected_completed">
-                      <span>完成済み没譜面</span>
+                      <span>没譜面</span>
                     </label>
-                    <p class="post-state-description" id="rejectedStateDescription" aria-live="polite">完成済みの没譜面として投稿します。</p>
+                    <p class="post-state-description" id="rejectedStateDescription" aria-live="polite">進捗100%の完成版として扱います。</p>
                     <span class="post-state-badge" id="rejectedStateBadge">操作可能</span>
                     <input id="isRejected" name="isRejected" type="hidden" value="false">
                   </div>
@@ -341,7 +341,7 @@
                     </label>
                     <div class="post-state-message">
                       <span class="post-state-badge" id="allowAppendStateBadge">自動で許可</span>
-                      <p class="post-state-description" id="allowAppendStateDescription" aria-live="polite">初回の未完成版は追記受付が必須です。停止にはできません。</p>
+                      <p class="post-state-description" id="allowAppendStateDescription" aria-live="polite">制作途中の譜面は追記受付を停止できません。</p>
                     </div>
                   </div>
                 </div>
@@ -351,9 +351,9 @@
                 <h3 class="form-section-title" id="submissionSectionTitle">投稿後の管理</h3>
                 <div class="post-form-footer">
                   <div class="comment-column">
-                    <span class="submission-subtitle" id="commentSectionLabel">コメント</span>
+                    <span class="submission-subtitle" id="commentSectionLabel">投稿者コメント</span>
                     <label class="field" aria-labelledby="commentSectionLabel">
-                      <span class="visually-hidden">コメント</span>
+                      <span class="visually-hidden">投稿者コメント</span>
                       <textarea id="comment" name="comment" rows="4" placeholder="音源URL、作業メモ、注意点など"></textarea>
                       <span class="field-help">音源は送信できません。必要ならURLを記入してください。</span>
                     </label>
@@ -461,7 +461,7 @@
     <dialog class="version-management-dialog" id="versionManagementDialog" aria-labelledby="versionManagementTitle">
       <form class="version-management-panel" id="versionManagementForm" novalidate>
         <div class="version-management-header">
-          <h2 id="versionManagementTitle">削除確認</h2>
+          <h2 id="versionManagementTitle">削除・取り下げ</h2>
           <button class="version-management-close" type="button" data-version-management-close aria-label="閉じる">×</button>
         </div>
 
@@ -473,7 +473,7 @@
             <dd id="versionManagementVersion">-</dd>
           </div>
           <div>
-            <dt>作者</dt>
+            <dt>差分作者</dt>
             <dd id="versionManagementAuthor">-</dd>
           </div>
           <div>
@@ -510,7 +510,7 @@
           <label class="field version-withdrawal-reason" id="versionWithdrawalReasonField" hidden>
             <span class="field-label">取り下げ理由 <span class="required-mark">*</span></span>
             <textarea id="versionWithdrawalReason" rows="4" minlength="10" maxlength="500"></textarea>
-            <span class="field-help">管理者確認や、申請期間中に派生版・参照が追加された場合の判断に使用します。</span>
+            <span class="field-help">管理者確認や、申請期間中に更新版や参照が追加された場合の判断に使用します。</span>
           </label>
           <div class="version-management-buttons">
             <button class="version-withdrawal-action-button" id="versionWithdrawalActionButton" type="button" disabled>確認中…</button>
@@ -544,30 +544,30 @@
     <script src="./local-bms-analysis.js?v=miniview-mine-support-02"></script>
     <script src="./turnstile-controller.js?v=public-ui-refinement-patch-02"></script>
     <script src="./post-form-preferences.js?v=post-form-ux-11"></script>
-    <script src="./post-form-error-ui.js?v=recycle-ui-20261230"></script>
+    <script src="./post-form-error-ui.js?v=rc-unified-20270101"></script>
     <script src="./chart-metadata-extract.js?v=recycle-ui-20261230"></script>
-    <script src="./version-ui-model.js?v=public-ui-touchup-03-patch1"></script>
+    <script src="./version-ui-model.js?v=rc-unified-20270101"></script>
     <script src="./version-link-ui.js?v=public-ui-refinement-01"></script>
-  <script src="./version-action-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./version-comment-ui.js?v=recycle-ui-20261230"></script>
+  <script src="./version-action-ui.js?v=rc-unified-20270101"></script>
+    <script src="./version-comment-ui.js?v=rc-unified-20270101"></script>
     <script src="./progress-map-drag-hint.js?v=version-comment-progress-01"></script>
     <script src="./chart-render-pipeline.js?v=chart-render-pipeline-r4a-01"></script>
-    <script src="./app.js?v=recent-30-20261231"></script>
+    <script src="./app.js?v=rc-unified-20270101"></script>
     <script src="./submission-status-ui.js?v=append-completion-radio-01"></script>
     <script src="./progress-song-end-analysis.js?v=chart-miniview-position-01"></script>
-    <script src="./progress-thumbnail-list.js?v=shared-scores-20270101"></script>
-    <script src="./chart-miniview.js?v=shared-scores-20270101"></script>
-    <script src="./branch-append-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./progress-image-preview.js?v=progress-layer-sequence-01"></script>
+    <script src="./progress-thumbnail-list.js?v=rc-unified-20270101"></script>
+    <script src="./chart-miniview.js?v=rc-unified-20270101"></script>
+    <script src="./branch-append-ui.js?v=rc-unified-20270101"></script>
+    <script src="./progress-image-preview.js?v=rc-unified-20270101"></script>
     <script src="./progress-image-formdata.js?v=ui-tree-overlay-01"></script>
-    <script src="./branch-tree-list.js?v=recycle-ui-20261230"></script>
+    <script src="./branch-tree-list.js?v=rc-unified-20270101"></script>
     <script src="./tree-progress-polish.js?v=post-form-tree-12"></script>
-    <script src="./favorites-list.js?v=shared-scores-20270101"></script>
-    <script src="./version-management-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./post-form-ui.js?v=post-start-20261230"></script>
-    <script src="./post-form-review-ui.js?v=recycle-ui-20261230"></script>
-    <script src="./recent-ir.js?v=recent-20261230-1"></script>
-    <script src="./recent-posts.js?v=shared-scores-20270101"></script>
+    <script src="./favorites-list.js?v=rc-unified-20270101"></script>
+    <script src="./version-management-ui.js?v=rc-unified-20270101"></script>
+    <script src="./post-form-ui.js?v=rc-unified-20270101"></script>
+    <script src="./post-form-review-ui.js?v=rc-unified-20270101"></script>
+    <script src="./recent-ir.js?v=rc-unified-20270101"></script>
+    <script src="./recent-posts.js?v=rc-unified-20270101"></script>
     <script src="./chart-detail-link.js?v=shared-scores-20270101"></script>
   </body>
 </html>

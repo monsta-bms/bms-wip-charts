@@ -120,6 +120,7 @@ function toStatusItem(row: VersionStatusRow) {
     artist: row.artist,
     chartName: row.chart_name,
     versionLabel,
+    branchPath: row.branch_path,
     author: row.author,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

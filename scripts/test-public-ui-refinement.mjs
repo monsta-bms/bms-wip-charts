@@ -52,7 +52,7 @@ check("public pages share the related-sites link and navigation assets", () => {
   assert.match(directory, /data-site-header data-current-page="links"/u);
   for (const html of [sources.index, sources.listHtml, sources.guide, sources.changelog, directory]) {
     assert.ok(html.includes("./site-header.js?v=unified-pages-20261231"));
-    assert.ok(html.includes("./site-header.css?v=unified-pages-20261231"));
+    assert.ok(html.includes("./site-header.css?v=rc-unified-20270101"));
     assert.ok(html.includes("./theme-controller.js"));
   }
 });
@@ -127,14 +127,14 @@ check("append mode offers incomplete and completed status radios without a compl
 check("post form tooltip keeps viewport positioning after section reveal", () => {
   assert.match(sources.formCss, /\.form-section\[data-post-requires-file\]:not\(\[hidden\]\) \{\s*animation: post-section-reveal 160ms ease-out;\s*\}/u);
   assert.doesNotMatch(sources.formCss, /animation: post-section-reveal[^;]*(?:both|forwards)/u);
-  assert.match(sources.index, /\.\/post-form-ui\.css\?v=post-start-20261230/u);
+  assert.match(sources.index, /\.\/post-form-ui\.css\?v=rc-unified-20270101/u);
 });
-check("submission state choices keep a five pixel inline inset", () => {
-  assert.match(sources.formCss, /\.submission-state-choice \{[^}]*padding-inline-start: 5px;/su);
+check("submission state choices share a twelve pixel row inset", () => {
+  assert.match(sources.formCss, /\.progress-policy-item \{[^}]*padding-inline-start: 12px;/su);
 });
 check("rejected completion immediately explains 100 percent", () => assert.match(sources.app, /没譜面は100%固定です。/u));
 check("review summary contains all accepted fields", () => {
-  for (const label of ["ファイル", "曲名", "差分名", "作者", "難易度", "投稿状態", "進捗", "追記受付", "管理パスワード"]) {
+  for (const label of ["ファイル", "曲名", "差分名", "差分作者", "難易度", "投稿状態", "進捗", "追記受付", "管理パスワード"]) {
     assert.ok(sources.formReview.includes(`label: "${label}"`), label);
   }
 });
@@ -154,15 +154,15 @@ check("error summary lists clickable field errors", () => {
   assert.match(sources.formError, /void revealGeneral\(\)/u);
 });
 check("public origin control is labeled 原曲", () => assert.match(sources.links, /: "原曲"/u));
-check("public version action is labeled 削除", () => {
-  assert.match(sources.actions, /button\.textContent = "削除"/u);
-  assert.match(sources.actions, /削除確認を開く/u);
+check("public version action offers both deletion and withdrawal", () => {
+  assert.match(sources.actions, /button\.textContent = "削除・取り下げ"/u);
+  assert.match(sources.actions, /削除・取り下げを開く/u);
   assert.doesNotMatch(`${sources.index}\n${sources.listHtml}\n${sources.actions}`, /投稿操作/u);
 });
-check("public dialog heading is 削除確認", () => {
-  assert.match(sources.index, /id="versionManagementTitle">削除確認/u);
-  assert.match(sources.listHtml, /id="versionManagementTitle">削除確認/u);
-  assert.match(sources.management, /`削除確認: \$\{state\.versionLabel\}`/u);
+check("public dialog heading is 削除・取り下げ", () => {
+  assert.match(sources.index, /id="versionManagementTitle">削除・取り下げ/u);
+  assert.match(sources.listHtml, /id="versionManagementTitle">削除・取り下げ/u);
+  assert.match(sources.management, /title\.textContent = "削除・取り下げ"/u);
 });
 check("DL label remains unchanged", () => {
   assert.match(sources.links, /control\.textContent = "DL"/u);
@@ -176,8 +176,8 @@ check("list has first-stage status options", () => {
     assert.ok(current > previous, `status ${value} is present in order`);
     previous = current;
   }
-  assert.match(sources.listHtml, /value="incomplete"><span data-copy-key="list-status-incomplete">制作途中（すべて）<\/span>/u);
-  assert.match(sources.listHtml, /value="no_completed_tree"><span data-copy-key="list-status-no-completed-tree">完成版のない譜面<\/span>/u);
+  assert.match(sources.listHtml, /value="incomplete"><span data-copy-key="list-status-incomplete">制作途中<\/span>/u);
+  assert.match(sources.listHtml, /value="no_completed_tree" aria-describedby="noCompletedTreeHint"><span data-copy-key="list-status-no-completed-tree">完成版なし<\/span>/u);
 });
 check("list has completed subtypes", () => {
   for (const value of ["finished", "complete", "rejected"]) assert.match(sources.listHtml, new RegExp(`name="compactFinishedStatus" value="${value}"`, "u"));
@@ -202,8 +202,8 @@ check("list result header keeps the home column order and chart preview hint", (
 check("list row keeps DL in its action region", () => assert.match(sources.listJs, /compact-links compact-actions-cell[^\n]*\$\{originControl\}\$\{downloadControl\}/u));
 check("list row exposes the accepted five-action sequence", () => {
   assert.match(sources.listJs, /\$\{originControl\}\$\{downloadControl\}\$\{appendControl\}\$\{commentControl\}\$\{managementControl\}/u);
-  assert.match(sources.listCss, /PUBLIC-UI-TOUCHUP-AND-CHANGELOG-03-PATCH1[\s\S]*display: grid;[\s\S]*"origin download append"[\s\S]*"comment comment delete"[\s\S]*repeat\(2, 32px\)/u);
-  assert.match(sources.branchCss, /VERSION-ROW-LAYOUT-PATCH-02[\s\S]*display: grid;[\s\S]*"origin download append"[\s\S]*"comment comment delete"[\s\S]*repeat\(2, 32px\)/u);
+  assert.match(sources.listCss, /PUBLIC-UI-TOUCHUP-AND-CHANGELOG-03-PATCH1[\s\S]*display: grid;[\s\S]*"origin origin download download append append"[\s\S]*"comment comment comment delete delete delete"[\s\S]*repeat\(2, 32px\)/u);
+  assert.match(sources.branchCss, /VERSION-ROW-LAYOUT-PATCH-02[\s\S]*display: grid;[\s\S]*"origin origin download download append append"[\s\S]*"comment comment comment delete delete delete"[\s\S]*repeat\(2, 32px\)/u);
   assert.match(sources.listCss, /@media \(max-width: 820px\)[\s\S]*"origin download"[\s\S]*"append append"[\s\S]*"comment delete"/u);
   assert.match(sources.listCss, /@media \(max-width: 820px\)[\s\S]*\.compact-actions-cell > \.compact-field-label \{[\s\S]*display: none;/u);
 });
@@ -235,9 +235,9 @@ check("irrelevant completed subtypes and folded filters take no space", () => {
   assert.match(sources.listCss, /\.compact-finished-subtypes\[hidden\],\s*\.compact-filter-groups\[hidden\],[^{]*\{\s*display: none !important;/u);
   assert.match(sources.listJs, /finishedSubtypes\.setAttribute\("aria-hidden", String\(!showFinishedSubtypes\)\)/u);
 });
-check("list summary consistently uses 件", () => {
+check("list summary counts charts with 譜面", () => {
   assert.doesNotMatch(sources.listJs, /版中|版を表示|0版/u);
-  assert.match(sources.listJs, /件中/u);
+  assert.match(sources.listJs, /譜面中/u);
 });
 check("list pagination keeps previous pages next and page count", () => {
   for (const token of [">前へ<", ">次へ<", "ページ"]) assert.ok(sources.listJs.includes(token));
@@ -250,7 +250,7 @@ check("guide replaces the old wording", () => {
   assert.match(sources.guide, /確認し、必要なら修正/u);
 });
 check("guide extensions remain lowercase", () => {
-  assert.match(sources.guide, /bms・bme・bml、またはzip/u);
+  assert.match(sources.guide, /\.bms・\.bme・\.bml、またはZIP/u);
   assert.doesNotMatch(sources.guide, /BMS・BME・BML/u);
 });
 check("guide slash links are separate navigation links", () => assert.match(sources.guide, /class="guide-inline-links"/u));
@@ -265,17 +265,17 @@ check("changelog includes the 2026-08-05 form usability update", () => {
 });
 check("comment and action assets share a release cache key", () => {
   for (const asset of ["style.css", "branch-tree-list.css", "version-comment-ui.css"]) {
-    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.index, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${asset === "style.css" ? "public-ui-touchup-03-patch1" : asset.endsWith(".js") || ["branch-tree-list.css", "list.css"].includes(asset) ? "rc-unified-20270101" : "recycle-ui-20261230"}`, "u"));
   }
   assert.match(sources.index, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
-  assert.match(sources.index, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
+  assert.match(sources.index, /\.\/version-action-ui\.js\?v=rc-unified-20270101/u);
   for (const asset of ["style.css", "list.css", "version-comment-ui.css"]) {
-    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${["style.css", "version-ui-model.js"].includes(asset) ? "public-ui-touchup-03-patch1" : asset === "list.css" ? "shared-scores-20270101" : "recycle-ui-20261230"}`, "u"));
+    assert.match(sources.listHtml, new RegExp(`\\./${asset.replaceAll(".", "\\.")}\\?v=${asset === "style.css" ? "public-ui-touchup-03-patch1" : asset.endsWith(".js") || ["branch-tree-list.css", "list.css"].includes(asset) ? "rc-unified-20270101" : "recycle-ui-20261230"}`, "u"));
   }
   assert.match(sources.listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/u);
-  assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/u);
+  assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=rc-unified-20270101/u);
   assert.match(sources.index, /\.\/list-ui-refresh\.css\?v=recycle-ui-20261230/u);
-  assert.match(sources.listHtml, /\.\/list\.js\?v=shared-scores-20270101/u);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=rc-unified-20270101/u);
 });
 check("guide and changelog share the widened content measure", () => assert.match(sources.headerCss, /\.content-page \{\s*max-width: min\(100%, 114ch\);/u));
 check("RC header precedes the table title and includes home, navigation and theme", () => {
@@ -285,9 +285,9 @@ check("RC header precedes the table title and includes home, navigation and them
   assert.match(sources.rc, /aria-label="テーマの切替"/u);
 });
 check("RC uses accepted intro and action labels", () => {
-  assert.match(sources.rc, /完成版と完成済み没譜面を掲載しています。/u);
+  assert.match(sources.rc, /公開中でDLできる完成版（没譜面を含む）を掲載しています。/u);
   assert.match(sources.rc, />原曲<\/a>/u);
-  assert.match(sources.rc, /<summary aria-label="コメント" title="コメントを表示"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
+  assert.match(sources.rc, /<summary aria-label="[^"]+の投稿者コメント[^"]*" aria-controls="\$\{commentId\}" title="投稿者コメントを開閉"><svg aria-hidden="true"[^>]*><path [^>]*\/><\/svg><\/summary>/u);
 });
 check("RC comment icon exposes hover focus and active states", () => {
   assert.match(sources.rc, /\.row-comment summary:hover/u);

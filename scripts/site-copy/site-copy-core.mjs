@@ -23,6 +23,7 @@ export const GUIDE_SECTION_IDS = Object.freeze([
 ]);
 export const LINK_TARGETS = Object.freeze({
   POST_FORM: "./index.html#post",
+  RECENT_POSTS: "./index.html#list",
   LIST: "./list.html",
   RC_STAR: "https://bms-wip-charts-worker.monsta3228gsl.workers.dev/difficulty-tables/rc-star",
   RC_DOUBLE_STAR: "https://bms-wip-charts-worker.monsta3228gsl.workers.dev/difficulty-tables/rc-double-star"
@@ -274,6 +275,17 @@ function normalizeAnchor(value) {
   return value.replace(/\s+/gu, " ").trim();
 }
 
+// Measure the anchor in LF characters. Keep the original offsets for applying edits.
+function jsAnchors(source, start, end) {
+  const size = 120;
+  const before = normalizeNewlines(source.slice(Math.max(0, start - 2 * size), start)).slice(-size);
+  const after = normalizeNewlines(source.slice(end, end + 2 * size)).slice(0, size);
+  return {
+    beforeAnchorSha256: sha256(normalizeAnchor(before)),
+    afterAnchorSha256: sha256(normalizeAnchor(after))
+  };
+}
+
 function scanJsStrings(source) {
   const candidates = [];
   for (let cursor = 0, ordinal = 0; cursor < source.length;) {
@@ -308,8 +320,7 @@ function scanJsStrings(source) {
       value: normalizeNewlines(decodeJsString(raw)),
       rangeStart: contentStart,
       rangeEnd: contentEnd,
-      beforeAnchorSha256: sha256(normalizeAnchor(source.slice(Math.max(0, contentStart - 120), contentStart))),
-      afterAnchorSha256: sha256(normalizeAnchor(source.slice(contentEnd, Math.min(source.length, contentEnd + 120))))
+      ...jsAnchors(source, contentStart, contentEnd)
     });
     cursor = end;
   }

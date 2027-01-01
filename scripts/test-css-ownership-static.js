@@ -170,11 +170,11 @@ check("index stylesheet order remains stable", () => {
     "version-comment-ui.css",
     "recent-posts.css"
   ]);
-  const themeIndex = sources.index.indexOf("./theme.css?v=unified-pages-20261231");
+  const themeIndex = sources.index.indexOf("./theme.css?v=rc-unified-20270101");
   const favoriteCssIndex = sources.index.indexOf("./favorites-list.css?v=version-comment-progress-01");
   const progressCssIndex = sources.index.indexOf("./progress-thumbnail-list.css?v=progress-style-r4b2f-01");
-  const progressScriptIndex = sources.index.indexOf("./progress-thumbnail-list.js?v=shared-scores-20270101");
-  const favoriteScriptIndex = sources.index.indexOf("./favorites-list.js?v=shared-scores-20270101");
+  const progressScriptIndex = sources.index.indexOf("./progress-thumbnail-list.js?v=rc-unified-20270101");
+  const favoriteScriptIndex = sources.index.indexOf("./favorites-list.js?v=rc-unified-20270101");
   assert.ok(themeIndex >= 0 && themeIndex < favoriteCssIndex);
   assert.ok(favoriteCssIndex < progressCssIndex);
   assert.ok(progressCssIndex < sources.index.indexOf("</head>"));
@@ -188,69 +188,71 @@ check("compact-list stylesheet order includes deletion and comment components", 
 
 check("changed public UI, comment, and progress assets use their release cache keys", () => {
   assert.match(sources.index, /\.\/style\.css\?v=public-ui-touchup-03-patch1/);
-  assert.match(sources.index, /\.\/branch-tree-list\.css\?v=recycle-ui-20261230/);
+  assert.match(sources.index, /\.\/branch-tree-list\.css\?v=rc-unified-20270101/);
   assert.match(sources.index, /\.\/chart-detail-link\.css\?v=recycle-ui-20261230/);
   assert.equal((sources.index.match(/chart-detail-link\.css\?v=recycle-ui-20261230/g) || []).length, 1);
-  assert.match(sources.index, /\.\/theme\.css\?v=unified-pages-20261231/);
+  assert.match(sources.index, /\.\/theme\.css\?v=rc-unified-20270101/);
   assert.match(sources.index, /\.\/local-bms-analysis\.js\?v=miniview-mine-support-02/);
-  assert.match(sources.index, /\.\/chart-miniview\.js\?v=shared-scores-20270101/);
-  assert.match(sources.index, /\.\/post-form-ui\.css\?v=post-start-20261230/);
+  assert.match(sources.index, /\.\/chart-miniview\.js\?v=rc-unified-20270101/);
+  assert.match(sources.index, /\.\/post-form-ui\.css\?v=rc-unified-20270101/);
   assert.match(sources.index, /\.\/progress-thumbnail-list\.css\?v=progress-style-r4b2f-01/);
-  assert.match(sources.index, /\.\/progress-thumbnail-list\.js\?v=shared-scores-20270101/);
+  assert.match(sources.index, /\.\/progress-thumbnail-list\.js\?v=rc-unified-20270101/);
   assert.equal((sources.index.match(/progress-style-r4b2f-01/g) || []).length, 1);
   assert.match(sources.index, /\.\/favorites-list\.css\?v=version-comment-progress-01/);
-  assert.match(sources.index, /\.\/favorites-list\.js\?v=shared-scores-20270101/);
+  assert.match(sources.index, /\.\/favorites-list\.js\?v=rc-unified-20270101/);
   assert.match(sources.index, /\.\/list-ui-refresh\.css\?v=recycle-ui-20261230/);
   assert.match(sources.index, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
   assert.match(sources.index, /\.\/version-comment-ui\.css\?v=recycle-ui-20261230/);
-  assert.match(sources.index, /\.\/version-comment-ui\.js\?v=recycle-ui-20261230/);
-  assert.match(sources.index, /\.\/version-ui-model\.js\?v=public-ui-touchup-03-patch1/);
-  assert.match(sources.index, /\.\/branch-tree-list\.js\?v=recycle-ui-20261230/);
-  assert.match(sources.index, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/);
+  assert.match(sources.index, /\.\/version-comment-ui\.js\?v=rc-unified-20270101/);
+  assert.match(sources.index, /\.\/version-ui-model\.js\?v=rc-unified-20270101/);
+  assert.match(sources.index, /\.\/branch-tree-list\.js\?v=rc-unified-20270101/);
+  assert.match(sources.index, /\.\/version-action-ui\.js\?v=rc-unified-20270101/);
   assert.match(sources.listHtml, /\.\/style\.css\?v=public-ui-touchup-03-patch1/);
-  assert.match(sources.listHtml, /\.\/list\.css\?v=shared-scores-20270101/);
+  assert.match(sources.listHtml, /\.\/list\.css\?v=rc-unified-20270101/);
   assert.match(sources.listHtml, /\.\/version-management-ui\.css\?v=recycle-ui-20261230/);
   assert.match(sources.listHtml, /\.\/version-comment-ui\.css\?v=recycle-ui-20261230/);
-  assert.match(sources.listHtml, /\.\/version-comment-ui\.js\?v=recycle-ui-20261230/);
-  assert.match(sources.listHtml, /\.\/version-ui-model\.js\?v=public-ui-touchup-03-patch1/);
-  assert.match(sources.listHtml, /\.\/list\.js\?v=shared-scores-20270101/);
-  assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=recycle-ui-20261230/);
+  assert.match(sources.listHtml, /\.\/version-comment-ui\.js\?v=rc-unified-20270101/);
+  assert.match(sources.listHtml, /\.\/version-ui-model\.js\?v=rc-unified-20270101/);
+  assert.match(sources.listHtml, /\.\/list\.js\?v=rc-unified-20270101/);
+  assert.match(sources.listHtml, /\.\/version-action-ui\.js\?v=rc-unified-20270101/);
   assert.doesNotMatch(sources.listHtml, /progress-style-r4b2f-01|detail-theme-r4b2e-01|favorite-theme-r4b2d-01|css-cleanup-r4b2a-01/);
   assert.equal((sources.index.match(/version-comment-progress-01/g) || []).length, 2);
-  assert.equal((sources.index.match(/favorites-list\.js\?v=shared-scores-20270101/g) || []).length, 1);
-  assert.match(sources.index, /\.\/app\.js\?v=recent-30-20261231/);
+  assert.equal((sources.index.match(/favorites-list\.js\?v=rc-unified-20270101/g) || []).length, 1);
+  assert.match(sources.index, /\.\/app\.js\?v=rc-unified-20270101/);
   assert.match(sources.index, /\.\/submission-status-ui\.js\?v=append-completion-radio-01/);
-  assert.match(sources.index, /\.\/branch-append-ui\.js\?v=recycle-ui-20261230/);
+  assert.match(sources.index, /\.\/branch-append-ui\.js\?v=rc-unified-20270101/);
   assert.equal((sources.listHtml.match(/version-comment-progress-01/g) || []).length, 0);
-  assert.equal((sources.listHtml.match(/favorites-list\.js\?v=shared-scores-20270101/g) || []).length, 1);
+  assert.equal((sources.listHtml.match(/favorites-list\.js\?v=rc-unified-20270101/g) || []).length, 1);
   for (const html of [sources.index, sources.listHtml]) {
-    assert.match(html, /\.\/site-header\.css\?v=unified-pages-20261231/);
+    assert.match(html, /\.\/site-header\.css\?v=rc-unified-20270101/);
     assert.match(html, /\.\/site-header\.js\?v=unified-pages-20261231/);
-    assert.match(html, /\.\/version-management-ui\.js\?v=recycle-ui-20261230/);
+    assert.match(html, /\.\/version-management-ui\.js\?v=rc-unified-20270101/);
   }
   assert.ok(sources.index.includes("./turnstile-controller.js?v=public-ui-refinement-patch-02"));
   for (const file of ["post-form-review-ui.js", "post-form-error-ui.js", "chart-metadata-extract.js", "tree-progress-polish.css"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=recycle-ui-20261230"), file);
+    const key = file.startsWith("post-form-") ? "rc-unified-20270101" : "recycle-ui-20261230";
+    assert.ok(sources.index.includes("./" + file + "?v=" + key), file);
   }
-  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 14);
-  assert.match(sources.index, /\.\/post-form-ui\.js\?v=post-start-20261230/);
+  assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 6);
+  assert.match(sources.index, /\.\/post-form-ui\.js\?v=rc-unified-20270101/);
   assert.ok(sources.index.includes("./zip-bms-reader.js?v=recent-download-20270101"));
   for (const file of ["recent-posts.css", "recent-posts.js"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=shared-scores-20270101"), file);
-    assert.ok(sources.listHtml.includes("./" + file + "?v=shared-scores-20270101"), file);
+    assert.ok(sources.index.includes("./" + file + "?v=rc-unified-20270101"), file);
+    assert.ok(sources.listHtml.includes("./" + file + "?v=rc-unified-20270101"), file);
   }
-  assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 5);
+  assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 2);
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 1);
   assert.equal((sources.index.match(/append-completion-radio-01/g) || []).length, 1);
-  assert.equal((sources.index.match(/progress-layer-sequence-01/g) || []).length, 2);
+  assert.equal((sources.index.match(/progress-layer-sequence-01/g) || []).length, 1);
+  assert.ok(sources.index.includes("./progress-image-preview.js?v=rc-unified-20270101"));
   assert.equal((sources.index.match(/version-row-layout-patch-02/g) || []).length, 0);
   assert.equal((sources.listHtml.match(/version-row-layout-patch-02/g) || []).length, 0);
   assert.equal((sources.index.match(/comment-action-balance-01/g) || []).length, 0);
   assert.equal((sources.listHtml.match(/comment-action-balance-01/g) || []).length, 0);
   assert.equal((sources.index.match(/public-list-density-patch-01/g) || []).length, 0);
   assert.equal((sources.listHtml.match(/public-list-density-patch-01/g) || []).length, 0);
-  assert.equal((sources.index.match(/public-ui-touchup-03-patch1/g) || []).length, 2);
-  assert.equal((sources.listHtml.match(/public-ui-touchup-03-patch1/g) || []).length, 2);
+  assert.equal((sources.index.match(/public-ui-touchup-03-patch1/g) || []).length, 1);
+  assert.equal((sources.listHtml.match(/public-ui-touchup-03-patch1/g) || []).length, 1);
   assert.equal((sources.listHtml.match(/rc-author-list-01/g) || []).length, 0);
 });
 
@@ -263,7 +265,7 @@ check("favorite and progress runtime styles are completely removed", () => {
 check("reviewed CSS hashes remain stable", () => {
   const expected = new Map([
     [sources.style, "74615a4a8df249d09f3880e29561e939cd98af66c8810439363492259e9df727"],
-    [sources.list, "168411943622874bf342f5afa396b7a3d178c636d813ad2d5a08a80e97f3ca47"],
+    [sources.list, "390c2bbae98626bdbe5f88a00b5fd2ea93d763c50483c274c74bf800de509361"],
     [sources.treePolish, "67d935d40a6a13bf11e483e5c66fc76244c91bd37f7b0ad998597248e80476ae"],
     [sources.chartMiniview, "e92980af2dde81ce2051a9216d744d62ee9fbed18e8423f6461296f65791d49c"],
     [sources.management, "1ebca9cfd11bc403002bd532d87f42ae777072b2978ccc06a29b3d75b659a047"],
@@ -273,7 +275,7 @@ check("reviewed CSS hashes remain stable", () => {
 });
 
 check("branch CSS includes the reviewed comment and action balance", () => {
-  assert.equal(sha256(sources.branch), "467ddd326e94a86db24c6f57e7ad5914ccfa2ac1c7f9c040f71f0d48a996c5b5");
+  assert.equal(sha256(sources.branch), "66d88528608cd00bc4b1f3af128618638707d73218cf8237d113d8a6d04133e1");
 });
 
 check("list-ui-refresh has the reviewed density hash", () => {
@@ -521,7 +523,7 @@ check("appended batch boundary remains outside R4B2e", () => {
 
 check("protected CSS hashes match the reviewed implementation", () => {
   assert.equal(sha256(sources.chartDetail), "e75ae39184a40af9eef22ba2b75e94eb069581729aa9501805f4a70bf7cd6ad8");
-  assert.equal(sha256(sources.theme), "ac25c4d91ad7b2fd757d26bf92c57f77a470f7cef773e2d6065d554863111bdb");
+  assert.equal(sha256(sources.theme), "e43cc0ec04adea6818d29d35debe0cf62f938dcc1495db5ffafcdebe8baa616d");
   assert.equal(sha256(sources.progressCss), "24d5a258fb4b737584cd54700544f6c496a8065639120d047ccc80135e1e3304");
 });
 
@@ -613,8 +615,8 @@ check("R4B2b does not use clipping or visual workarounds", () => {
 check("reviewed production JavaScript set includes recent posts, IR and ZIP resolution", () => {
   assert.equal(productionJsFiles.length, 38);
   assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
-  assert.equal(sha256(sources.progressThumbnail), "dfb014eee3fc28b7ee30e109b5a027aaf6fdbae4b68d7754ea14c76c11b77bc5");
-  assert.equal(sha256(productionJsAggregate), "a1dee4e5d0a334d9f6d28643b4f4492a895072ab97f8d6e5fc2442b31712172e");
+  assert.equal(sha256(sources.progressThumbnail), "93355de64dfdd38cd6ac1d618551bdcc307cba0aeabd26fab2a2cd84de2ec7c3");
+  assert.equal(sha256(productionJsAggregate), "d477d5e840b0eb95d894c91da7f3ff78b3d42df900f8ccf21e0e59def7a538a7");
 });
 
 check("all known CSS issues are documented as resolved", () => {
