@@ -1562,9 +1562,9 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
   await waitFor(cdp, sessionId, 'document.querySelector("#chartList .rc-updates")', "mixed bundle fixture");
   const openBundle = () => read(`(() => {
-    document.querySelector("#chartList .rc-updates").click();
+    document.querySelector("#chartList .rc-title").click();
     const button = document.querySelector(".rc-bundle-download");
-    const active = document.querySelector(".rc-pane:not([hidden]) .recent-summary");
+    const active = document.querySelector(".rc-pane:not([hidden]) .recent-summary") || document.querySelector(".recent-summary");
     window.testZipDownloads = [];
     const click = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function () {
@@ -1572,9 +1572,11 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
       window.testZipDownloads.push({ name: this.download, href: this.href });
     };
     return [active.dataset.recentVersion, !active.querySelector(".rc-download-finished"),
-      button.querySelector(".rc-bundle-count").textContent, !window.BmsZipReader.isLibraryLoaded()];
+      button.querySelector(".rc-bundle-count")?.textContent ?? null, !window.BmsZipReader.isLibraryLoaded(),
+      button.querySelector("span").textContent, button.title];
   })()`);
-  assert.deepEqual(await openBundle(), ["mix-wip", true, "2譜面", true], "latest is independent of green DL eligibility");
+  assert.deepEqual(await openBundle(), ["mix-wip", true, "2譜面", true, "完成版を一括DL",
+    "完成版（✓付き）を一括でダウンロードできます。"], "latest is independent of finished score eligibility");
   const marks = await read(`(() => {
     const tabs = [...document.querySelectorAll(".rc-choice")];
     const options = [...document.querySelectorAll(".rc-choice-select option")];
@@ -1618,16 +1620,17 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   })()`);
   assert.deepEqual(await readSavedZip(), [1, "まとめ_完成版_2譜面.zip", [["01_score.bms", "#TITLE mix-base"], ["02_score.bms", "#TITLE mix-rejected"]]]);
 
-  // Capture only the two expected warnings in this fixture. Assert their stages,
-  // public error messages and the absence of a second download together.
-  await read(`(() => {
+  // Capture only expected download warnings and assert their stage, the
+  // public error message and the absence of a second save together.
+  const captureFailures = () => read(`(() => {
     window.bundleFailures = [];
     const warn = console.warn;
     console.warn = (message, details, ...rest) => {
-      if (message === "[recent-posts/bundle] could not create ZIP") window.bundleFailures.push(details.stage);
+      if (message === "[recent-posts/download] could not prepare download") window.bundleFailures.push(details.stage);
       else warn(message, details, ...rest);
     };
   })()`);
+  await captureFailures();
   versions[1].downloadAvailable = false;
   assert.ok(await start());
   await finished();
@@ -1645,13 +1648,54 @@ async function checkRecentBundle(cdp, sessionId, staticPort, homeCharts) {
   homeCharts[0].versions = [make("mix-base", 1, { progress: 42 }), make("mix-only", 2, { progress: 100 })];
   await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
   await waitFor(cdp, sessionId, 'document.querySelector("#chartList .rc-updates")?.textContent === "更新版 1件"', "one update fixture");
-  assert.deepEqual(await openBundle(), ["mix-only", false, "1譜面", true]);
+  assert.deepEqual(await openBundle(), ["mix-only", false, "1譜面", true, "完成版をDL", "完成版（✓付き）を直接ダウンロードできます。"]);
   await read('document.querySelector(".rc-choice").click()');
   assert.ok(await start());
   await finished();
-  assert.deepEqual(bundleRequests.slice(offset), ["mix-only"], "selecting unfinished base must not change the ZIP");
-  assert.deepEqual(await readSavedZip(), [1, "まとめ_完成版_1譜面.zip", [["01_score.bms", "#TITLE mix-only"]]]);
-  console.log("css browser phase: single and mixed green / white / blocked / hidden ZIP, duplicate click, stale list and partial failure passed");
+  const readSingle = () => read(`(async () => {
+    const [saved] = window.testZipDownloads;
+    return [window.testZipDownloads.length, saved.name, await (await fetch(saved.href)).text(),
+      window.BmsZipReader.isLibraryLoaded(), document.querySelector(".rc-bundle-status").innerText];
+  })()`);
+  assert.deepEqual(bundleRequests.slice(offset), ["mix-only"], "selection must not change the direct download target");
+  assert.deepEqual(await readSingle(), [1, "score.bms", "#TITLE mix-only", false, "譜面のダウンロードを開始しました。"]);
+  await captureFailures();
+  homeCharts[0].versions[1].progress = 99;
+  assert.ok(await start());
+  await finished();
+  assert.match(await read('document.querySelector(".rc-bundle-status").innerText'), /再読み込み/);
+  assert.deepEqual(bundleRequests.slice(offset), ["mix-only"], "no fallback to an unfinished version");
+  assert.deepEqual(await read("[window.testZipDownloads.length, window.bundleFailures]"), [1, ["versions"]]);
+
+  for (const [id, progress, stopped, label] of [
+    ["mix-solo", 100, false, "完成版をDL"], ["mix-draft", 42, false, "この譜面をDL"], ["mix-stopped", 100, true, "DL不可"]
+  ]) {
+    homeCharts[0].versions = [make(id, 1, { progress, downloadAvailable: !stopped, downloadBlocked: stopped })];
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` }, sessionId);
+    await waitFor(cdp, sessionId, `document.querySelector('[data-recent-version="${id}"]')`, "standalone score");
+    const before = bundleRequests.length;
+    assert.deepEqual(await openBundle(), [id, progress < 100 || stopped, null, true, label,
+      stopped ? "この譜面は現在DLできません。" : "この譜面を直接ダウンロードできます。"]);
+    assert.equal(await read('!!document.querySelector(".rc-choice, .rc-choice-select, .rc-updates")'), false);
+    if (stopped) {
+      assert.equal(await read('document.querySelector(".rc-bundle-download").disabled'), true);
+      assert.equal(await start(), false);
+      assert.deepEqual(bundleRequests.slice(before), []);
+    } else {
+      assert.ok(await start());
+      await finished();
+      assert.deepEqual(bundleRequests.slice(before), [id]);
+      assert.deepEqual(await readSingle(), [1, "score.bms", "#TITLE " + id, false, "譜面のダウンロードを開始しました。"]);
+      await captureFailures();
+      homeCharts[0].versions[0].downloadAvailable = false;
+      assert.ok(await start());
+      await finished();
+      assert.match(await read('document.querySelector(".rc-bundle-status").innerText'), /再読み込み/);
+      assert.deepEqual(bundleRequests.slice(before), [id], "a stopped score must not be requested again");
+      assert.deepEqual(await read("[window.testZipDownloads.length, window.bundleFailures]"), [1, ["versions"]]);
+    }
+  }
+  console.log("css browser phase: direct score and mixed ZIP, standalone finished / unfinished / stopped, duplicate click and partial failure passed");
 }
 
 function recentHistoryFixtures() {
@@ -1974,6 +2018,7 @@ async function checkHomeUpdates(cdp, sessionId) {
     "初版のコメント", "2,096", "single-base", true, true, true, true, true, "DLできる完成版はありません。", true, true],
     "one update uses the same picker, reopens at latest, marks only the finished version and keeps append targets");
 
+  await read('document.querySelector("#chartList .rc-entry .rc-title").click()');
   for (const width of [320, 376, 390, 579, 580, 769, 770, 979, 980, 1024, 1150, 1151, 1220, 1221, 1550]) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width, height: 900, deviceScaleFactor: 1, mobile: false
@@ -1984,6 +2029,9 @@ async function checkHomeUpdates(cdp, sessionId) {
       const first = box(group, ".rc-edition");
       const badge = box(group, ".rc-updates");
       const single = document.querySelector('.rc-entry[data-chart-id="single"]');
+      const solo = document.querySelector("#chartList .rc-standalone");
+      const soloButton = box(solo, ".rc-bundle-download");
+      const singleButton = box(single, ".rc-bundle-download");
       const singlePick = single.querySelector(".rc-choice-select");
       const singleSwitch = id => {
         singlePick.value = id;
@@ -2020,7 +2068,7 @@ async function checkHomeUpdates(cdp, sessionId) {
         (pick.offsetHeight > 0) === (innerWidth < 770) && (group.querySelector(".rc-choices").offsetHeight > 0) === (innerWidth >= 770),
         stats.querySelector("strong").textContent === "3,183" && pick.value === "original",
         noComment,
-        [...group.querySelectorAll(regions), ...single.querySelectorAll(regions)].every(fits),
+        [group, single, solo].every(scope => [...scope.querySelectorAll(regions + ",.rc-stats,.rc-bundle-download")].every(fits)),
         [...actions.children].every((el, i) => !i || el.getBoundingClientRect().left >= el.previousElementSibling.getBoundingClientRect().right ||
           el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom),
         first.right <= badge.left && first.bottom > badge.top && first.top < badge.bottom,
@@ -2032,11 +2080,17 @@ async function checkHomeUpdates(cdp, sessionId) {
           box(single, ".rc-latest").right < box(single, ".rc-choice-check").left),
         !!single.querySelector(".rc-bundle-download").offsetHeight && single.querySelector(".rc-bundle-count").innerText === "1譜面",
         document.documentElement.scrollWidth <= innerWidth,
-        !!group.querySelector(".rc-bundle-download").offsetHeight && !group.querySelector(".rc-bundle-download").disabled
+        !!group.querySelector(".rc-bundle-download").offsetHeight && !group.querySelector(".rc-bundle-download").disabled,
+        soloButton.height > 0 && (innerWidth >= 770 || innerWidth < 580
+          ? Math.abs(soloButton.left - singleButton.left) < 1 : Math.abs(soloButton.right - singleButton.right) < 1),
+        innerWidth >= 770 ? soloButton.top >= box(solo, ".rc-stats").bottom && soloButton.right <= box(solo, ".rc-choice-content").left
+          : innerWidth >= 580 ? box(solo, ".rc-stats").right <= soloButton.left
+            : box(solo, ".rc-choice-content").bottom <= soloButton.top
       ];
     })()`);
-    assert.deepEqual(checks, Array(15).fill(true), "comments, metadata, tree and update label layout at " + width);
+    assert.deepEqual(checks, Array(17).fill(true), "comments, metadata, tree and download position at " + width);
   }
+  await read('document.querySelector("#chartList .rc-entry .rc-title").click()');
   await cdp.send("Emulation.clearDeviceMetricsOverride", {}, sessionId);
   console.log("css browser phase: latest update, picker, green DL, comments, favorite, links and 15 responsive widths passed");
 }

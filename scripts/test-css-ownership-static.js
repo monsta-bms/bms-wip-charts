@@ -234,9 +234,8 @@ check("changed public UI, comment, and progress assets use their release cache k
   }
   assert.equal((sources.index.match(/recycle-ui-20261230/g) || []).length, 14);
   assert.match(sources.index, /\.\/post-form-ui\.js\?v=post-start-20261230/);
-  assert.ok(sources.index.includes("./zip-bms-reader.js?v=recent-versions-20270101"));
-  for (const file of ["recent-posts.css", "recent-posts.js"]) {
-    assert.ok(sources.index.includes("./" + file + "?v=recent-checks-20270101"), file);
+  for (const file of ["zip-bms-reader.js", "recent-posts.css", "recent-posts.js"]) {
+    assert.ok(sources.index.includes("./" + file + "?v=recent-download-20270101"), file);
   }
   assert.equal((sources.listHtml.match(/recycle-ui-20261230/g) || []).length, 5);
   assert.equal((sources.index.match(/miniview-mine-support-02/g) || []).length, 1);
@@ -613,7 +612,7 @@ check("reviewed production JavaScript set includes recent posts, IR and ZIP reso
   assert.equal(productionJsFiles.length, 38);
   assert.deepEqual(productionJsFiles.filter(name => name.startsWith("recent-")), ["recent-ir.js", "recent-minir.js", "recent-posts.js"]);
   assert.equal(sha256(sources.progressThumbnail), "2c52490e8d22ba0395b7cfb6545e0c1602a5ab41e174ce3fe5bf0efb6e8b4352");
-  assert.equal(sha256(productionJsAggregate), "109d324fc221afefdb2b02de052a7805518c994526dc50c86c2d501209e335bc");
+  assert.equal(sha256(productionJsAggregate), "a0186b09fbeee01b7a438c9be4f41ce3ebbd8080e66e2e683f726e1b2a15b240");
 });
 
 check("all known CSS issues are documented as resolved", () => {

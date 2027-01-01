@@ -119,6 +119,25 @@ function zipHelper() {
   return { helper: window.BmsZipReader, lib: window.zip };
 }
 
+test("direct download preserves the score, extracts ZIP uploads and excludes all other members", async () => {
+  const { helper, lib } = zipHelper();
+  const bytes = new Uint8Array([35, 84, 73, 84, 76, 69, 32, 0x82, 0xa0, 13, 10]);
+  const raw = new Blob([bytes]);
+  const writer = new lib.ZipWriter(new lib.BlobWriter(), { useWebWorkers: false, level: 0 });
+  await writer.add("subdir/差分名.bml", new lib.Uint8ArrayReader(bytes));
+  await writer.add("notes.txt", new lib.TextReader("not a score"));
+  const archived = await writer.close();
+  for (const [name, blob, expected] of [["妹 [地力].bms", raw, "妹 [地力].bms"],
+    ["dir/CON.bme", raw, "_CON.bme"], ["投稿.zip", archived, "差分名.bml"]]) {
+    const file = { name, size: blob.size, sha256: hash(Buffer.from(await blob.arrayBuffer())) };
+    const output = await helper.loadChartFile(file, () => blob);
+    assert.equal(output.name, expected);
+    assert.deepEqual(new Uint8Array(await output.blob.arrayBuffer()), bytes);
+    await assert.rejects(helper.loadChartFile({ ...file, sha256: hash("changed") }, () => blob), { code: "ZIP_MISMATCH" });
+    await assert.rejects(helper.loadChartFile({ ...file, size: file.size + 1 }, () => blob), { code: "ZIP_SIZE" });
+  }
+});
+
 test("bundle flattens ZIP uploads, prevents file collisions, and keeps binary score bytes intact", async () => {
   const { helper, lib } = zipHelper();
   const score = new Uint8Array([35, 84, 73, 84, 76, 69, 32, 0x82, 0xa0, 13, 10]);

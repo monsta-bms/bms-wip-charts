@@ -283,8 +283,12 @@
     return meter;
   }
 
+  function canDownload(item) {
+    return item.model.canShowActions === true && item.model.download.available === true;
+  }
+
   function greenDownload(item) {
-    return isFinished(item) && item.model.download.available === true;
+    return isFinished(item) && canDownload(item);
   }
 
   async function bundleRequest(url, json = false) {
@@ -303,14 +307,14 @@
     }
   }
 
-  // Re-check the exact green links shown when the list was opened. Never
+  // Re-check the same eligibility rule and links shown when the detail opened. Never
   // silently include a later addition, substitute a file or save a partial set.
-  function checkedBundleFiles(targets, versions) {
+  function checkedDownloadFiles(targets, versions, eligible) {
     const current = new Map(versions?.map(version => [version.id, version]));
     return targets.map(item => {
       const version = current.get(item.version.id);
       const model = version && buildSharedVersionUiModel(version);
-      if (!model || !greenDownload({ model }) || model.download.url !== item.model.download.url ||
+      if (!model || !eligible({ model }) || model.download.url !== item.model.download.url ||
           !version.file || version.file.sha256 !== item.version.file?.sha256) {
         throw new Error("VERSION_CHANGED");
       }
@@ -318,20 +322,28 @@
     });
   }
 
-  function bundleControl(items) {
-    const targets = items.filter(greenDownload);
-    const { chartId, title } = items[0];
+  function detailDownload({ chartId, title }, { standalone, targets, eligible }) {
+    const single = targets.length === 1;
     const box = node("div", "rc-bundle");
-    const label = node("span", "", "完成版を一括DL");
     const count = targets.length + "譜面";
     const button = action("rc-bundle-download");
-    button.append(icon("download"), label, node("span", "rc-bundle-count", count));
-    button.title = "緑のDLが付いた譜面だけを1つのZIPにまとめます（初版・没譜面を含む）";
     button.disabled = !targets.length;
+    const label = node("span");
+    button.append(icon("download"), label);
+    if (standalone) {
+      label.textContent = button.disabled ? "DL不可" : isFinished(targets[0]) ? "完成版をDL" : "この譜面をDL";
+      button.title = button.disabled ? "この譜面は現在DLできません。" : "この譜面を直接ダウンロードできます。";
+    } else {
+      label.textContent = single ? "完成版をDL" : "完成版を一括DL";
+      button.append(node("span", "rc-bundle-count", count));
+      button.title = single ? "完成版（✓付き）を直接ダウンロードできます。" : "完成版（✓付き）を一括でダウンロードできます。";
+      if (button.disabled) button.title = "DLできる完成版はありません。";
+    }
     const status = node("span", "rc-bundle-status");
     status.setAttribute("role", "status");
-    if (!targets.length) status.textContent = "DLできる完成版はありません。";
+    if (button.disabled && !standalone) status.textContent = button.title;
     box.append(button, status);
+    if (button.disabled) return box;
     button.addEventListener("click", async () => {
       if (button.disabled) return;
       button.disabled = true;
@@ -341,33 +353,36 @@
       try {
         const data = await bundleRequest(API_BASE_URL + "/api/charts/" + encodeURIComponent(chartId), true);
         const entry = data.charts?.find(row => row.chart?.id === chartId);
-        const files = checkedBundleFiles(targets, entry?.versions);
-        stage = "zip";
-        const archive = await window.BmsZipReader.createChartArchive(title, files, async (file, index) => {
+        const files = checkedDownloadFiles(targets, entry?.versions, eligible);
+        const loadFile = (file, index) => {
           stage = "file-" + (index + 1);
-          status.textContent = "ZIPを作成中 " + (index + 1) + " / " + files.length;
+          status.textContent = single ? "譜面を取得中…" : "ZIPを作成中 " + (index + 1) + " / " + files.length;
           return bundleRequest(file.url);
-        });
+        };
+        stage = single ? "score" : "zip";
+        const output = single
+          ? await window.BmsZipReader.loadChartFile(files[0], loadFile)
+          : await window.BmsZipReader.createChartArchive(title, files, loadFile);
         if (!box.isConnected) return;
         stage = "save";
-        const url = URL.createObjectURL(archive.blob);
+        const url = URL.createObjectURL(output.blob);
         try {
           const a = node("a");
           a.href = url;
-          a.download = archive.name;
+          a.download = output.name;
           a.hidden = true;
           box.append(a);
           a.click();
           a.remove();
-          status.textContent = count + "のZIPを作成しました。";
+          status.textContent = single ? "譜面のダウンロードを開始しました。" : count + "のZIPを作成しました。";
         } finally {
           setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
       } catch (error) {
-        console.warn("[recent-posts/bundle] could not create ZIP", { chartId, stage, reason: error.code || error.message });
+        console.warn("[recent-posts/download] could not prepare download", { chartId, stage, reason: error.code || error.message });
         status.textContent = error.message === "VERSION_CHANGED"
           ? "公開状況が変わりました。ページを再読み込みしてください。"
-          : "一括DLできませんでした。" + (window.BmsZipReader?.messageFor(error) || "通信状況を確認し、もう一度お試しください。");
+          : "DLできませんでした。" + (window.BmsZipReader?.messageFor(error) || "通信状況を確認し、もう一度お試しください。");
       } finally {
         button.disabled = false;
         button.removeAttribute("aria-busy");
@@ -755,9 +770,25 @@
     else if (box.top < bounds.top) list.scrollTop += box.top - bounds.top;
   }
 
-  function showVersionPicker(items, root, newest, panel) {
+  function showPostDetail(items, root, newest, panel) {
     const first = root || newest;
+    // Only an unbranched work in progress offers its regular DL here.
+    // Keep the original eligibility rule for the re-check just before saving.
+    const eligible = !newest && !isFinished(first) ? canDownload : greenDownload;
+    const targets = items.filter(eligible);
+    const control = detailDownload(first, { standalone: !newest, targets, eligible });
     const split = node("div", "rc-picker");
+    const content = node("div", "rc-choice-content");
+    if (!newest) {
+      // Match the tree's download position without a one-option selector.
+      split.classList.add("rc-standalone");
+      const stats = chartStats(first);
+      if (stats.childElementCount) split.append(stats);
+      content.append(supplement(first, true));
+      split.append(content, control);
+      panel.append(split);
+      return;
+    }
     const nav = node("div", "rc-choice-area");
     const list = node("div", "rc-choices");
     list.setAttribute("role", "tablist");
@@ -766,7 +797,6 @@
     list.setAttribute("aria-label", label);
     const select = node("select", "rc-choice-select");
     select.setAttribute("aria-label", label);
-    const content = node("div", "rc-choice-content");
     // The summary may be the newest child if the original is unavailable.
     // Keep the real traversal order so visible ancestors still precede it.
     const branches = [{ item: items[0], depth: 0 }, ...branchLayout(items[0], items.slice(1))];
@@ -776,7 +806,7 @@
     const maxDepth = Math.max(...branches.map(branch => branch.depth));
     list.style.setProperty("--rc-levels", String(Math.max(1, maxDepth)));
     nav.append(list, select);
-    split.append(nav, content, bundleControl(items));
+    split.append(nav, content, control);
     panel.append(split);
 
     function choose(index, focus = false) {
@@ -796,6 +826,7 @@
 
     // Two revisions can retain both the level and the chart name. Only
     // those ambiguous labels need the branch number in the desktop picker.
+    const completedLabel = targets.length > 1 ? "完成版（一括DL対象）" : "完成版（DL対象）";
     const counts = new Map();
     const choices = items.map(item => {
       const name = item.name.replace(/^\[(.+)\]$/u, "$1").trim() || (item === root ? "差分名なし" : item.edition);
@@ -809,7 +840,7 @@
       const id = panel.id + "-pane-" + i;
       const { name, key } = choices[i];
       const repeated = item !== root && counts.get(key) > 1;
-      const completion = greenDownload(item) ? "完成版（一括DL対象）" : "";
+      const completion = greenDownload(item) ? completedLabel : "";
       const caption = [item === newest && "最新", item.edition, item.level, name !== item.edition && name]
         .filter(Boolean).join(" ");
       const choiceLabel = [caption, completion, item.source].filter(Boolean).join("　");
@@ -896,12 +927,11 @@
     const panel = node("div", "rc-inline");
     panel.id = first.idPrefix + "versions-" + first.chartId;
     const row = makeRow(first, group, panel, () => {
-      const picker = !selected && changes.length > 0;
-      if (!picker) panel.append(supplement(first));
+      if (selected) panel.append(supplement(first));
       if (ordered.length < entry.versions.length || !root) {
         panel.append(node("p", "rc-unavailable", root ? "現在表示できない版があります。" : "初版は現在表示できないため、公開中の更新版を表示しています。"));
       }
-      if (picker) return showVersionPicker(ordered, root, newest, panel);
+      if (!selected) return showPostDetail(ordered, root, newest, panel);
       const hosts = new Map([[first, { container: panel, group }]]);
       const branches = branchLayout(first, rest);
       const depth = branches.reduce((max, branch) => Math.max(max, branch.depth), 0);

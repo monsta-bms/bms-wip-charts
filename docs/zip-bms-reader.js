@@ -106,12 +106,36 @@
     }
   }
 
-  // Only emit the actual score, even when the original upload was a ZIP.
-  // A numeric prefix avoids collisions across uploads and Windows device names.
+  // Discard directory components and characters unsafe in downloaded filenames.
   function safeName(value) {
     const base = String(value || "").normalize("NFKC").split(/[\\/]/).pop()
       .replace(/[\u0000-\u001f\u007f<>:"|?*\u202a-\u202e\u2066-\u2069]/gu, "_");
     return Array.from(base).slice(0, 55).join("").trim().replace(/[. ]+$/u, "") || "BMS";
+  }
+
+  // Use the same checks for direct downloads and each member of a bundle.
+  // A ZIP upload contributes only its score, never its wrapper or other files.
+  async function loadChartFile(file, loadFile, index = 0) {
+    const archive = getFinalExtension(file.name) === ".zip";
+    const limit = archive ? 5 * 1024 * 1024 : maxChartBytes;
+    if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
+      throw createError("ZIP_METADATA", "譜面のファイル情報を確認できません。");
+    }
+    const blob = await loadFile(file, index);
+    if (blob.size !== file.size) throw createError("ZIP_SIZE", "ダウンロードしたファイルのサイズが一致しません。");
+    const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    const hex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+    if (hex !== file.sha256.toLowerCase()) throw createError("ZIP_MISMATCH", "ファイルの内容が一致しません。");
+    const chart = archive ? await extractSingleBms(blob) : null;
+    const name = (chart ? chart.fileName : file.name).normalize("NFKC");
+    const ext = getFinalExtension(name);
+    const score = chart ? new Blob([chart.buffer]) : blob;
+    if (!chartExtensions.has(ext) || !score.size || score.size > maxChartBytes) {
+      throw createError("ZIP_INVALID_SCORE", "譜面ファイルを確認できません。");
+    }
+    const stem = safeName(name.slice(0, -ext.length));
+    const reserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(stem);
+    return { name: (reserved ? "_" : "") + stem + ext, blob: score };
   }
 
   async function createChartArchive(title, files, loadFile) {
@@ -122,25 +146,9 @@
     });
     const digits = Math.max(2, String(files.length).length);
     for (const [index, file] of files.entries()) {
-      const archive = getFinalExtension(file.name) === ".zip";
-      const limit = archive ? 5 * 1024 * 1024 : maxChartBytes;
-      if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
-        throw createError("ZIP_METADATA", "譜面のファイル情報を確認できません。");
-      }
-      const blob = await loadFile(file, index);
-      if (blob.size !== file.size) throw createError("ZIP_SIZE", "ダウンロードしたファイルのサイズが一致しません。");
-      const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-      const hex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
-      if (hex !== file.sha256.toLowerCase()) throw createError("ZIP_MISMATCH", "ファイルの内容が一致しません。");
-      const chart = archive ? await extractSingleBms(blob) : null;
-      const name = (chart ? chart.fileName : file.name).normalize("NFKC");
-      const ext = getFinalExtension(name);
-      const score = chart ? new Blob([chart.buffer]) : blob;
-      if (!chartExtensions.has(ext) || !score.size || score.size > maxChartBytes) {
-        throw createError("ZIP_INVALID_SCORE", "譜面ファイルを確認できません。");
-      }
+      const score = await loadChartFile(file, loadFile, index);
       const prefix = String(index + 1).padStart(digits, "0") + "_";
-      await writer.add(prefix + safeName(name.slice(0, -ext.length)) + ext, new zip.BlobReader(score));
+      await writer.add(prefix + score.name, new zip.BlobReader(score.blob));
     }
     const song = String(title || "").normalize("NFKC").replace(/[\\/]/g, "_");
     return { blob: await writer.close(), name: safeName(song) + "_完成版_" + files.length + "譜面.zip" };
@@ -148,6 +156,7 @@
 
   window.BmsZipReader = Object.freeze({
     extractSingleBms,
+    loadChartFile,
     createChartArchive,
     messageFor: (error) => error instanceof ZipSelectionError ? error.message : "",
     isLibraryLoaded: () => Boolean(window.zip?.ZipReader),

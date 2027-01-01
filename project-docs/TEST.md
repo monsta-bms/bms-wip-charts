@@ -1,12 +1,12 @@
 # テスト手順
 
-## 2027-01-01　版選択ツリーの統一と完成版マーク
+## 2027-01-01　版選択ツリーと詳細のDL位置の統一、完成版マークと単体DL
 
 変更ファイル
 
-- `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`
+- `docs/index.html`、`docs/recent-posts.css`、`docs/recent-posts.js`、`docs/zip-bms-reader.js`
 - `docs/guide.html`、`docs/changelog.html`、`site-copy/site-copy-manifest.json`
-- `scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`
+- `scripts/test-css-browser-regression.js`、`scripts/test-css-ownership-static.js`、`scripts/test-final-public-changelog.mjs`、`scripts/test-recent-posts.js`
 - `project-docs/SPEC.md`、`project-docs/TEST.md`
 
 確認手順
@@ -14,8 +14,9 @@
 1. `node scripts/test-css-browser-regression.js` で緑の初版と没譜面だけにチェックが付き、制作途中の最新版、DL停止、非公開の版は対象外になることを確認する。読み上げ用の説明、狭い画面の選択肢、緑のDL、一括DLの対象が一致すること。3テーマで「最新」とチェックが重ならないこと。
 2. `node scripts/test-recent-posts.js` と `node scripts/test-css-ownership-static.js` で判定と読み込み設定を確認する。
 3. 「妹」と「At Aqualand」はともに最新の詳細が開くこと。初版に切り替えても「最新」とチェックは動かず、ノーツ数・コメント・追記先は選択した版に切り替わること。開き直すと最新に戻ること。更新版がない曲と指定版の個別ページには版選択欄を出さない。
-4. 初版が42%、更新版1件が100%の模擬データで、初版を選んでも一括DLは更新版1譜面だけのZIPになること。ファイル名・内容も照合すること。
-5. `node scripts/test-final-public-changelog.mjs` と `node scripts/test-site-copy-editor.mjs` でガイド、変更履歴、文章管理の互換性を確認する。
+4. 初版が42%、更新版1件が100%の模擬データで、初版を選んでも「完成版をDL」は更新版の譜面だけを直接保存すること。単体DLはZIP投稿からも譜面だけを抽出し、通常の譜面投稿ではZIPライブラリを読み込まないこと。ファイル名・内容も照合すること。
+5. 更新版がない曲は完成・制作途中ともに詳細内からDLでき、DL停止なら操作できないこと。15種類の画面幅でDL位置の揃い、譜面情報、リンクとコメントの重なりや横はみ出しがないことを確認する。表示後にDLが停止された場合や対象の完成状態が変わった場合は再取得や保存を中断すること。
+6. `node scripts/test-final-public-changelog.mjs` と `node scripts/test-site-copy-editor.mjs` でガイド、変更履歴、文章管理の互換性を確認する。
 
 ## 2027-01-01　最近の投稿の最新版表示と完成版の一括DL
 
@@ -31,7 +32,7 @@
 1. `node scripts/test-recent-posts.js` で判定、公開範囲、ZIP投稿と単体譜面の混在、同名・日本語ファイル名、譜面のバイト列、サイズや内容が不一致の時の中断を検証する。
 2. `node scripts/test-css-browser-regression.js` の模擬APIで新旧の展開操作と15種類の幅、3テーマの進捗色、個別ページで指定した版、IR、追記先、コメント、お気に入り、30件単位の読み込みを検証する。緑の初版と没譜面、白い最新版、非公開、DL停止が混在する場合は緑の2件だけを取得し、連打しても1個のZIPに2譜面だけ入ること。対象なし、公開状況の変化、2件目の不整合でダウンロードが発生しないこと。
 3. `node scripts/test-css-ownership-static.js`、`node scripts/test-final-public-changelog.mjs`、`node scripts/test-site-copy-editor.mjs` で読み込み設定、公開履歴、文章管理の互換性を確認する。
-4. 「妹」は「地力」の詳細が自動表示され、初版の「四次元」に切り替えられること。「At Aqualand」は最新が選ばれ、ツリーや選択欄で切り替えられること。現時点では前者は更新版1件、後者は緑の初版と更新版5件を収録する。ZIPを展開し、各ファイルを個別DLと照合する。投稿状況が変わった場合はその時点の公開情報で判定する。
+4. 「妹」は「地力」の詳細が自動表示され、初版の「四次元」に切り替えられること。「At Aqualand」は最新が選ばれ、ツリーや選択欄で切り替えられること。現時点では前者は「地力」の単体DL、後者は初版と更新版5件を収録したZIPになる。各ファイルを個別DLと照合する。投稿状況が変わった場合はその時点の公開情報で判定する。
 5. 公開後は配信ファイルと公開画面を再確認する。本番への投稿、コメント送信、削除などは不要。
 
 ## 2026-12-31　共通ナビゲーションと各ページの表示
